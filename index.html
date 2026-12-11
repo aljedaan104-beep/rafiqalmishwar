@@ -563,7 +563,7 @@ async function update(){
     let rs=await ttRoutes(pts);if(my!==tok)return;
     if(!rs){rs=await osrmCar(pts);if(my!==tok)return}
     if(!rs||!rs.length){toast('ما لقيت طريق سيارة هنا، عرضت الخط المستقيم');rs=[{dist:line,dur:0,geo:pts,secs:[],live:false}]}
-    cur={dist:0,line,routes:rs,sel:0};await selRoute(0,my);if(rs.length>1)nameRoutes(rs,my);return}
+    cur={dist:0,line,routes:rs,sel:0};await selRoute(0,my);if(rs.length>1)nameRoutes(rs,my);routesCams(rs,my);return}
   cur={dist:0,line};paintRoutes();
   if(mode==='walk'){S('dist','…');
     try{const c=pts.map(p=>p[1].toFixed(6)+','+p[0].toFixed(6)).join(';');
@@ -580,14 +580,44 @@ async function selRoute(i,my){const r=cur.routes[i];if(!r)return;cur.sel=i;cur.d
   poly=L.polyline(r.geo,{color:'#2a6cf0',weight:7,opacity:.95,lineCap:'round'}).addTo(map);{const pe=poly.getElement&&poly.getElement();if(pe){pe.setAttribute('pathLength','1');pe.classList.remove('rdraw');void pe.getBBox;pe.classList.add('rdraw')}}drawTrf(cur.trf);
   S('dist',fmtDh(r.dist));S('sWalk',fmtT(r.dur||r.dist/13.9));paintTrf();paintRoutes();
   camLayer.clearLayers();S('sCam','…');const cs=await camsOnRoute(r.geo);if(my!==tok||cur.sel!==i)return;
-  cur.cams=cs?cs.length:null;cur.camList=cs||null;if(cs){drawCams(cs);S('sCam',String(cs.length))}else S('sCam','—')}
-function paintRoutes(){{const jr=$('jRow');if(jr)jr.hidden=!(mode==='car'&&cur.routes&&cur.routes.length)}const el=$('rtList');if(!el)return;const rs=mode==='car'&&cur.routes||[];el.hidden=rs.length<2;if(rs.length<2){el.innerHTML='';return}
-  const fast=Math.min(...rs.map(r=>r.dur||1e9)),short=Math.min(...rs.map(r=>r.dist));
-  el.innerHTML='<div class="rth">'+rs.length+' مسارات متاحة · اختر واحد</div>'+rs.map((r,i)=>{const lv=r.live?trfLevel(r):null,tags=[];
-    if(r.dur===fast)tags.push('الأسرع');if(r.dist===short&&r.dur!==fast)tags.push('الأقصر');
-    return`<button type="button" class="rt${i===cur.sel?' on':''}" data-i="${i}"><span class="rtv">${r.via?(r.via.length?'عبر '+esc(r.via.join('، ')):'طريق مباشر'):'…'}${tags.map(t=>`<em>${t}</em>`).join('')}</span>
-      <span class="rtn"><b>${fmtT(r.dur||r.dist/13.9)}</b><small>${fmtD(r.dist)}${lv?` · <i class="td ${lv.c}"></i>${r.delay>=60?' +'+fmtT(r.delay):''}`:''}</small></span></button>`}).join('');
-  el.querySelectorAll('.rt').forEach(b=>b.onclick=()=>{selRoute(+b.dataset.i,tok);const r=cur.routes[+b.dataset.i];map.fitBounds(L.latLngBounds(r.geo).pad(.15))})}
+  cur.cams=cs?cs.length:null;cur.camList=cs||null;if(cs&&r.cams==null){r.cams=cs.length;paintRoutes()}if(cs){drawCams(cs);S('sCam',String(cs.length))}else S('sCam','—')}
+// ---- مقارنة الطرق بالتفصيل: المسافة والوقت والزحمة والوقود والكاميرات ----
+function rStats(r){if(r.st)return r.st;const dur=r.dur||r.dist/13.9,jam=(r.secs||[]).reduce((s,x)=>s+lineLen(r.geo.slice(x.startPointIndex,(x.endPointIndex||x.startPointIndex)+1)),0);
+  return r.st={dur,free:r.live?r.free:dur,delay:r.live?r.delay||0:0,jam,avg:r.dist/1000/(dur/3600),lv:r.live?trfLevel(r):null}}
+const fuelL=r=>r.dist/1000*jc.cons/100*(1+Math.min(.25,(rStats(r).delay||0)/Math.max(rStats(r).dur,1)*.6));
+async function routesCams(rs,my){let s=90,w=180,n=-90,e=-180;rs.forEach(r=>r.geo.forEach(p=>{s=Math.min(s,p[0]);n=Math.max(n,p[0]);w=Math.min(w,p[1]);e=Math.max(e,p[1])}));
+  if((n-s)*(e-w)>4){rs.forEach(r=>r.camsNA=true);return paintRoutes()}const all=await fetchCams([s-.005,w-.005,n+.005,e+.005]);if(!all||my!==tok)return;
+  rs.forEach(r=>{r.cams=all.filter(c=>{for(let i=1;i<r.geo.length;i++)if(segDist(c.p,r.geo[i-1],r.geo[i])<40)return true;return false}).length});paintRoutes()}
+let rtOpen=null;
+function paintRoutes(){{const jr=$('jRow');if(jr)jr.hidden=!(mode==='car'&&cur.routes&&cur.routes.length)}const el=$('rtList');if(!el)return;const rs=mode==='car'&&cur.routes||[];el.hidden=!rs.length;if(!rs.length){el.innerHTML='';return}
+  const st=rs.map(rStats),fl=rs.map(fuelL),price=FUEL[jc.fuel],best=(f,lo=true)=>{const v=rs.map(f),m=lo?Math.min(...v):Math.max(...v),w=v.map(x=>Math.abs(x-m)<1e-6);return w.filter(Boolean).length===1?w:v.map(()=>false)},
+    fast=best((r,i)=>st[i].dur),short=best(r=>r.dist),eco=best((r,i)=>fl[i]),hasC=rs.every(r=>r.cams!=null),fewC=hasC?best(r=>r.cams):rs.map(()=>false),calm=best((r,i)=>st[i].delay+st[i].jam/50);
+  const fmin=Math.min(...st.map(x=>x.dur)),dmin=Math.min(...rs.map(r=>r.dist)),lmin=Math.min(...fl);
+  const diff=(v,m,f)=>v-m>0.5?`<em class="df">+${f(v-m)}</em>`:'';
+  const now=Date.now(),multi=rs.length>1;
+  // التوصية: الأسرع إلا إذا كان الفرق بسيط (أقل من 5 د) وفيه طريق أقصر أو أوفر بوضوح
+  let rec=st.findIndex(x=>x.dur===fmin);{const alt=rs.map((r,i)=>i).filter(i=>i!==rec&&st[i].dur-fmin<300&&(fl[rec]-fl[i]>.8||(hasC&&rs[rec].cams-rs[i].cams>=2)));if(alt.length)rec=alt[0]}
+  const why=i=>{const w=[];if(fast[i])w.push('الأسرع');if(short[i])w.push('الأقصر');if(eco[i])w.push('الأوفر وقود');if(fewC[i]&&multi)w.push('أقل كاميرات');if(calm[i]&&multi&&st.some(x=>x.delay>=120))w.push('أقل زحمة');return w};
+  el.innerHTML=`<div class="rth"><span>${multi?rs.length+' طرق · قارن واختر':'تفاصيل الطريق'}</span><button type="button" class="rfuel" id="rFuel">⛽ ${jc.fuel} · ${jc.cons} ل/100كم</button></div>`
+   +(rtOpen==='fuel'?`<div class="rfx"><div class="seg">${['91','95'].map(k=>`<button data-fu="${k}" aria-pressed="${jc.fuel===k}">بنزين ${k}</button>`).join('')}</div><label><span>استهلاك سيارتك <b id="rConsV">${jc.cons}</b> لتر لكل 100 كم</span><input type="range" id="rCons" min="5" max="20" step="0.5" value="${jc.cons}"></label></div>`:'')
+   +(multi?`<p class="rrec">💡 ننصحك بـ <b>${rs[rec].via&&rs[rec].via.length?'طريق '+esc(rs[rec].via[0]):'المسار '+(rec+1)}</b>${why(rec).length?' لأنه '+why(rec).join(' و'):''}${rec!==st.findIndex(x=>x.dur===fmin)?' والفرق في الوقت بسيط':''}.</p>`:'')
+   +rs.map((r,i)=>{const x=st[i],tags=multi?why(i):[],sel=i===cur.sel,open=sel||rtOpen===i;
+    return`<div class="rc${sel?' on':''}${i===rec&&multi?' rec':''}" data-i="${i}" role="button" tabindex="0">
+      <div class="rch"><span class="rcn">${i+1}</span><span class="rcv"><b>${r.via?(r.via.length?'عبر '+esc(r.via.join('، ')):'طريق مباشر'):'المسار '+(i+1)}</b>${tags.length?`<span class="rtags">${tags.map(t=>`<em>${t}</em>`).join('')}</span>`:''}</span>
+        <span class="rct"><b class="num">${fmtT(x.dur)}</b>${multi?diff(x.dur,fmin,v=>fmtT(v)):''}</span></div>
+      <div class="rcg">
+        <span><small>المسافة</small><b class="num">${fmtD(r.dist)}</b>${multi?diff(r.dist,dmin,v=>fmtD(v)):''}</span>
+        <span><small>الوصول</small><b class="num">${clock(now+x.dur*1000)}</b></span>
+        <span><small>الوقود</small><b class="num">${fl[i].toFixed(1)} لتر</b><i>${Math.round(fl[i]*price)} ريال${multi&&fl[i]-lmin>=.3?` · +${(fl[i]-lmin).toFixed(1)} لتر`:''}</i></span>
+        <span><small>الزحمة</small><b>${x.lv?`<i class="td ${x.lv.c}"></i> ${x.delay>=60?'+'+fmtT(x.delay):'سالك'}`:'—'}</b>${x.jam>200?`<i>${fmtD(x.jam)} زحمة</i>`:''}</span>
+        <span><small>كاميرات ساهر</small><b class="num">${r.cams!=null?r.cams:r.camsNA?'—':'…'}</b>${r.camsNA&&r.cams==null?'<i>تظهر في وضع القيادة</i>':''}</span>
+        <span><small>متوسط السرعة</small><b class="num">${Math.round(x.avg)} كم/س</b>${r.live?`<i>بدون زحمة ${fmtT(x.free)}</i>`:''}</span>
+      </div></div>`}).join('')
+   +`<p class="fine">الوقت والزحمة مباشرة من TomTom. الوقود تقريبي حسب استهلاك سيارتك ويزيد مع الزحمة، وسعر اللتر ${price} ريال.</p>`;
+  el.querySelectorAll('.rc').forEach(b=>b.onclick=()=>{const i=+b.dataset.i;if(i!==cur.sel){selRoute(i,tok);const r=cur.routes[i];map.fitBounds(L.latLngBounds(r.geo).pad(.15))}});
+  const f=$('rFuel');if(f)f.onclick=()=>{rtOpen=rtOpen==='fuel'?null:'fuel';paintRoutes()};
+  el.querySelectorAll('[data-fu]').forEach(b=>b.onclick=()=>{jc.fuel=b.dataset.fu;LS.set('rafiq.fuel',jc.fuel);paintRoutes()});
+  const c=$('rCons');if(c){c.oninput=()=>{$('rConsV').textContent=c.value};c.onchange=()=>{jc.cons=+c.value;LS.set('rafiq.cons',String(jc.cons));paintRoutes()}}}
 function setMode(m){mode=m;const t=$('sWalkL');if(t)t.textContent=m==='car'?'الوقت الحين':'وقت المشي';const cl=$('sCamL');if(cl)cl.parentNode.hidden=m!=='car';const pl=$('sPts');if(pl)pl.parentNode.hidden=m==='car';for(const[k,id]of[['car','mCar'],['walk','mWalk'],['line','mLine']]){const e=$(id);if(e)e.setAttribute('aria-pressed',m===k)}update()}
 function routeTo(a,b,name){pts=[a.slice(),b.slice()];mname=name;setView('measure',false);setMode('walk');map.fitBounds(L.latLngBounds(pts).pad(.3))}
 let mname='';
@@ -1688,6 +1718,29 @@ body{font-size:15.5px;letter-spacing:0}
 .cta{padding:13px 14px;border-radius:22px}.ctai{width:46px;height:46px}.ctat b{font-size:17.5px}.ctat small{font-size:12.5px}
 .v.home{gap:12px}
 @media(min-width:900px){.v.home .ttl{font-size:21px}.hgreet{font-size:13px}}
+</style>
+
+<style>
+/* مقارنة الطرق */
+.rts{gap:8px}
+.rth{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px;font-weight:700;color:var(--ink)}
+.rfuel{border:1px solid var(--line);background:var(--chip);border-radius:999px;padding:5px 11px;font-size:12.5px;font-weight:700;color:var(--mut);cursor:pointer}
+.rfx{display:grid;gap:8px;background:var(--chip);border-radius:16px;padding:10px}.rfx .seg{display:flex}.rfx .seg button{flex:1}.rfx label{display:grid;gap:4px;font-size:13px;color:var(--mut)}.rfx input{accent-color:var(--acc);width:100%}
+.rrec{margin:0;font-size:13.5px;line-height:1.6;background:color-mix(in srgb,#15804f 10%,var(--solid));border:1px solid color-mix(in srgb,#15804f 25%,transparent);border-radius:14px;padding:8px 12px}
+.rc{border:1.5px solid var(--line);background:var(--solid);border-radius:18px;padding:10px 12px;cursor:pointer;box-shadow:var(--sh2);transition:border-color .2s,box-shadow .2s}
+.rc.on{border-color:#2a6cf0;box-shadow:0 0 0 3px #2a6cf022,var(--sh2)}
+.rch{display:flex;align-items:center;gap:10px}
+.rcn{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font:700 13px "Readex Pro",sans-serif;background:#7d8aa3;color:#fff;flex:none}.rc.on .rcn{background:#2a6cf0}
+.rcv{flex:1;min-width:0;display:grid;gap:3px}.rcv b{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rtags{display:flex;flex-wrap:wrap;gap:4px}.rtags em{font-style:normal;font-size:11px;font-weight:700;padding:1px 8px;border-radius:999px;background:#e6f6ec;color:#15804f}
+@media(prefers-color-scheme:dark){.rtags em{background:#173a29;color:#7fdcaa}}
+.rc.rec .rcn{box-shadow:0 0 0 3px #15804f55}
+.rct{display:grid;justify-items:end;flex:none}.rct b{font-size:19px;line-height:1.1}
+.df{font-style:normal;font-size:11px;font-weight:700;color:#c2410c}
+.rcg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:8px}
+.rcg span{background:var(--chip);border-radius:12px;padding:6px 8px;display:grid;gap:1px;min-width:0}
+.rcg small{font-size:11px;color:var(--mut)}.rcg b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rcg i{font-style:normal;font-size:11px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rcg .df{display:block}
 </style>
 </body>
 </html>
