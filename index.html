@@ -549,7 +549,7 @@ function icon(i,n){const c=i===0?'s':i===n-1?'e':'m',l=i===0?'أ':i===n-1&&n>1?'
 function drawMarks(){marks.forEach(m=>map.removeLayer(m));marks=pts.map((p,i)=>{const m=L.marker(p,{icon:icon(i,pts.length),draggable:true}).addTo(map);m.on('dragend',e=>{const ll=e.target.getLatLng();pts[i]=[ll.lat,ll.lng];update();if(i===0)revName('a',pts[0]);else if(i===pts.length-1)revName('b',pts[i])});m.on('click',()=>{pts.splice(i,1);update();toast('حذفت النقطة')});return m})}
 const S=(id,h)=>{const e=$(id);if(e)e.innerHTML=h};
 async function update(){
-  drawMarks();{const k=pts.length?wxKey(pts[0]):'';if(k!==update.wk){update.wk=k;paintWx()}}S('sPts',pts.length);{const fa=$('fromIn'),fb=$('toIn');if(fa&&document.activeElement!==fa)fa.value=endName('a');if(fb&&document.activeElement!==fb)fb.value=endName('b')}
+  drawMarks();{const mh=document.querySelector('.mhero');if(mh)mh.classList.toggle('empty0',pts.length<2)}{const k=pts.length?wxKey(pts[0]):'';if(k!==update.wk){update.wk=k;paintWx()}}S('sPts',pts.length);{const fa=$('fromIn'),fb=$('toIn');if(fa&&document.activeElement!==fa)fa.value=endName('a');if(fb&&document.activeElement!==fb)fb.value=endName('b')}
   S('hint',pts.length===0?'اضغط على الخريطة لنقطة البداية':pts.length===1?'الحين اضغط نقطة الوصول':'اسحب النقطة أو اضغطها لحذفها');
   if(poly){map.removeLayer(poly);poly=null}
   const line=lineLen(pts);cur={dist:0,line};
@@ -667,7 +667,7 @@ function isDark(ll,t){const p=prayers(ll[0],ll[1],t);return t>=p.maghrib||t<p.su
 const fmtLeft=ms=>{const m=Math.round(ms/60000);if(m<60)return m+' دقيقة';const h=Math.floor(m/60),r=m%60;return(h===1?'ساعة':h===2?'ساعتين':h+' ساعات')+(r?' و'+r+' د':'')};
 const hr=t=>new Date(t).toLocaleTimeString('ar-SA',{hour:'numeric'});
 // ---- بطاقة الطقس في الرئيسية وقياس المسافة ----
-let wxLast='',wxTok=0,wxWhere='';
+let wxLast='',wxMini='',wxTok=0,wxWhere='';
 function wxSpot(){if(view==='measure'&&pts.length)return[pts[0],pts.length>1?'عند نقطة البداية':'عند النقطة'];if(myPos)return[myPos,'عند موقعك'];const c=map.getCenter();return[[c.lat,c.lng],'وسط الخريطة']}
 function wxBest(w){// أنسب ساعتين للمشي خلال الـ 24 ساعة الجاية
   const now=Date.now();let best=null;
@@ -692,7 +692,9 @@ function wxHtml(w,where,ll){const now=Date.now(),x=wxAt(w,now);if(!x)return'';
     <div class="wxh" aria-label="الساعات الجاية">${hs.map(y=>`<div><small>${hr(y.t)}</small><i>${wxIc(y)}</i><b>${Math.round(y.tmp)}°</b><em class="${y.pp>=40?'hot':''}">${y.pp?y.pp+'%':''}</em></div>`).join('')}</div>
     ${tips.length?`<ul class="wxt">${tips.map(t=>'<li>'+t+'</li>').join('')}</ul>`:''}`}
 async function paintWx(){const el=$('wxBox');if(!el)return;const[ll,where]=wxSpot(),my=++wxTok,[w]=await wxGet([ll]);if(my!==wxTok)return;
-  wxLast=w?wxHtml(w,where,ll):'';const e=$('wxBox');if(e){e.innerHTML=wxLast;e.hidden=!wxLast}}
+  wxLast=w?wxHtml(w,where,ll):'';const x=w&&wxAt(w,Date.now());wxMini=x?`<i>${wxIc(x)}</i><b class="num">${Math.round(x.tmp)}°</b>${x.pp>=30?`<small>💧${x.pp}%</small>`:''}`:'';
+  const e=$('wxBox');if(e){e.innerHTML=wxLast;e.hidden=!wxLast}const c=$('hWx');if(c&&wxMini){c.outerHTML=`<button class="wxchip" id="hWx" aria-label="الطقس">${wxMini}</button>`;$('hWx').onclick=wxOpen}}
+function wxOpen(){card.classList.add('open');setTimeout(()=>{const b=$('wxBox');b&&b.scrollIntoView({behavior:'smooth',block:'center'})},60)}
 // ---- الطقس والصلاة على امتداد الطريق (بطاقة المشوار) ----
 function jStops(r){const st=jc.stations;if(!st)return null;return[{n:st.a,f:0,s:'a',p:pts[0]},...st.list,{n:st.b,f:1,s:'b',p:pts[pts.length-1]}]}
 async function jWx(my){const s=jStops(jRoute());if(!s)return;const ws=await wxGet(s.map(x=>x.p));if(my!==jc.tok)return;jc.wx=ws;jPaint()}
@@ -1121,19 +1123,21 @@ const ico=n=>`<svg class="i"><use href="#i-${n}"/></svg>`;
 
 const VIEWS={
 home:{html(){const saved=LSj('rafiq.trip',null);
-  return`<div class="v">
-    <div><h2 class="ttl">${myName()?'هلا '+esc(myName())+'، وين الطلعة؟':'وين الطلعة اليوم؟'}</h2><p class="sub">ابدأ رحلة، وادعُ ربعك، وشوفوا مواقع بعض مباشرة.</p></div>
+  const hh=new Date().getHours(),greet=hh>=4&&hh<12?'صباح الخير':'مساء الخير',nSaved=loadR().length;
+  return`<div class="v home">
+    <div class="hhead"><div><small class="hgreet">${greet}${myName()?' يا '+esc(myName()):''} 👋</small><h2 class="ttl">وين الطلعة اليوم؟</h2></div>${wxMini?`<button class="wxchip" id="hWx" aria-label="الطقس">${wxMini}</button>`:'<span id="hWx" hidden></span>'}</div>
     ${saved&&!live.joined?`<button class="btn grn big" id="hResume">${ico('users')}ارجع لرحلة «${esc(saved.title||'الرحلة')}»</button>`:''}
-    <button class="btn pri big" id="hNew">${ico('flag')}ابدأ رحلة جديدة</button>
-    <div class="grid3">
-      <button class="act ${track.on?'on':''}" id="hTrack">${ico(track.on?'rec':'home')}${track.on?'مسارك يتسجّل':'سجّل مساري'}</button>
-      <button class="act" id="hMeasure">${ico('ruler')}قِس مسافة</button>
-      <button class="act" id="hSaved">${ico('save')}محفوظاتي</button>
+    <button class="cta" id="hNew"><span class="ctai">${ico('users')}</span><span class="ctat"><b>ابدأ رحلة مع الربع</b><small>ادعهم برابط، وشوفوا مواقع بعض على الخريطة مباشرة</small></span><span class="ctaa" aria-hidden="true">‹</span></button>
+    <div class="qgrid">
+      <button class="qa t-teal" id="hMeasure"><span class="qi">${ico('ruler')}</span><b>طريق ومسافة</b><small>الوقت والزحمة وساهر</small></button>
+      <button class="qa t-green ${track.on?'on':''}" id="hTrack"><span class="qi">${ico(track.on?'rec':'home')}</span><b>${track.on?'مسارك يتسجّل':'سجّل مساري'}</b><small>${track.on?'اضغط للرجوع الآمن':'عشان ترجع بأمان'}</small></button>
+      <button class="qa t-amber" id="hSaved"><span class="qi">${ico('save')}</span><b>محفوظاتي</b><small>${nSaved?nSaved+' مسار محفوظ':'مساراتك المحفوظة'}</small></button>
+      <button class="qa t-blue" id="hOff"><span class="qi">${ico('layers')}</span><b>خرائط بدون نت</b><small>${offAreas.length?offAreas.length+' منطقة محفوظة':'للبر بدون تغطية'}</small></button>
     </div>
-    <div class="grid2"><button class="act sm" id="hOff">${ico('layers')}خرائط بدون نت${offAreas.length?'<small>'+offAreas.length+' محفوظة</small>':''}</button><button class="act sm sosact" id="hSos">${ico('alert')}طوارئ</button></div>
-    <div class="wxb" id="wxBox"${wxLast?'':' hidden'}>${wxLast}</div>
     ${track.pts.length>1?`<button class="strip back" id="hBack"><span class="ic">${ico('home')}</span><span class="tx"><small>الرجوع الآمن · مشيت ${esc(fmtD(trackLen()))}</small><b>${myPos?fmtDh(hav(myPos,track.pts[0])):'—'}</b><small>${myPos?'للبداية · '+bearing(myPos,track.pts[0]):'لنقطة البداية'}</small></span><span class="go">افتح</span></button>`:''}
     ${shownTrack?`<button class="btn ghost" id="hHideTrack">${ico('x')}إخفاء المسار المعروض</button>`:''}
+    <div class="more"><div class="wxb" id="wxBox"${wxLast?'':' hidden'}>${wxLast}</div></div>
+    <button class="sosrow" id="hSos"><span class="sosi">SOS</span><span><b>طوارئ</b><small>اتصل بـ911 وأرسل موقعك بضغطة</small></span><span class="ctaa" aria-hidden="true">‹</span></button>
   </div>`},
  bind(){
   if($('hResume'))$('hResume').onclick=async()=>{const s=LSj('rafiq.trip',null);if(!s)return;if(!myName()){$('joinModal').hidden=false;await openRoom(s.room,s.key);updateJoinModal();return}
@@ -1143,7 +1147,8 @@ home:{html(){const saved=LSj('rafiq.trip',null);
   $('hMeasure').onclick=()=>setView('measure',false);
   $('hSaved').onclick=()=>setView('saved',true);$('hOff').onclick=()=>setView('offline',true);$('hSos').onclick=()=>{startGeo();setView('sos',true)};
   if($('hBack'))$('hBack').onclick=()=>setView('back',true);
-  if($('hHideTrack'))$('hHideTrack').onclick=()=>{map.removeLayer(shownTrack);shownTrack=null;render()};paintWx()}},
+  if($('hHideTrack'))$('hHideTrack').onclick=()=>{map.removeLayer(shownTrack);shownTrack=null;render()};
+  if($('hWx'))$('hWx').onclick=wxOpen;paintWx()}},
 
 w1:{html(){return`<div class="v">${steps(1)}
     <h2 class="ttl">وش اسم الرحلة؟</h2>
@@ -1257,30 +1262,33 @@ back:{html(){const has=track.pts.length>1,st=track.pts[0];
   if($('bkToggle'))$('bkToggle').onclick=()=>{track.on?stopTrack():startTrack();render()};
   if($('bkClear'))$('bkClear').onclick=e=>{const b=e.currentTarget;if(!b.dataset.sure){b.dataset.sure=1;b.lastChild.textContent='متأكد؟ اضغط مرة ثانية';return}clearTrack();render();toast('بدأ مسار جديد من مكانك')}}},
 
-measure:{html(){const d=cur.dist||cur.line;return`<div class="v">
-    <div class="thead"><div class="ttl2">قياس المسافة</div><button class="ib" id="msClose" aria-label="إغلاق">${ico('x')}</button></div>
-    <div class="ft">
-      <div class="ftr"><i class="pa">أ</i><input class="in" id="fromIn" placeholder="من: مثلاً حي المونسية" value="${esc(endName('a'))}" autocomplete="off" enterkeyhint="search"><button class="ib" id="fromMe" aria-label="من موقعي" title="من موقعي">${ico('loc')}</button></div>
+measure:{html(){const d=cur.dist||cur.line,has=pts.length>1;return`<div class="v meas">
+    <div class="thead"><div class="ttl2">طريق ومسافة</div><button class="ib" id="msClose" aria-label="إغلاق">${ico('x')}</button></div>
+    <div class="modes" role="group" aria-label="طريقة التنقل"><button id="mCar" aria-pressed="${mode==='car'}"><i>🚗</i>سيارة</button><button id="mWalk" aria-pressed="${mode==='walk'}"><i>🚶</i>مشي</button><button id="mLine" aria-pressed="${mode==='line'}"><i>📏</i>خط مستقيم</button></div>
+    <div class="ft rbox">
+      <div class="ftr"><i class="pa">أ</i><input class="in" id="fromIn" placeholder="من وين؟ مثلاً حي المونسية" value="${esc(endName('a'))}" autocomplete="off" enterkeyhint="search"><button class="ib sm" id="fromMe" aria-label="من موقعي" title="من موقعي">${ico('loc')}</button></div>
       <div class="acr res glass" id="fromRes" hidden></div>
-      <div class="ftr"><i class="pb">ب</i><input class="in" id="toIn" placeholder="إلى: مثلاً حي الملز" value="${esc(endName('b'))}" autocomplete="off" enterkeyhint="search"><button class="ib" id="ftSwap" aria-label="بدّل" title="بدّل البداية والنهاية">${ico('swap')}</button></div>
+      <div class="ftr"><i class="pb">ب</i><input class="in" id="toIn" placeholder="إلى وين؟ مثلاً حي الملز" value="${esc(endName('b'))}" autocomplete="off" enterkeyhint="search"><button class="ib sm" id="ftSwap" aria-label="بدّل" title="بدّل البداية والنهاية">${ico('swap')}</button></div>
       <div class="acr res glass" id="toRes" hidden></div>
     </div>
-    <div class="bigd"><div><div class="n" id="dist">${pts.length>1?fmtDh(d):'—'}</div><div class="sub" id="hint"></div></div>
-      <div class="seg" role="group"><button id="mCar" aria-pressed="${mode==='car'}">سيارة</button><button id="mWalk" aria-pressed="${mode==='walk'}">مشي</button><button id="mLine" aria-pressed="${mode==='line'}">خط مستقيم</button></div></div>
-    <div class="stats"><div><b id="sWalk">${pts.length>1?(mode==='car'?fmtT(cur.dur||d/13.9):fmtT(d/WALK)):'—'}</b><span id="sWalkL">${mode==='car'?'الوقت الحين':'وقت المشي'}</span></div><div><b id="sLine">${pts.length>1?fmtD(cur.line):'—'}</b><span>خط مستقيم</span></div><div${mode==='car'?' hidden':''}><b id="sPts">${pts.length}</b><span>نقاط</span></div><div${mode==='car'?'':' hidden'}><b id="sCam">${cur.cams!=null?cur.cams:'—'}</b><span id="sCamL">كاميرات ساهر</span></div></div>
-    <div class="trf"${mode==='car'&&pts.length>1?'':' hidden'} id="trfRow"><span id="trfTxt">🚦 الوقت المعروض بدون زحمة.</span><span class="trb"><button class="ib" id="bTrfRe" aria-label="حدّث الزحمة" title="حدّث الزحمة">↻</button><a class="btn" id="bTraffic" target="_blank" rel="noopener" href="${pts.length>1?gmapsDrive():'#'}">خرائط Google</a></span></div>
+    <div class="mhero${has?'':' empty0'}">
+      <div class="mh1"><div class="n num" id="dist">${has?fmtDh(d):'—'}</div><div class="mtime"><b class="num" id="sWalk">${has?(mode==='car'?fmtT(cur.dur||d/13.9):fmtT(d/WALK)):'—'}</b><span id="sWalkL">${mode==='car'?'الوقت الحين':'وقت المشي'}</span></div></div>
+      <div class="sub" id="hint"></div>
+      <div class="mchips"><span>📐 <b class="num" id="sLine">${has?fmtD(cur.line):'—'}</b> خط مستقيم</span><span${mode==='car'?' hidden':''}>📍 <b class="num" id="sPts">${pts.length}</b> نقاط</span><span${mode==='car'?'':' hidden'}>📷 <b class="num" id="sCam">${cur.cams!=null?cur.cams:'—'}</b> <i id="sCamL">كاميرات ساهر</i></span></div>
+    </div>
+    <div class="trf"${mode==='car'&&has?'':' hidden'} id="trfRow"><span id="trfTxt">🚦 الوقت المعروض بدون زحمة.</span><span class="trb"><button class="ib" id="bTrfRe" aria-label="حدّث الزحمة" title="حدّث الزحمة">↻</button><a class="btn" id="bTraffic" target="_blank" rel="noopener" href="${has?gmapsDrive():'#'}">Google</a></span></div>
     <div class="rts" id="rtList" hidden></div>
-    <div class="grid2 jrow" id="jRow"${mode==='car'&&pts.length>1?'':' hidden'}><button class="btn jgo" id="bJourney">✨ بطاقة المشوار</button><button class="btn" id="bPlay">▶ شاهد المشوار</button></div>
-    <div class="wxb" id="wxBox"${wxLast?'':' hidden'}>${wxLast}</div>
-    <button class="btn drvgo" id="bDrive">🚗 وضع القيادة · السرعة وكاميرات ساهر</button>
-    <div class="grid3"><button class="btn" id="bUndo">${ico('undo')}تراجع</button><button class="btn" id="bRev">${ico('swap')}عكس</button><button class="btn danger" id="bClear">${ico('trash')}مسح</button></div>
+    <div class="grid2 jrow" id="jRow"${mode==='car'&&has?'':' hidden'}><button class="btn jgo" id="bJourney">✨ بطاقة المشوار</button><button class="btn" id="bPlay">▶ شاهد المشوار</button></div>
+    <button class="btn drvgo" id="bDrive"><span class="dgi">🚗</span><span><b>ابدأ القيادة</b><small>السرعة المسموحة وتنبيه كاميرات ساهر</small></span></button>
+    <div class="tools"><button class="tb" id="bUndo">${ico('undo')}<span>تراجع</span></button><button class="tb" id="bRev">${ico('swap')}<span>عكس</span></button><button class="tb danger" id="bClear">${ico('trash')}<span>مسح</span></button><button class="tb more1" id="msMore">${ico(card.classList.contains('open')?'x':'save')}<span>${card.classList.contains('open')?'أقل':'حفظ وأكثر'}</span></button></div>
     <div class="more v">
-      <input class="in" id="mName" placeholder="اسم المسار" value="${esc(mname)}">
+      <input class="in" id="mName" placeholder="اسم المسار، مثلاً: مشوار الثمامة" value="${esc(mname)}">
       <div class="grid3"><button class="btn pri" id="bSave">${ico('save')}حفظ</button><button class="btn" id="bShare">${ico('share')}مشاركة</button><button class="btn" id="bWa">${ico('chat')}واتساب</button></div>
-      <div class="grid2"><button class="btn" id="bGpx">⬇ GPX</button><button class="btn" id="bOffR">${ico('layers')}احفظ الطريق بدون نت</button></div>
+      <div class="grid2"><button class="btn" id="bGpx">⬇ ملف GPX</button><button class="btn" id="bOffR">${ico('layers')}احفظه بدون نت</button></div>
       <details><summary>فتح مسار وصلك برمز</summary><textarea class="in" id="code" placeholder="الصق الرسالة أو الرمز (RM1:…)"></textarea><button class="btn grn" id="bImp" style="margin-top:8px;width:100%">افتح المسار</button></details>
     </div>
-    <button class="btn ghost" id="msMore" style="min-height:40px;font-size:14px;color:var(--mut)">${card.classList.contains('open')?'أقل':'حفظ ومشاركة…'}</button></div>`},
+    <div class="more"><div class="wxb" id="wxBox"${wxLast?'':' hidden'}>${wxLast}</div></div>
+  </div>`},
  bind(){S('hint',pts.length===0?'اضغط على الخريطة لنقطة البداية':pts.length===1?'الحين اضغط نقطة الوصول':'اسحب النقطة أو اضغطها لحذفها');
   $('msClose').onclick=goBack;paintWx();bindEnd('a');bindEnd('b');$('fromMe').onclick=()=>{if(!myPos){startGeo();return toast('جاري تحديد موقعك، حاول بعد ثواني')}setEnd('a',myPos,'موقعي')};$('bJourney').onclick=jOpen;$('bPlay').onclick=playRoute;$('bTrfRe').onclick=()=>{update();toast('جاري تحديث الزحمة')};paintTrf();paintRoutes();$('ftSwap').onclick=()=>{if(pts.length<2)return;pts.reverse();const t=ends.a;ends.a=ends.b;ends.b=t;update();render()};$('mCar').onclick=()=>setMode('car');$('mWalk').onclick=()=>setMode('walk');$('bDrive').onclick=()=>{if(mode!=='car'&&pts.length>1)setMode('car');startDrive()};$('mLine').onclick=()=>setMode('line');
   $('bUndo').onclick=()=>{pts.pop();update()};$('bRev').onclick=()=>{pts.reverse();update()};
@@ -1491,5 +1499,90 @@ try{if(sessionStorage.getItem('rafiq.moved')){sessionStorage.removeItem('rafiq.m
 setInterval(()=>{if(!$('joinModal').hidden)updateJoinModal()},2000);
 }
 </script>
+
+<style>
+/* ======== هوية رفيق المشوار 2.0: رمل الظهيرة وليل البر وجمرة النار ======== */
+:root{--bg:#f3ece0;--solid:#fffdf9;--glass:rgba(255,252,246,.88);--ink:#1a140e;--mut:#7d705f;--line:rgba(60,40,15,.1);--chip:rgba(60,40,15,.05);--acc:#ec5f22;--acc2:#ff8f45;--teal:#0f9f86;--night:#10244a;--r:20px;
+  --sh:0 1px 2px rgba(40,25,8,.06),0 10px 30px rgba(40,25,8,.14);--sh2:0 1px 2px rgba(40,25,8,.05),0 4px 14px rgba(40,25,8,.07)}
+@media(prefers-color-scheme:dark){:root{--bg:#0b0f15;--solid:#151b24;--glass:rgba(17,22,30,.86);--ink:#f4eee3;--mut:#9c9384;--line:rgba(255,255,255,.08);--chip:rgba(255,255,255,.05);--acc:#ff7a3d;--acc2:#ffa063;--sh:0 10px 34px rgba(0,0,0,.55);--sh2:0 4px 14px rgba(0,0,0,.35)}}
+body{font-size:15.5px;letter-spacing:0}
+.glass{-webkit-backdrop-filter:blur(22px) saturate(1.6);backdrop-filter:blur(22px) saturate(1.6)}
+/* البطاقة السفلية */
+.card{border-radius:30px 30px 0 0;padding:0 16px calc(16px + env(safe-area-inset-bottom));box-shadow:0 -1px 0 var(--line),0 -14px 44px rgba(30,18,6,.18)}
+@media(min-width:900px){.card{border-radius:28px}}
+.grab{height:22px}.grab span{width:38px;height:5px;background:color-mix(in srgb,var(--ink) 18%,transparent)}
+.v{gap:14px}
+.ttl{font:700 24px/1.25 "Readex Pro",sans-serif;letter-spacing:-.2px}
+.ttl2{font:700 20px/1.2 "Readex Pro",sans-serif}
+/* الأزرار */
+.btn{min-height:50px;border-radius:16px;box-shadow:var(--sh2);transition:transform .12s,box-shadow .2s,background .2s}
+.btn:active,.qa:active,.cta:active,.tb:active,.sosrow:active,.fab:active{transform:scale(.97)}
+.btn.pri{background:linear-gradient(135deg,var(--acc2),var(--acc));box-shadow:0 8px 20px color-mix(in srgb,var(--acc) 35%,transparent)}
+.btn.grn{background:linear-gradient(135deg,#22b273,#15804f);box-shadow:0 8px 20px rgba(21,128,79,.3)}
+.btn.ghost{box-shadow:none}
+.ib{border-radius:15px;box-shadow:var(--sh2)}.ib.sm{width:42px;height:42px;border-radius:13px;box-shadow:none;background:var(--chip)}
+.in{border-radius:15px;background:var(--solid);box-shadow:inset 0 1px 2px rgba(0,0,0,.04)}
+.in:focus{border-color:var(--acc);box-shadow:0 0 0 4px color-mix(in srgb,var(--acc) 16%,transparent)}
+/* الرئيسية */
+.hhead{display:flex;align-items:flex-end;justify-content:space-between;gap:10px}
+.hgreet{display:block;color:var(--mut);font-size:14px;font-weight:700;margin-bottom:2px}
+.wxchip{display:flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--solid);border-radius:999px;padding:6px 12px 6px 10px;cursor:pointer;box-shadow:var(--sh2);flex:none;color:var(--ink)}
+.wxchip i{font-style:normal;font-size:20px;line-height:1}.wxchip b{font-size:17px}.wxchip small{font-size:12px;color:#1d6fd6;font-weight:700}
+.cta{position:relative;overflow:hidden;display:flex;align-items:center;gap:14px;width:100%;text-align:start;border:0;border-radius:24px;padding:16px;cursor:pointer;color:#fff;
+  background:radial-gradient(120% 140% at 100% 0%,#ffb067 0,transparent 55%),linear-gradient(135deg,#ff8a3d 0%,#e5501b 55%,#b83a14 100%);box-shadow:0 12px 28px rgba(229,80,27,.35);transition:transform .12s}
+.cta::after{content:"";position:absolute;inset:auto -30px -60px auto;width:180px;height:120px;border-radius:50%;border:2px dashed rgba(255,255,255,.28);transform:rotate(-12deg)}
+.ctai{width:52px;height:52px;border-radius:16px;background:rgba(255,255,255,.2);display:grid;place-items:center;flex:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.25)}
+.ctai .i{width:28px;height:28px}
+.ctat{flex:1;min-width:0;display:grid;gap:2px}.ctat b{font:700 19px/1.2 "Readex Pro",sans-serif}.ctat small{font-size:13px;opacity:.9;line-height:1.45}
+.ctaa{font-size:30px;line-height:1;opacity:.85;flex:none}
+.qgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.qa{--t:#0f9f86;display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;column-gap:10px;align-items:center;text-align:start;border:1px solid var(--line);background:var(--solid);border-radius:20px;padding:12px;cursor:pointer;color:var(--ink);box-shadow:var(--sh2);min-height:72px;transition:transform .12s}
+.qa .qi{grid-row:1/3;width:42px;height:42px;border-radius:13px;display:grid;place-items:center;color:var(--t);background:color-mix(in srgb,var(--t) 13%,transparent)}
+.qa .qi .i{width:23px;height:23px}
+.qa b{font-size:15px;line-height:1.25;align-self:end}.qa small{font-size:12px;color:var(--mut);line-height:1.3;align-self:start;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qa.on{border-color:var(--t);box-shadow:0 0 0 3px color-mix(in srgb,var(--t) 18%,transparent)}.qa.on .qi{background:var(--t);color:#fff;animation:recp 1.6s ease-in-out infinite}
+@keyframes recp{50%{box-shadow:0 0 0 6px color-mix(in srgb,var(--t) 20%,transparent)}}
+.t-teal{--t:#0f9f86}.t-green{--t:#1f9a52}.t-amber{--t:#d98a0b}.t-blue{--t:#2a6cf0}
+.sosrow{display:flex;align-items:center;gap:12px;width:100%;text-align:start;border:1px solid color-mix(in srgb,#e2483d 28%,transparent);background:color-mix(in srgb,#e2483d 7%,var(--solid));border-radius:18px;padding:10px 14px;cursor:pointer;color:var(--ink)}
+.sosrow>span:nth-child(2){flex:1;display:grid}.sosrow b{color:#d7382d;font-size:15px}.sosrow small{color:var(--mut);font-size:12.5px}
+.sosi{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:#e2483d;color:#fff;font:800 12px "Readex Pro",sans-serif;letter-spacing:.5px;flex:none;box-shadow:0 0 0 4px color-mix(in srgb,#e2483d 18%,transparent)}
+.sosrow .ctaa{color:var(--mut);font-size:26px}
+.strip{border-radius:20px;box-shadow:var(--sh2)}
+/* الطريق والمسافة */
+.modes{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:var(--chip);border-radius:16px;padding:4px}
+.modes button{display:flex;align-items:center;justify-content:center;gap:6px;border:0;background:none;border-radius:12px;min-height:44px;cursor:pointer;font-weight:700;font-size:14px;color:var(--mut);transition:background .2s,color .2s}
+.modes button i{font-style:normal;font-size:17px}
+.modes button[aria-pressed=true]{background:var(--solid);color:var(--ink);box-shadow:0 2px 8px rgba(0,0,0,.12)}
+.rbox{background:var(--chip);border:1px solid var(--line);border-radius:20px;padding:8px;gap:8px}
+.rbox::before{content:"";position:absolute;inset-inline-start:21px;top:34px;bottom:34px;border-inline-start:2px dashed color-mix(in srgb,var(--ink) 25%,transparent)}
+.rbox .in{min-height:46px;background:var(--solid)}
+.mhero{display:grid;gap:4px;padding:2px 4px}
+.mh1{display:flex;align-items:flex-end;justify-content:space-between;gap:10px}
+.mh1 .n{font:700 40px/1 "Readex Pro",sans-serif;letter-spacing:-1px}
+.mtime{display:grid;justify-items:end;text-align:end;background:color-mix(in srgb,var(--teal) 12%,transparent);color:var(--teal);border-radius:14px;padding:6px 12px}
+.mtime b{font-size:20px;line-height:1.1}.mtime span{font-size:11.5px;font-weight:700;opacity:.85}
+.mhero.empty0 .mh1 .n{color:color-mix(in srgb,var(--ink) 25%,transparent)}
+.mhero .sub{font-size:14px}
+.mchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}.mchips span{background:var(--chip);border-radius:999px;padding:4px 10px;font-size:12.5px;color:var(--mut)}.mchips b{color:var(--ink)}.mchips i{font-style:normal}
+.trf{border-radius:16px}
+.btn.drvgo{display:flex;justify-content:flex-start;gap:12px;text-align:start;min-height:62px;border-radius:20px;padding:10px 14px;background:radial-gradient(120% 160% at 100% 0%,#2f6fd0 0,transparent 55%),linear-gradient(135deg,#163a78,#0c1f44);border:0;color:#fff;box-shadow:0 10px 24px rgba(16,36,74,.35)}
+.btn.drvgo .dgi{width:42px;height:42px;border-radius:13px;background:rgba(255,255,255,.14);display:grid;place-items:center;font-size:22px;flex:none}
+.btn.drvgo span:last-child{display:grid}.btn.drvgo b{font-size:16px}.btn.drvgo small{font-weight:500;font-size:12px;color:#bcd0f5}
+.btn.jgo{border-radius:16px}
+.tools{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.tb{display:grid;justify-items:center;gap:3px;border:1px solid var(--line);background:var(--solid);border-radius:16px;padding:8px 4px;min-height:60px;cursor:pointer;color:var(--ink);font-size:12.5px;font-weight:700;box-shadow:var(--sh2);transition:transform .12s}
+.tb .i{width:21px;height:21px}.tb.danger{color:#e2483d}.tb.more1{color:var(--acc)}
+/* أزرار الخريطة: عمود واحد أنيق */
+.fabs{gap:0;border-radius:18px;overflow:hidden;background:var(--glass);-webkit-backdrop-filter:blur(22px) saturate(1.6);backdrop-filter:blur(22px) saturate(1.6);border:1px solid var(--line);box-shadow:var(--sh)}
+.fabs .fab{border-radius:0;border:0;border-bottom:1px solid var(--line);box-shadow:none;background:transparent;width:50px;height:50px;-webkit-backdrop-filter:none;backdrop-filter:none}
+.fabs .fab:last-child{border-bottom:0}
+.search{border-radius:20px;height:56px}
+.brand{box-shadow:0 4px 12px rgba(229,80,27,.35)}
+.res{border-radius:18px}
+.item{border-radius:20px;background:var(--solid);box-shadow:var(--sh2)}
+.empty{border-radius:20px}
+.wxb{border-radius:22px}
+@media(max-width:360px){.qa small{display:none}.cta{padding:14px}.ctat small{font-size:12px}.mh1 .n{font-size:34px}}
+</style>
 </body>
 </html>
