@@ -1485,7 +1485,7 @@ function sosOn(){live.sos=true;live.sending=true;maybeSend(true);buzz([300,120,3
 function setNight(on){drv.night=on;document.body.classList.toggle('drvnight',!!on);const b=$('dvNight');if(b)b.textContent=on?'☀️ نهاري':'🌙 ليلي'}
 
 // ================= طبقات فوق الخريطة: مطر، سحب، زحمة، تضاريس، رمال =================
-const OV=Object.assign({rain:false,cloud:false,traffic:false,relief:false,sand:false,h:0},LSj('rafiq.ovl',{}));
+const OV=Object.assign({rain:false,cloud:false,traffic:false,relief:false,sand:false,cams:false,chk:false,h:0},LSj('rafiq.ovl',{}));
 const ovSave=()=>LS.set('rafiq.ovl',JSON.stringify(OV));
 for(const[n,z]of[['relief',260],['sandp',380],['wxp',390]]){const p=map.createPane(n);p.style.zIndex=z;if(n!=='sandp')p.style.pointerEvents='none';p.classList.add('pn-'+n)}
 const wxGrid=L.layerGroup().addTo(map),sandL=L.layerGroup().addTo(map);
@@ -1522,11 +1522,25 @@ async function paintSand(){sandL.clearLayers();if(!OV.sand)return;if(map.getZoom
     else if(e.type==='node'){L.circleMarker([e.lat,e.lon],{pane:'sandp',radius:7,color:'#c98a2a',fillColor:'#f0bd62',fillOpacity:.8,weight:2}).bindTooltip(tip).addTo(sandL);n++}}
   if(!n&&ovNote.sand0!==box){ovNote.sand0=box;toast('ما فيه مناطق رمال مسجّلة في المنطقة الظاهرة')}}
 paintSand.t=0;
+// الكاميرات ونقاط التفتيش في المنطقة الظاهرة
+const camsL=L.layerGroup().addTo(map),chkL=L.layerGroup().addTo(map);
+const chkIcon=(b)=>L.divIcon({className:'',html:`<div class="ckp${b?' bd':''}"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/>${b?'<path d="M8 12h8"/>':'<path d="M9 12l2 2 4-4"/>'}</svg></div>`,iconSize:[30,30],iconAnchor:[15,15]});
+async function paintPts(){const want=OV.cams||OV.chk;if(!want){camsL.clearLayers();chkL.clearLayers();return}
+  if(map.getZoom()<9){camsL.clearLayers();chkL.clearLayers();if(ovNote.pts!==1){ovNote.pts=1;toast((OV.cams?'📷 ':'🛂 ')+'قرّب الخريطة عشان تظهر '+(OV.cams&&OV.chk?'الكاميرات ونقاط التفتيش':OV.cams?'الكاميرات':'نقاط التفتيش'))}return}ovNote.pts=0;
+  const b=map.getBounds().pad(.1),box=[b.getSouth(),b.getWest(),b.getNorth(),b.getEast()],bs=box.map(x=>x.toFixed(4)).join(','),my=++paintPts.t;ovBusy(true);
+  const[cams,chk]=await Promise.all([OV.cams?fetchCams(box):null,OV.chk?overpass(`[out:json][timeout:25];(node["barrier"~"^(checkpoint|border_control)$"](${bs});node["police"="checkpoint"](${bs});node["military"="checkpoint"](${bs});way["barrier"~"^(checkpoint|border_control)$"](${bs});way["police"="checkpoint"](${bs}););out center 300;`):null]);
+  ovBusy(false);if(my!==paintPts.t)return;
+  camsL.clearLayers();chkL.clearLayers();
+  if(OV.cams&&cams)cams.forEach(c=>L.marker(c.p,{icon:camIcon,zIndexOffset:450}).bindTooltip('📷 كاميرا ساهر'+(c.max?' · السرعة '+c.max+' كم/س':'')+(c.mine?' (أضفتها أنت)':''),{direction:'top'}).addTo(camsL));
+  if(OV.chk&&chk)chk.forEach(e=>{const la=e.lat??(e.center&&e.center.lat),ln=e.lon??(e.center&&e.center.lon);if(la==null)return;const t=e.tags||{},bd=t.barrier==='border_control',nm=t['name:ar']||t.name;
+    L.marker([la,ln],{icon:chkIcon(bd),zIndexOffset:460}).bindTooltip((bd?'🛂 منفذ حدودي':'🛑 نقطة تفتيش')+(nm?' · '+esc(nm):'')+(bd?'':' · خفّف السرعة وجهّز الهوية'),{direction:'top'}).addTo(chkL)});
+  const k=bs+OV.cams+OV.chk;if(ovNote.ptsk!==k){ovNote.ptsk=k;const parts=[];if(OV.cams)parts.push(cams?'📷 '+cams.length+' كاميرا':'تعذّر تحميل الكاميرات');if(OV.chk)parts.push(chk?'🛂 '+chk.length+' نقطة تفتيش':'تعذّر تحميل نقاط التفتيش');toast(parts.join(' · ')+' في المنطقة الظاهرة')}}
+paintPts.t=0;
 function ovBusy(on){const b=$('ovBar');if(b)b.classList.toggle('busy',on)}
 function ovApply(){reliefL[OV.relief?'addTo':'remove'](map);if(!OV.relief)map.removeLayer(reliefL);
   if(OV.traffic){if(!map.hasLayer(trafficL))trafficL.addTo(map)}else map.removeLayer(trafficL);
-  paintGrid();paintSand();ovPaint()}
-const OVL=[['rain','🌧️','المطر'],['cloud','☁️','السحب'],['traffic','🚦','الزحمة'],['relief','⛰️','الجبال'],['sand','🏜️','الرمال']];
+  paintGrid();paintSand();paintPts();ovPaint()}
+const OVL=[['rain','🌧️','المطر'],['cloud','☁️','السحب'],['traffic','🚦','الزحمة'],['cams','📷','الكاميرات'],['chk','🛂','التفتيش'],['relief','⛰️','الجبال'],['sand','🏜️','الرمال']];
 function ovPaint(){const b=$('ovBar');if(!b)return;const any=OV.rain||OV.cloud;
   b.innerHTML=OVL.map(([k,e,n])=>`<button class="ovc${OV[k]?' on':''}" data-ov="${k}" aria-pressed="${!!OV[k]}"><i>${e}</i>${n}</button>`).join('')+(any?`<button class="ovc tm" id="ovH">🕒 ${OV.h?'بعد '+OV.h+' س':'الحين'}</button>`:'')
     +(OV.rain?'<span class="ovlg" aria-label="شدة المطر"><i style="background:#7cc0ff"></i><i style="background:#3d9bff"></i><i style="background:#1662d8"></i><i style="background:#7a2fe0"></i><small>خفيف ← غزير</small></span>':'')
@@ -1534,7 +1548,7 @@ function ovPaint(){const b=$('ovBar');if(!b)return;const any=OV.rain||OV.cloud;
   b.querySelectorAll('[data-ov]').forEach(x=>x.onclick=()=>{const k=x.dataset.ov;OV[k]=!OV[k];ovSave();ovNote.k=null;
     if(k==='traffic'&&OV.traffic&&map.getZoom()<7)toast('🚦 قرّب على مدينة عشان تشوف الزحمة');if(k==='relief'&&OV.relief&&LS.get('rafiq.base','topo')==='topo')toast('⛰️ أوضح شي على الخريطة العامة أو الفضائية');ovApply()});
   if($('ovH'))$('ovH').onclick=()=>{OV.h=OV.h===0?3:OV.h===3?6:OV.h===6?12:0;ovSave();ovNote.k=null;paintGrid();ovPaint()}}
-map.on('moveend',()=>{clearTimeout(ovTimer);ovTimer=setTimeout(()=>{paintGrid();paintSand()},700)});
+map.on('moveend',()=>{clearTimeout(ovTimer);ovTimer=setTimeout(()=>{paintGrid();paintSand();paintPts()},700)});
 ovApply();
 
 // ================= البداية =================
@@ -1648,6 +1662,7 @@ body{font-size:15.5px;letter-spacing:0}
 @media(min-width:900px){.card{width:372px}.top{inset-inline-start:404px;bottom:16px;width:min(560px,calc(100vw - 440px))}.fabs{top:68px;bottom:auto}.lay{top:68px;bottom:auto}}
 .ovbar{position:fixed;z-index:1090;top:max(10px,env(safe-area-inset-top));inset-inline:10px;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px 2px 6px}
 .ovbar::-webkit-scrollbar{display:none}
+@media(max-width:899px){.ovbar{-webkit-mask-image:linear-gradient(to left,#000 85%,transparent);mask-image:linear-gradient(to left,#000 85%,transparent);padding-inline-end:28px}}
 @media(min-width:900px){.ovbar{inset-inline-start:404px;inset-inline-end:16px;top:14px;flex-wrap:wrap}}
 .ovc{flex:none;display:flex;align-items:center;gap:5px;height:38px;padding:0 13px 0 11px;border-radius:999px;border:1px solid var(--line);background:var(--glass);-webkit-backdrop-filter:blur(18px) saturate(1.5);backdrop-filter:blur(18px) saturate(1.5);box-shadow:var(--sh2);font-weight:700;font-size:13.5px;color:var(--ink);cursor:pointer;transition:transform .12s,background .2s}
 .ovc i{font-style:normal;font-size:16px}
@@ -1661,6 +1676,7 @@ body{font-size:15.5px;letter-spacing:0}
 .pn-wxp{filter:blur(16px) saturate(1.2);opacity:.95}
 .pn-relief{mix-blend-mode:multiply}
 @media(prefers-color-scheme:dark){.pn-relief{mix-blend-mode:soft-light}}
+.ckp{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:#1d4fb8;border:2.5px solid #fff;box-shadow:0 2px 8px #0006}.ckp.bd{background:#0f7a5a}.ckp svg{width:17px;height:17px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .sandpoly{filter:drop-shadow(0 0 2px rgba(201,138,42,.5))}
 /* رئيسية أخف: أربع بطاقات في صف، والطوارئ زر صغير */
 .hright{display:flex;align-items:center;gap:6px;flex:none}
