@@ -861,9 +861,14 @@ function segDist(p,a,b){// بعد نقطة عن قطعة بالمتر (إسقا�
 const parseMax=v=>{const m=String(v||'').match(/\d+/);if(!m)return null;let n=+m[0];if(/mph/i.test(v))n=Math.round(n*1.609);return n>4&&n<200?n:null};
 async function overpass(q){for(const u of OVERPASS){try{const r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'data='+encodeURIComponent(q)});if(r.ok)return(await r.json()).elements||[]}catch(e){}}return null}
 async function fetchCams(box){// box=[s,w,n,e]
-  const els=await overpass(`[out:json][timeout:25];node["highway"="speed_camera"](${box.map(x=>x.toFixed(4)).join(',')});out 400;`);
+  // كل طرق تسجيل الكاميرات في OpenStreetMap: عقدة الكاميرا، أو وسم enforcement، أو علاقة enforcement وجهازها، أو كاميرات المراقبة المرورية
+  const b=box.map(x=>x.toFixed(4)).join(',');
+  const els=await overpass(`[out:json][timeout:25];(node["highway"="speed_camera"](${b});node["enforcement"~"^(maxspeed|traffic_signals|average_speed|mindistance)$"](${b});node["highway"="traffic_signals"]["enforcement"](${b});node["man_made"="surveillance"]["surveillance:zone"="traffic"](${b});node["man_made"="surveillance"]["surveillance:type"="ALPR"](${b});)->.a;relation["type"="enforcement"](${b})->.r;node(r.r:"device")->.d;(.a;.d;);out 800;.r out tags;`);
   if(!els)return null;
-  const a=els.map(e=>{const t=e.tags||{};return{id:'o'+e.id,p:[e.lat,e.lon],max:parseMax(t.maxspeed),dir:/^\d+(\.\d+)?$/.test(t.direction||'')?+t.direction:null}});
+  const rel={};els.filter(e=>e.type==='relation').forEach(r=>{const t=r.tags||{},dev=(r.members||[]).find(m=>m.role==='device');if(dev)rel[dev.ref]={max:parseMax(t.maxspeed),kind:t.enforcement}});
+  const seen=[],a=[];for(const e of els){if(e.type!=='node'||e.lat==null)continue;const t=e.tags||{},r=rel[e.id]||{},p=[e.lat,e.lon];
+    if(seen.some(q=>hav(q,p)<25))continue;seen.push(p);const kind=r.kind||t.enforcement||(t.highway==='traffic_signals'?'traffic_signals':'maxspeed');
+    a.push({id:'o'+e.id,p,max:parseMax(t.maxspeed)||r.max||null,dir:/^\d+(\.\d+)?$/.test(t.direction||'')?+t.direction:null,red:kind==='traffic_signals'})}
   return a.concat(myCams().filter(c=>c.p[0]>=box[0]&&c.p[0]<=box[2]&&c.p[1]>=box[1]&&c.p[1]<=box[3]))}
 function drawCams(list){camLayer.clearLayers();(list||[]).forEach(c=>L.marker(c.p,{icon:camIcon,zIndexOffset:500,interactive:true}).bindTooltip('كاميرا ساهر'+(c.max?' · '+c.max+' كم/س':'')+(c.mine?' (أضفتها أنت)':''),{direction:'top'}).addTo(camLayer))}
 async function camsOnRoute(geo){// الكاميرات القريبة من خط المسار (40 م)
@@ -1402,6 +1407,7 @@ map.on('click',e=>{if(!$('lay').hidden){$('lay').hidden=true;return}$('res').hid
   const ll=[e.latlng.lat,e.latlng.lng];
   if(view==='w2'){wiz.dest={n:nearName(ll)||'الوجهة',la:ll[0],ln:ll[1]};placeDest(wiz.dest);render();return}
   if(live.pickPoi){live.pickPoi=false;$('pickHint').hidden=true;addPoi(ll);return}
+  if(live.pickCam){live.pickCam=false;$('pickHint').hidden=true;const c={id:'m'+Date.now(),p:[+ll[0].toFixed(6),+ll[1].toFixed(6)],max:null,dir:null,mine:true},a=myCams();a.push(c);LS.set('rafiq.mycams',JSON.stringify(a));if(drv.cams)drv.cams.push(c);ovNote.ptsk=null;paintPts();toast('📷 أضفت الكاميرا في جوالك، وبنبهك عندها وأنت تسوق');return}
   if(live.picking){endPick();setDest({n:nearName(ll)||'الوجهة',la:ll[0],ln:ll[1]});return}
   if(view==='measure'){pts.push(ll);update();return}
   if(!wide()&&card.classList.contains('open'))card.classList.remove('open')});
@@ -1561,11 +1567,13 @@ async function paintPts(){const want=OV.cams||OV.chk;if(!want){camsL.clearLayers
   const[cams,chk]=await Promise.all([OV.cams?fetchCams(box):null,OV.chk?overpass(`[out:json][timeout:25];(node["barrier"~"^(checkpoint|border_control)$"](${bs});node["police"="checkpoint"](${bs});node["military"="checkpoint"](${bs});way["barrier"~"^(checkpoint|border_control)$"](${bs});way["police"="checkpoint"](${bs}););out center 300;`):null]);
   ovBusy(false);if(my!==paintPts.t)return;
   camsL.clearLayers();chkL.clearLayers();
-  if(OV.cams&&cams)cams.forEach(c=>L.marker(c.p,{icon:camIcon,zIndexOffset:450}).bindTooltip('📷 كاميرا ساهر'+(c.max?' · السرعة '+c.max+' كم/س':'')+(c.mine?' (أضفتها أنت)':''),{direction:'top'}).addTo(camsL));
+  if(OV.cams&&cams)cams.forEach(c=>L.marker(c.p,{icon:camIcon,zIndexOffset:450}).bindTooltip((c.red?'🚦 كاميرا إشارة':'📷 كاميرا ساهر')+(c.max?' · السرعة '+c.max+' كم/س':'')+(c.mine?' (أضفتها أنت، اضغطها مرتين لحذفها)':''),{direction:'top'}).on('click',()=>{if(c.mine)confirmDel(c)}).addTo(camsL));
   if(OV.chk&&chk)chk.forEach(e=>{const la=e.lat??(e.center&&e.center.lat),ln=e.lon??(e.center&&e.center.lon);if(la==null)return;const t=e.tags||{},bd=t.barrier==='border_control',nm=t['name:ar']||t.name;
     L.marker([la,ln],{icon:chkIcon(bd),zIndexOffset:460}).bindTooltip((bd?'🛂 منفذ حدودي':'🛑 نقطة تفتيش')+(nm?' · '+esc(nm):'')+(bd?'':' · خفّف السرعة وجهّز الهوية'),{direction:'top'}).addTo(chkL)});
-  const k=bs+OV.cams+OV.chk;if(ovNote.ptsk!==k){ovNote.ptsk=k;const parts=[];if(OV.cams)parts.push(cams?'📷 '+cams.length+' كاميرا':'تعذّر تحميل الكاميرات');if(OV.chk)parts.push(chk?'🛂 '+chk.length+' نقطة تفتيش':'تعذّر تحميل نقاط التفتيش');toast(parts.join(' · ')+' في المنطقة الظاهرة')}}
+  const k=bs+OV.cams+OV.chk;if(ovNote.ptsk!==k){ovNote.ptsk=k;const parts=[];if(OV.cams)parts.push(cams?(cams.length?'📷 '+cams.length+' كاميرا':'📷 ما فيه كاميرات مسجّلة هنا، أضف اللي تعرفها بزر «＋ كاميرا»'):'تعذّر تحميل الكاميرات، حرّك الخريطة وبحاول مرة ثانية');if(OV.chk)parts.push(chk?'🛂 '+chk.length+' نقطة تفتيش':'تعذّر تحميل نقاط التفتيش');toast(parts.join(' · ')+' في المنطقة الظاهرة')}}
 paintPts.t=0;
+function confirmDel(c){if(confirmDel.id!==c.id){confirmDel.id=c.id;toast('اضغط الكاميرا مرة ثانية عشان تحذفها');setTimeout(()=>confirmDel.id=null,4000);return}
+  confirmDel.id=null;LS.set('rafiq.mycams',JSON.stringify(myCams().filter(x=>x.id!==c.id)));if(drv.cams)drv.cams=drv.cams.filter(x=>x.id!==c.id);ovNote.ptsk=null;paintPts();toast('حذفت الكاميرا')}
 function ovBusy(on){const b=$('ovBar');if(b)b.classList.toggle('busy',on)}
 function ovApply(){reliefL[OV.relief?'addTo':'remove'](map);if(!OV.relief)map.removeLayer(reliefL);
   if(OV.traffic){if(!map.hasLayer(trafficL))trafficL.addTo(map)}else map.removeLayer(trafficL);
@@ -1573,10 +1581,12 @@ function ovApply(){reliefL[OV.relief?'addTo':'remove'](map);if(!OV.relief)map.re
 const OVL=[['rain','🌧️','المطر'],['cloud','☁️','السحب'],['traffic','🚦','الزحمة'],['cams','📷','الكاميرات'],['chk','🛂','التفتيش'],['relief','⛰️','الجبال'],['sand','🏜️','الرمال']];
 function ovPaint(){const b=$('ovBar');if(!b)return;const any=OV.rain||OV.cloud;
   b.innerHTML=OVL.map(([k,e,n])=>`<button class="ovc${OV[k]?' on':''}" data-ov="${k}" aria-pressed="${!!OV[k]}"><i>${e}</i>${n}</button>`).join('')+(any?`<button class="ovc tm" id="ovH">🕒 ${OV.h?'بعد '+OV.h+' س':'الحين'}</button>`:'')
+    +(OV.cams?`<button class="ovc add" id="ovCamAdd">＋ كاميرا</button>`:'')
     +(OV.rain?'<span class="ovlg" aria-label="شدة المطر"><i style="background:#7cc0ff"></i><i style="background:#3d9bff"></i><i style="background:#1662d8"></i><i style="background:#7a2fe0"></i><small>خفيف ← غزير</small></span>':'')
     +(OV.traffic?'<span class="ovlg"><i style="background:#1fae5b"></i><i style="background:#f5aa28"></i><i style="background:#e5253a"></i><small>سالك ← زحمة</small></span>':'');
   b.querySelectorAll('[data-ov]').forEach(x=>x.onclick=()=>{const k=x.dataset.ov;OV[k]=!OV[k];ovSave();ovNote.k=null;
     if(k==='traffic'&&OV.traffic&&map.getZoom()<7)toast('🚦 قرّب على مدينة عشان تشوف الزحمة');if(k==='relief'&&OV.relief&&LS.get('rafiq.base','topo')==='topo')toast('⛰️ أوضح شي على الخريطة العامة أو الفضائية');ovApply()});
+  if($('ovCamAdd'))$('ovCamAdd').onclick=()=>{live.pickCam=true;pickHintTx('📷 اضغط على مكان الكاميرا في الخريطة');$('pickHint').hidden=false;if(!wide())card.classList.remove('open')};
   if($('ovH'))$('ovH').onclick=()=>{OV.h=OV.h===0?3:OV.h===3?6:OV.h===6?12:0;ovSave();ovNote.k=null;paintGrid();ovPaint()}}
 map.on('moveend',()=>{clearTimeout(ovTimer);ovTimer=setTimeout(()=>{paintGrid();paintSand();paintPts()},700)});
 ovApply();
@@ -1697,6 +1707,7 @@ body{font-size:15.5px;letter-spacing:0}
 .ovc{flex:none;display:flex;align-items:center;gap:5px;height:38px;padding:0 13px 0 11px;border-radius:999px;border:1px solid var(--line);background:var(--glass);-webkit-backdrop-filter:blur(18px) saturate(1.5);backdrop-filter:blur(18px) saturate(1.5);box-shadow:var(--sh2);font-weight:700;font-size:13.5px;color:var(--ink);cursor:pointer;transition:transform .12s,background .2s}
 .ovc i{font-style:normal;font-size:16px}
 .ovc.on{background:var(--ink);color:var(--bg);border-color:transparent}
+.ovc.add{background:#e5253a;color:#fff;border-color:transparent}
 .ovc.tm{background:color-mix(in srgb,#2a6cf0 16%,var(--glass));color:#1d5fd0}
 @media(prefers-color-scheme:dark){.ovc.tm{color:#8db4ff}}
 .ovc:active{transform:scale(.95)}
