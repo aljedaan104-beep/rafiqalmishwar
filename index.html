@@ -677,12 +677,12 @@ function wxAt(w,t){if(!w)return null;const T=w.h.time,s=t/1000;if(s<T[0]-1800||s
   const i=Math.max(0,Math.min(T.length-1,Math.round((s-T[0])/3600))),g=k=>w.h[k]?w.h[k][i]:null;
   return{t:T[i]*1000,tmp:g('temperature_2m'),feel:g('apparent_temperature'),pp:g('precipitation_probability')||0,pr:g('precipitation')||0,code:g('weather_code'),
     wind:g('wind_speed_10m')||0,gust:g('wind_gusts_10m')||0,vis:g('visibility'),uv:g('uv_index')||0,day:g('is_day'),dust:w.dust?w.dust[i]||0:0}}
-const wxDusty=x=>x&&(x.dust>=200||(x.gust>=55&&x.vis!=null&&x.vis<5000));
+const wxDusty=x=>x&&(x.dust>=450||(x.gust>=45&&x.vis!=null&&x.vis<3000));
 function wxIc(x){if(!x)return'🌡️';const c=x.code;if(c>=95)return'⛈️';if(c>=51&&c<=67||c>=80&&c<=82)return'🌧️';if(c>=71&&c<=77||c===85||c===86)return'🌨️';
   if(wxDusty(x))return'🌪️';if(c===45||c===48)return'🌫️';if(x.gust>=50)return'💨';if(c===0)return x.day?'☀️':'🌙';if(c<=2)return x.day?'🌤️':'☁️';return'☁️'}
 function wxTx(x){if(!x)return'';const c=x.code;if(c>=95)return'عواصف رعدية';if(c>=80&&c<=82)return c===82?'زخات مطر غزيرة':'زخات مطر';
   if(c>=61&&c<=67)return c>=65?'مطر غزير':c>=63?'مطر':'مطر خفيف';if(c>=51&&c<=57)return'رذاذ';if(c>=71&&c<=77)return'ثلج';
-  if(x.dust>=500)return'عاصفة ترابية';if(wxDusty(x))return'غبار';if(c===45||c===48)return'ضباب';if(x.gust>=50)return'رياح نشطة';
+  if(x.dust>=1200||(x.vis!=null&&x.vis<1000&&x.gust>=45))return'عاصفة ترابية';if(wxDusty(x))return'غبار';if(c===45||c===48)return'ضباب';if(x.gust>=50)return'رياح نشطة';
   return['صحو','صحو غالباً','غائم جزئياً','غائم'][c]||'غائم'}
 const uvTx=u=>u>=11?'شديدة جداً':u>=8?'عالية جداً':u>=6?'عالية':u>=3?'متوسطة':'منخفضة';
 // أوقات الصلاة لموقع ويوم (بتوقيت الجهاز). تقويم أم القرى: الفجر 18.5°، والعشاء بعد المغرب بساعة ونصف
@@ -732,7 +732,7 @@ async function jWx(my){const s=jStops(jRoute());if(!s)return;const ws=await wxGe
 function jRoad(r,t0,D){const s=jStops(r);if(!s)return null;const at=s.map((x,i)=>({...x,t:t0+D*1000*x.f,w:jc.wx?wxAt(jc.wx[i],t0+D*1000*x.f):null}));
   const warn=[],has=at.some(x=>x.w),pick=(f,k)=>at.filter(x=>x.w&&f(x.w)).sort((a,b)=>k(b.w)-k(a.w))[0];
   let z=pick(w=>w.pp>=40||w.pr>=1,w=>w.pp+w.pr*10);if(z)warn.push(['rain',`🌧️ احتمال ${wxTx(z.w).includes('مطر')||z.w.code>=95?wxTx(z.w):'أمطار'} ${z.w.pp}% قرب ${z.n} وقت مرورك الساعة ${clock(z.t)}. خفف السرعة وابعد عن مجاري الأودية والسيول.`]);
-  z=pick(wxDusty,w=>w.dust+w.gust);if(z)warn.push(['dust',`🌪️ ${z.w.dust>=500?'عاصفة ترابية':'غبار ورؤية أقل'} متوقعة قرب ${z.n} الساعة ${clock(z.t)}. شغّل الأنوار وخلّ مسافة كافية.`]);
+  z=pick(wxDusty,w=>w.dust+w.gust);if(z)warn.push(['dust',`🌪️ ${z.w.dust>=1200?'عاصفة ترابية':'غبار ورؤية أقل'} متوقعة قرب ${z.n} الساعة ${clock(z.t)}. شغّل الأنوار وخلّ مسافة كافية.`]);
   else{z=pick(w=>w.gust>=55,w=>w.gust);if(z)warn.push(['wind',`💨 رياح قوية تصل ${Math.round(z.w.gust)} كم/س قرب ${z.n}. انتبه للمقطورات والسيارات العالية.`])}
   z=pick(w=>(w.code===45||w.code===48)||(w.vis!=null&&w.vis<1000),w=>-(w.vis||0));if(z)warn.push(['fog',`🌫️ ضباب محتمل قرب ${z.n} الساعة ${clock(z.t)}. لا تستخدم الإضاءة العالية.`]);
   z=pick(w=>w.tmp>=45,w=>w.tmp);if(z)warn.push(['heat',`🌡️ حرارة ${Math.round(z.w.tmp)}° قرب ${z.n}. تأكد من ضغط الإطارات والماء والمكيف.`]);
@@ -1166,11 +1166,11 @@ home:{html(){const saved=LSj('rafiq.trip',null);
     <button class="cta" id="hNew"><span class="ctai">${ico('users')}</span><span class="ctat"><b>ابدأ رحلة مع الربع</b><small>ادعُ ربعك برابط وشوفوا مواقع بعض مباشرة</small></span><span class="ctaa" aria-hidden="true">‹</span></button>
     <div class="qgrid q4">
       <button class="qa t-teal" id="hMeasure"><span class="qi">${ico('ruler')}</span><b>طريق ومسافة</b><small>الوقت والزحمة وساهر</small></button>
-      <button class="qa t-green ${track.on?'on':''}" id="hTrack"><span class="qi">${ico(track.on?'rec':'home')}</span><b>${track.on?'مسارك يتسجّل':'سجّل مساري'}</b><small>${track.on?'اضغط للرجوع الآمن':'عشان ترجع بأمان'}</small></button>
+      <button class="qa ${track.on?'t-red on':'t-green'}" id="hTrack"><span class="qi">${track.on?'<i class="stopsq"></i>':ico('home')}</span><b>${track.on?'أوقف التسجيل':'سجّل مساري'}</b><small>${track.on?'مسارك يتسجّل الحين':'عشان ترجع بأمان'}</small></button>
       <button class="qa t-amber" id="hSaved"><span class="qi">${ico('save')}</span><b>محفوظاتي</b><small>${nSaved?nSaved+' مسار محفوظ':'مساراتك المحفوظة'}</small></button>
       <button class="qa t-blue" id="hOff"><span class="qi">${ico('layers')}</span><b>خرائط بدون نت</b><small>${offAreas.length?offAreas.length+' منطقة محفوظة':'للبر بدون تغطية'}</small></button>
     </div>
-    ${track.pts.length>1?`<button class="strip back" id="hBack"><span class="ic">${ico('home')}</span><span class="tx"><small>الرجوع الآمن · مشيت ${esc(fmtD(trackLen()))}</small><b>${myPos?fmtDh(hav(myPos,track.pts[0])):'—'}</b><small>${myPos?'للبداية · '+bearing(myPos,track.pts[0]):'لنقطة البداية'}</small></span><span class="go">افتح</span></button>`:''}
+    ${track.pts.length>1?`<button class="strip back" id="hBack"><span class="ic">${ico('home')}</span><span class="tx"><small>${track.on?'<i class="recdot"></i>يتسجّل · ':''}الرجوع الآمن · مشيت ${esc(fmtD(trackLen()))}</small><b>${myPos?fmtDh(hav(myPos,track.pts[0])):'—'}</b><small>${myPos?'للبداية · '+bearing(myPos,track.pts[0]):'لنقطة البداية'}</small></span><span class="go">افتح</span></button>`:''}
     ${shownTrack?`<button class="btn ghost" id="hHideTrack">${ico('x')}إخفاء المسار المعروض</button>`:''}
     <div class="more"><div class="wxb" id="wxBox"${wxLast?'':' hidden'}>${wxLast}</div></div>
   </div>`},
@@ -1178,7 +1178,7 @@ home:{html(){const saved=LSj('rafiq.trip',null);
   if($('hResume'))$('hResume').onclick=async()=>{const s=LSj('rafiq.trip',null);if(!s)return;if(!myName()){$('joinModal').hidden=false;await openRoom(s.room,s.key);updateJoinModal();return}
     if(await openRoom(s.room,s.key)){live.title=s.title||'';live.owner=!!s.owner;acceptTrip()}};
   $('hNew').onclick=()=>{wiz.title='';wiz.dest=null;setView('w1',true)};
-  $('hTrack').onclick=()=>{if(track.on)setView('back',true);else{startTrack();render()}};
+  $('hTrack').onclick=()=>{if(track.on){stopTrack();render()}else{startTrack();render()}};
   $('hMeasure').onclick=()=>setView('measure',false);
   $('hSaved').onclick=()=>setView('saved',true);$('hOff').onclick=()=>setView('offline',true);$('hSos').onclick=()=>{startGeo();setView('sos',true)};
   if($('hBack'))$('hBack').onclick=()=>setView('back',true);
@@ -1753,5 +1753,7 @@ body{font-size:15.5px;letter-spacing:0}
 .rcg small{font-size:11px;color:var(--mut)}.rcg b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rcg i{font-style:normal;font-size:11px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rcg .df{display:block}
 </style>
+<style>.t-red{--t:#e2483d}.stopsq{display:block;width:16px;height:16px;border-radius:4px;background:currentColor}.qa.on .qi .stopsq{background:#fff}
+.recdot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#e2483d;margin-inline-end:5px;vertical-align:1px;animation:recb 1.2s ease-in-out infinite}@keyframes recb{50%{opacity:.25}}</style>
 </body>
 </html>
