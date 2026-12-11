@@ -550,7 +550,7 @@ function icon(i,n){const c=i===0?'s':i===n-1?'e':'m',l=i===0?'أ':i===n-1&&n>1?'
 function drawMarks(){marks.forEach(m=>map.removeLayer(m));marks=pts.map((p,i)=>{const m=L.marker(p,{icon:icon(i,pts.length),draggable:true}).addTo(map);m.on('dragend',e=>{const ll=e.target.getLatLng();pts[i]=[ll.lat,ll.lng];update();if(i===0)revName('a',pts[0]);else if(i===pts.length-1)revName('b',pts[i])});m.on('click',()=>{pts.splice(i,1);update();toast('حذفت النقطة')});return m})}
 const S=(id,h)=>{const e=$(id);if(e)e.innerHTML=h};
 async function update(){
-  drawMarks();{const mh=document.querySelector('.mhero');if(mh)mh.classList.toggle('empty0',pts.length<2)}{const k=pts.length?wxKey(pts[0]):'';if(k!==update.wk){update.wk=k;paintWx()}}S('sPts',pts.length);{const fa=$('fromIn'),fb=$('toIn');if(fa&&document.activeElement!==fa)fa.value=endName('a');if(fb&&document.activeElement!==fb)fb.value=endName('b')}
+  drawMarks();{const mh=document.querySelector('.mhero');if(mh)mh.classList.toggle('empty0',pts.length<2);const mv=document.querySelector('.v.meas');if(mv)mv.classList.toggle('np',pts.length<2)}{const k=pts.length?wxKey(pts[0]):'';if(k!==update.wk){update.wk=k;paintWx()}}S('sPts',pts.length);{const fa=$('fromIn'),fb=$('toIn');if(fa&&document.activeElement!==fa)fa.value=endName('a');if(fb&&document.activeElement!==fb)fb.value=endName('b')}
   S('hint',pts.length===0?'اضغط على الخريطة لنقطة البداية':pts.length===1?'الحين اضغط نقطة الوصول':'اسحب النقطة أو اضغطها لحذفها');
   if(poly){map.removeLayer(poly);poly=null}
   const line=lineLen(pts);cur={dist:0,line};
@@ -859,7 +859,11 @@ function segDist(p,a,b){// بعد نقطة عن قطعة بالمتر (إسقا�
   const k=Math.cos(toRad(p[0]))*111320,m=110540,ax=(a[1]-p[1])*k,ay=(a[0]-p[0])*m,bx=(b[1]-p[1])*k,by=(b[0]-p[0])*m,dx=bx-ax,dy=by-ay,L2=dx*dx+dy*dy;
   let t=L2?-(ax*dx+ay*dy)/L2:0;t=Math.max(0,Math.min(1,t));return Math.hypot(ax+t*dx,ay+t*dy)}
 const parseMax=v=>{const m=String(v||'').match(/\d+/);if(!m)return null;let n=+m[0];if(/mph/i.test(v))n=Math.round(n*1.609);return n>4&&n<200?n:null};
-async function overpass(q){for(const u of OVERPASS){try{const r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'data='+encodeURIComponent(q)});if(r.ok)return(await r.json()).elements||[]}catch(e){}}return null}
+// طلبات Overpass تمشي وحدة وحدة: الخادم يسمح بطلبين فقط في نفس الوقت، والأسماء والرمال والكاميرات كانت تتزاحم وترجع 429
+let ovq=Promise.resolve();const wait=ms=>new Promise(r=>setTimeout(r,ms));
+function overpass(q){const run=async()=>{for(const u of OVERPASS){for(let t=0;t<3;t++){try{const r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'data='+encodeURIComponent(q)});
+      if(r.status===429||r.status===504){await wait(1200*(t+1));continue}if(!r.ok)break;const j=await r.json();if(j.remark&&/runtime error|out of memory|timed out/i.test(j.remark)&&!(j.elements||[]).length)break;return j.elements||[]}catch(e){break}}}return null};
+  const p=ovq.then(run,run);ovq=p.catch(()=>{});return p}
 async function fetchCams(box){// box=[s,w,n,e]
   // كل طرق تسجيل الكاميرات في OpenStreetMap: عقدة الكاميرا، أو وسم enforcement، أو علاقة enforcement وجهازها، أو كاميرات المراقبة المرورية
   const b=box.map(x=>x.toFixed(4)).join(',');
@@ -994,7 +998,7 @@ async function loadNames(){
   if(box===lastBox)return;const my=++namesTok;$('nmInfo').textContent='جاري تحميل الأسماء…';
   const q=`[out:json][timeout:25];(node["natural"~"^(peak|hill|volcano|saddle|valley|ridge|cliff|rock|stone|sand|dune|plateau|spring)$"]["name"](${box});way["waterway"~"^(wadi|stream|river)$"]["name"](${box});way["natural"~"^(valley|ridge|cliff|sand|dune)$"]["name"](${box});node["place"~"^(locality|hamlet|village|isolated_dwelling)$"]["name"](${box}););out geom 500;`;
   let els=null;
-  for(const u of OVERPASS){try{const r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'data='+encodeURIComponent(q)});if(!r.ok)continue;els=(await r.json()).elements;break}catch(e){}}
+  els=await overpass(q);
   if(my!==namesTok)return;
   if(!els){$('nmInfo').textContent='تعذّر تحميل الأسماء الحين، حرّك الخريطة وبحاول مرة ثانية.';return}
   lastBox=box;namesLayer.clearLayers();namesIdx=[];const seen=new Set();let n=0;
@@ -1002,7 +1006,7 @@ async function loadNames(){
     if(e.type==='node'){k=/^(peak|hill|volcano)$/.test(t.natural)?'peak':t.place?'place':'nat';lat=e.lat;lng=e.lon}
     else{const g=e.geometry||[];if(!g.length)continue;const isW=!!t.waterway||t.natural==='valley';k=isW?'wadi':'nat';
       if(isW||/ridge|cliff/.test(t.natural))L.polyline(g.map(p=>[p.lat,p.lon]),{color:isW?'#2f7fd0':'#8a5a2b',weight:isW?3:2,opacity:.75,dashArray:isW?null:'6 5',interactive:false}).addTo(namesLayer);
-      const m=g[Math.floor(g.length/2)];lat=m.lat;lng=m.lon}
+      const m=g.filter(Boolean)[Math.floor(g.filter(Boolean).length/2)];if(!m)continue;lat=m.lat;lng=m.lon}
     if(seen.has(k+nm))continue;seen.add(k+nm);n++;namesIdx.push({n:nm,k,lat,lng});
     const ele=parseFloat(t.ele),label=k==='peak'?'▲ '+nm+(isFinite(ele)?' ('+Math.round(ele)+' م)':''):nm;
     L.marker([lat,lng],{icon:L.divIcon({className:'',html:`<span class="lbl ${k}">${esc(label)}</span>`,iconSize:null,iconAnchor:[0,0]})}).on('click',()=>showFound(lat,lng,nm)).addTo(namesLayer)}
@@ -1297,7 +1301,7 @@ back:{html(){const has=track.pts.length>1,st=track.pts[0];
   if($('bkToggle'))$('bkToggle').onclick=()=>{track.on?stopTrack():startTrack();render()};
   if($('bkClear'))$('bkClear').onclick=e=>{const b=e.currentTarget;if(!b.dataset.sure){b.dataset.sure=1;b.lastChild.textContent='متأكد؟ اضغط مرة ثانية';return}clearTrack();render();toast('بدأ مسار جديد من مكانك')}}},
 
-measure:{html(){const d=cur.dist||cur.line,has=pts.length>1;return`<div class="v meas">
+measure:{html(){const d=cur.dist||cur.line,has=pts.length>1;return`<div class="v meas${has?'':' np'}">
     <div class="thead"><div class="ttl2">طريق ومسافة</div><button class="ib" id="msClose" aria-label="إغلاق">${ico('x')}</button></div>
     <div class="modes" role="group" aria-label="طريقة التنقل"><button id="mCar" aria-pressed="${mode==='car'}"><i>🚗</i>سيارة</button><button id="mWalk" aria-pressed="${mode==='walk'}"><i>🚶</i>مشي</button><button id="mLine" aria-pressed="${mode==='line'}"><i>📏</i>خط مستقيم</button></div>
     <div class="ft rbox">
@@ -1336,7 +1340,7 @@ measure:{html(){const d=cur.dist||cur.line,has=pts.length>1;return`<div class="v
   $('bWa').onclick=()=>pts.length<2?toast('حدد نقطتين على الأقل'):openWhatsApp(routeMsg());
   $('bImp').onclick=()=>{importCode($('code').value)?toast('فتحت المسار'):toast('الرمز غير صحيح')};
   $('bGpx').onclick=()=>pts.length<2?toast('حدد نقطتين على الأقل'):saveGpx(mname||((endName('a')||'')+' - '+(endName('b')||'')),curGeo(),ptsWpts());
-  $('bOffR').onclick=()=>{if(pts.length<2)return toast('حدد الطريق أول');off.layer=null;off.est=offPlan('route');setView('offline',true)}}},
+  $('bOffR').onclick=()=>{if(pts.length<2)return toast('حدد الطريق أول');off.layer=null;off.est=offPlan('route');off.from='measure';setView('offline',true)}}},
 
 offline:{html(){const p=off.est||(off.est=offPlan('area')),mb=offMB(p),L0={gen:'عادية',topo:'تضاريس',sat:'قمر صناعي'};
   return`<div class="v">
@@ -1350,7 +1354,7 @@ offline:{html(){const p=off.est||(off.est=offPlan('area')),mb=offMB(p),L0={gen:'
     <p class="fine">نصيحة: كبّر الخريطة على منطقة الطلعة قبل الحفظ. كل ما صغرت المنطقة زادت التفاصيل.</p>`}
     ${offAreas.length?`<div class="ttl3">المحفوظ على جوالك</div>${offAreas.map(a=>`<div class="item"><div><b>${esc(a.name)}</b><div class="fine">${L0[a.layer]||''} · ${a.n} صورة · ${esc(a.d)}</div></div><div class="grid2"><button class="btn" data-ov="${esc(a.id)}">وريني</button><button class="btn danger" data-od="${esc(a.id)}">حذف</button></div></div>`).join('')}`:''}
   </div>`},
- bind(){$('ofClose').onclick=()=>{off.est=null;goBack()};
+ bind(){$('ofClose').onclick=()=>{off.est=null;if(off.from){const v=off.from;off.from=null;setView(v,false)}else goBack()};
   if($('ofStop'))$('ofStop').onclick=()=>{off.stop=true};
   if($('ofGo'))$('ofGo').onclick=()=>{const p=off.est;off.est=null;offSave(p)};
   if($('ofArea'))$('ofArea').onclick=()=>{off.est=offPlan('area');render()};
@@ -1546,15 +1550,17 @@ async function paintGrid(){wxGrid.clearLayers();if(!OV.rain&&!OV.cloud)return;co
   const when=OV.h?'بعد '+OV.h+' ساعات':'الحين',k=OV.rain+'|'+OV.cloud+'|'+OV.h;
   if(!ok)toast('ما قدرت أجيب بيانات الطقس للمنطقة، تأكد من الإنترنت');
   else if(ovNote.k!==k){ovNote.k=k;if(OV.rain&&!wet)toast('🌤️ ما فيه أمطار متوقعة في المنطقة الظاهرة '+when);else if(OV.rain)toast('🌧️ فيه احتمال أمطار في '+Math.round(wet/ok*100)+'% من المنطقة الظاهرة '+when)}}
-async function paintSand(){sandL.clearLayers();if(!OV.sand)return;if(map.getZoom()<10){if(ovNote.sand!==1){ovNote.sand=1;toast('🏜️ قرّب الخريطة عشان تظهر مناطق الرمال')}return}ovNote.sand=0;
+async function paintSand(){sandL.clearLayers();if(!OV.sand)return;if(map.getZoom()<9){if(ovNote.sand!==1){ovNote.sand=1;toast('🏜️ قرّب الخريطة شوي عشان تظهر مناطق الرمال')}return}ovNote.sand=0;
   const b=map.getBounds().pad(.1),box=[b.getSouth(),b.getWest(),b.getNorth(),b.getEast()].map(x=>x.toFixed(3)).join(','),my=++paintSand.t;
-  const q=`[out:json][timeout:20][maxsize:16000000];(way["natural"~"^(sand|dune)$"](${box});relation["natural"~"^(sand|dune)$"](${box});node["natural"="dune"](${box}););out geom 300;`;
-  ovBusy(true);let els=null;for(const u of OVERPASS){try{const r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'data='+encodeURIComponent(q)});if(!r.ok)continue;els=(await r.json()).elements;break}catch(e){}}
+  // الشكل يُقص على حدود الشاشة (out geom(bbox)) عشان النفود الكبيرة ما تنزل كاملة
+  const q=`[out:json][timeout:25][maxsize:32000000];(way["natural"~"^(sand|dune|desert)$"](${box});relation["natural"~"^(sand|dune|desert)$"](${box});way["landcover"="sand"](${box});node["natural"="dune"](${box}););out geom(${box}) 400;`;
+  ovBusy(true);const els=await overpass(q);
   ovBusy(false);if(my!==paintSand.t||!OV.sand)return;sandL.clearLayers();if(!els)return toast('تعذّر تحميل الرمال الحين، حرّك الخريطة وبحاول مرة ثانية');
   const st={pane:'sandp',color:'#c98a2a',weight:1.5,dashArray:'4 5',fillColor:'#f0bd62',fillOpacity:.38,className:'sandpoly'};let n=0;
   for(const e of els){const nm=e.tags&&(e.tags['name:ar']||e.tags.name),tip='🏜️ '+(nm?esc(nm)+' · ':'')+'رمال، انتبه للتغريز ونزّل هواء الكفرات';
-    if(e.type==='way'&&e.geometry){L.polygon(e.geometry.map(p=>[p.lat,p.lon]),st).bindTooltip(tip,{sticky:true}).addTo(sandL);n++}
-    else if(e.type==='relation'&&e.members){const rings=e.members.filter(m=>m.role!=='inner'&&m.geometry).map(m=>m.geometry.map(p=>[p.lat,p.lon]));if(rings.length){L.polygon(rings,st).bindTooltip(tip,{sticky:true}).addTo(sandL);n++}}
+    const G=g=>(g||[]).filter(p=>p&&p.lat!=null).map(p=>[p.lat,p.lon]);
+    if(e.type==='way'&&G(e.geometry).length>2){L.polygon(G(e.geometry),st).bindTooltip(tip,{sticky:true}).addTo(sandL);n++}
+    else if(e.type==='relation'&&e.members){const rings=e.members.filter(m=>m.role!=='inner'&&m.geometry).map(m=>G(m.geometry)).filter(r=>r.length>1);if(rings.length){L.polygon(rings,st).bindTooltip(tip,{sticky:true}).addTo(sandL);n++}}
     else if(e.type==='node'){L.circleMarker([e.lat,e.lon],{pane:'sandp',radius:7,color:'#c98a2a',fillColor:'#f0bd62',fillOpacity:.8,weight:2}).bindTooltip(tip).addTo(sandL);n++}}
   if(!n&&ovNote.sand0!==box){ovNote.sand0=box;toast('ما فيه مناطق رمال مسجّلة في المنطقة الظاهرة')}}
 paintSand.t=0;
@@ -1702,6 +1708,8 @@ body{font-size:15.5px;letter-spacing:0}
 @media(min-width:900px){.card{width:372px}.top{inset-inline-start:404px;bottom:16px;width:min(560px,calc(100vw - 440px))}.fabs{top:68px;bottom:auto}.lay{top:68px;bottom:auto}}
 .ovbar{position:fixed;z-index:1090;top:max(10px,env(safe-area-inset-top));inset-inline:10px;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px 2px 6px}
 .ovbar::-webkit-scrollbar{display:none}
+.ovbar{pointer-events:none}.ovbar>*{pointer-events:auto}
+@media(max-width:899px){.fabs,.lay{bottom:min(calc(var(--ch) + 74px),calc(100dvh - 270px))}body:has(#card.open) .fabs,body:has(#card.open) .top,body:has(#card.open) .lay{opacity:0;pointer-events:none}.fabs,.top{transition:opacity .2s,bottom .25s}}
 @media(max-width:899px){.ovbar{-webkit-mask-image:linear-gradient(to left,#000 85%,transparent);mask-image:linear-gradient(to left,#000 85%,transparent);padding-inline-end:28px}}
 @media(min-width:900px){.ovbar{inset-inline-start:404px;inset-inline-end:16px;top:14px;flex-wrap:wrap}}
 .ovc{flex:none;display:flex;align-items:center;gap:5px;height:38px;padding:0 13px 0 11px;border-radius:999px;border:1px solid var(--line);background:var(--glass);-webkit-backdrop-filter:blur(18px) saturate(1.5);backdrop-filter:blur(18px) saturate(1.5);box-shadow:var(--sh2);font-weight:700;font-size:13.5px;color:var(--ink);cursor:pointer;transition:transform .12s,background .2s}
@@ -1753,7 +1761,8 @@ body{font-size:15.5px;letter-spacing:0}
 .rcg small{font-size:11px;color:var(--mut)}.rcg b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rcg i{font-style:normal;font-size:11px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rcg .df{display:block}
 </style>
-<style>.t-red{--t:#e2483d}.stopsq{display:block;width:16px;height:16px;border-radius:4px;background:currentColor}.qa.on .qi .stopsq{background:#fff}
+<style>.meas.np .mchips,.meas.np #bDrive,.meas.np .tools,.meas.np .mh1{display:none}.meas.np .mhero .sub{font-size:15px;font-weight:700;color:var(--ink);text-align:center;padding:6px;background:var(--chip);border-radius:14px}
+.t-red{--t:#e2483d}.stopsq{display:block;width:16px;height:16px;border-radius:4px;background:currentColor}.qa.on .qi .stopsq{background:#fff}
 .recdot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#e2483d;margin-inline-end:5px;vertical-align:1px;animation:recb 1.2s ease-in-out infinite}@keyframes recb{50%{opacity:.25}}</style>
 </body>
 </html>
