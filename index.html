@@ -80,7 +80,7 @@ button,input,textarea{font:inherit;color:inherit}
 .dvfoot{display:flex;align-items:center;gap:10px;margin-top:10px}
 .dvfoot span{font-size:11px;color:#8d9ab0;line-height:1.5}
 .dvfoot .dvb{flex:none}
-body.driving #card,body.driving .top,body.driving #res{display:none!important}
+body.driving #card,body.driving .top,body.driving #res,body.driving .ovbar{display:none!important}
 
 /* من / إلى */
 .ft{display:grid;gap:6px;position:relative}
@@ -252,6 +252,7 @@ body.playing #card,body.playing .fabs{opacity:0;pointer-events:none;transition:o
 .pick{justify-self:center;display:flex;align-items:center;gap:8px;padding:8px 16px;border-radius:999px;background:var(--grn);color:#fff;font-weight:700;box-shadow:var(--sh)}
 </style>
 <div id="map" role="application" aria-label="الخريطة"></div>
+<div class="ovbar" id="ovBar" role="toolbar" aria-label="طبقات فوق الخريطة"></div>
 <div class="top">
   <form class="search glass" id="fSearch" role="search">
     <div class="brand" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M3 23c4-5 8-7 13-7s9 2 13 7"/><path d="M8 18c2-4 5-7 8-7"/><circle cx="22" cy="8" r="2.6" fill="#fff" stroke="none"/></svg></div>
@@ -1125,10 +1126,10 @@ const VIEWS={
 home:{html(){const saved=LSj('rafiq.trip',null);
   const hh=new Date().getHours(),greet=hh>=4&&hh<12?'صباح الخير':'مساء الخير',nSaved=loadR().length;
   return`<div class="v home">
-    <div class="hhead"><div><small class="hgreet">${greet}${myName()?' يا '+esc(myName()):''} 👋</small><h2 class="ttl">وين الطلعة اليوم؟</h2></div>${wxMini?`<button class="wxchip" id="hWx" aria-label="الطقس">${wxMini}</button>`:'<span id="hWx" hidden></span>'}</div>
+    <div class="hhead"><div><small class="hgreet">${greet}${myName()?' يا '+esc(myName()):''} 👋</small><h2 class="ttl">وين الطلعة اليوم؟</h2></div><div class="hright">${wxMini?`<button class="wxchip" id="hWx" aria-label="الطقس">${wxMini}</button>`:'<span id="hWx" hidden></span>'}<button class="sosb" id="hSos" aria-label="طوارئ">SOS</button></div></div>
     ${saved&&!live.joined?`<button class="btn grn big" id="hResume">${ico('users')}ارجع لرحلة «${esc(saved.title||'الرحلة')}»</button>`:''}
-    <button class="cta" id="hNew"><span class="ctai">${ico('users')}</span><span class="ctat"><b>ابدأ رحلة مع الربع</b><small>ادعهم برابط، وشوفوا مواقع بعض على الخريطة مباشرة</small></span><span class="ctaa" aria-hidden="true">‹</span></button>
-    <div class="qgrid">
+    <button class="cta" id="hNew"><span class="ctai">${ico('users')}</span><span class="ctat"><b>ابدأ رحلة مع الربع</b><small>ادعُ ربعك برابط وشوفوا مواقع بعض مباشرة</small></span><span class="ctaa" aria-hidden="true">‹</span></button>
+    <div class="qgrid q4">
       <button class="qa t-teal" id="hMeasure"><span class="qi">${ico('ruler')}</span><b>طريق ومسافة</b><small>الوقت والزحمة وساهر</small></button>
       <button class="qa t-green ${track.on?'on':''}" id="hTrack"><span class="qi">${ico(track.on?'rec':'home')}</span><b>${track.on?'مسارك يتسجّل':'سجّل مساري'}</b><small>${track.on?'اضغط للرجوع الآمن':'عشان ترجع بأمان'}</small></button>
       <button class="qa t-amber" id="hSaved"><span class="qi">${ico('save')}</span><b>محفوظاتي</b><small>${nSaved?nSaved+' مسار محفوظ':'مساراتك المحفوظة'}</small></button>
@@ -1137,7 +1138,6 @@ home:{html(){const saved=LSj('rafiq.trip',null);
     ${track.pts.length>1?`<button class="strip back" id="hBack"><span class="ic">${ico('home')}</span><span class="tx"><small>الرجوع الآمن · مشيت ${esc(fmtD(trackLen()))}</small><b>${myPos?fmtDh(hav(myPos,track.pts[0])):'—'}</b><small>${myPos?'للبداية · '+bearing(myPos,track.pts[0]):'لنقطة البداية'}</small></span><span class="go">افتح</span></button>`:''}
     ${shownTrack?`<button class="btn ghost" id="hHideTrack">${ico('x')}إخفاء المسار المعروض</button>`:''}
     <div class="more"><div class="wxb" id="wxBox"${wxLast?'':' hidden'}>${wxLast}</div></div>
-    <button class="sosrow" id="hSos"><span class="sosi">SOS</span><span><b>طوارئ</b><small>اتصل بـ911 وأرسل موقعك بضغطة</small></span><span class="ctaa" aria-hidden="true">‹</span></button>
   </div>`},
  bind(){
   if($('hResume'))$('hResume').onclick=async()=>{const s=LSj('rafiq.trip',null);if(!s)return;if(!myName()){$('joinModal').hidden=false;await openRoom(s.room,s.key);updateJoinModal();return}
@@ -1484,6 +1484,59 @@ function sosOn(){live.sos=true;live.sending=true;maybeSend(true);buzz([300,120,3
 // ================= القيادة الليلية =================
 function setNight(on){drv.night=on;document.body.classList.toggle('drvnight',!!on);const b=$('dvNight');if(b)b.textContent=on?'☀️ نهاري':'🌙 ليلي'}
 
+// ================= طبقات فوق الخريطة: مطر، سحب، زحمة، تضاريس، رمال =================
+const OV=Object.assign({rain:false,cloud:false,traffic:false,relief:false,sand:false,h:0},LSj('rafiq.ovl',{}));
+const ovSave=()=>LS.set('rafiq.ovl',JSON.stringify(OV));
+for(const[n,z]of[['relief',260],['sandp',380],['wxp',390]]){const p=map.createPane(n);p.style.zIndex=z;if(n!=='sandp')p.style.pointerEvents='none';p.classList.add('pn-'+n)}
+const wxGrid=L.layerGroup().addTo(map),sandL=L.layerGroup().addTo(map);
+const reliefL=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Elevation/World_Hillshade/MapServer/tile/{z}/{y}/{x}',{pane:'relief',maxNativeZoom:15,maxZoom:19,opacity:.6,attribution:'Hillshade &copy; Esri'});
+const trafficL=L.tileLayer(`https://api.tomtom.com/traffic/map/4/tile/flow/relative0/{z}/{x}/{y}.png?key=${TT_KEY}`,{pane:'overlayPane',maxZoom:22,minZoom:6,opacity:.9,zIndex:450,attribution:'Traffic &copy; TomTom'});
+const GC={};let ovTok=0,ovTimer=null,ovNote={};
+async function gridGet(pts){const keys=pts.map(wxKey),need=[...new Set(keys.filter(k=>!GC[k]||Date.now()-GC[k].at>1800000))];
+  for(let i=0;i<need.length;i+=100){const part=need.slice(i,i+100),la=part.map(k=>k.split(',')[0]).join(','),lo=part.map(k=>k.split(',')[1]).join(',');
+    try{const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&hourly=precipitation,precipitation_probability,cloud_cover&timeformat=unixtime&forecast_days=2`);if(!r.ok)continue;
+      let j=await r.json();j=Array.isArray(j)?j:[j];part.forEach((k,q)=>{if(j[q]&&j[q].hourly)GC[k]={at:Date.now(),h:j[q].hourly}})}catch(e){}}
+  return keys.map(k=>GC[k]||null)}
+function gridAt(g,t){if(!g)return null;const T=g.h.time,i=Math.round((t/1000-T[0])/3600);if(i<0||i>=T.length)return null;const v=k=>(g.h[k]||[])[i]||0;return{pr:v('precipitation'),pp:v('precipitation_probability'),cc:v('cloud_cover')}}
+async function paintGrid(){wxGrid.clearLayers();if(!OV.rain&&!OV.cloud)return;const my=++ovTok,b=map.getBounds(),S0=b.getSouth(),N0=b.getNorth(),W0=b.getWest(),E0=b.getEast();
+  const sz=map.getSize(),nx=Math.max(6,Math.min(13,Math.round(sz.x/80))),ny=Math.max(5,Math.min(13,Math.round(sz.y/80))),dla=(N0-S0)/ny,dln=(E0-W0)/nx,cells=[];
+  for(let y=0;y<ny;y++)for(let x=0;x<nx;x++)cells.push([S0+dla*(y+.5),W0+dln*(x+.5)]);
+  ovBusy(true);const gs=await gridGet(cells);if(my!==ovTok)return;ovBusy(false);wxGrid.clearLayers();
+  const t=Date.now()+OV.h*3600000,dark=matchMedia('(prefers-color-scheme:dark)').matches;let wet=0,cl=0,ok=0;
+  cells.forEach((c,i)=>{const v=gridAt(gs[i],t);if(!v)return;ok++;const bb=[[c[0]-dla*.62,c[1]-dln*.62],[c[0]+dla*.62,c[1]+dln*.62]];
+    if(OV.cloud&&v.cc>=15){cl++;L.rectangle(bb,{pane:'wxp',stroke:false,fillColor:dark?'#c9d2df':'#ffffff',fillOpacity:Math.min(.75,v.cc/100*.8),interactive:false}).addTo(wxGrid)}
+    if(OV.rain&&(v.pp>=20||v.pr>=.1)){wet++;const col=v.pr>=4?'#7a2fe0':v.pr>=1?'#1662d8':v.pr>=.1?'#3d9bff':'#7cc0ff';
+      L.rectangle(bb,{pane:'wxp',stroke:false,fillColor:col,fillOpacity:Math.min(.7,.18+v.pp/100*.5+Math.min(v.pr,5)/20),interactive:false}).addTo(wxGrid)}});
+  const when=OV.h?'بعد '+OV.h+' ساعات':'الحين',k=OV.rain+'|'+OV.cloud+'|'+OV.h;
+  if(!ok)toast('ما قدرت أجيب بيانات الطقس للمنطقة، تأكد من الإنترنت');
+  else if(ovNote.k!==k){ovNote.k=k;if(OV.rain&&!wet)toast('🌤️ ما فيه أمطار متوقعة في المنطقة الظاهرة '+when);else if(OV.rain)toast('🌧️ فيه احتمال أمطار في '+Math.round(wet/ok*100)+'% من المنطقة الظاهرة '+when)}}
+async function paintSand(){sandL.clearLayers();if(!OV.sand)return;if(map.getZoom()<10){if(ovNote.sand!==1){ovNote.sand=1;toast('🏜️ قرّب الخريطة عشان تظهر مناطق الرمال')}return}ovNote.sand=0;
+  const b=map.getBounds().pad(.1),box=[b.getSouth(),b.getWest(),b.getNorth(),b.getEast()].map(x=>x.toFixed(3)).join(','),my=++paintSand.t;
+  const q=`[out:json][timeout:20][maxsize:16000000];(way["natural"~"^(sand|dune)$"](${box});relation["natural"~"^(sand|dune)$"](${box});node["natural"="dune"](${box}););out geom 300;`;
+  ovBusy(true);let els=null;for(const u of OVERPASS){try{const r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'data='+encodeURIComponent(q)});if(!r.ok)continue;els=(await r.json()).elements;break}catch(e){}}
+  ovBusy(false);if(my!==paintSand.t||!OV.sand)return;sandL.clearLayers();if(!els)return toast('تعذّر تحميل الرمال الحين، حرّك الخريطة وبحاول مرة ثانية');
+  const st={pane:'sandp',color:'#c98a2a',weight:1.5,dashArray:'4 5',fillColor:'#f0bd62',fillOpacity:.38,className:'sandpoly'};let n=0;
+  for(const e of els){const nm=e.tags&&(e.tags['name:ar']||e.tags.name),tip='🏜️ '+(nm?esc(nm)+' · ':'')+'رمال، انتبه للتغريز ونزّل هواء الكفرات';
+    if(e.type==='way'&&e.geometry){L.polygon(e.geometry.map(p=>[p.lat,p.lon]),st).bindTooltip(tip,{sticky:true}).addTo(sandL);n++}
+    else if(e.type==='relation'&&e.members){const rings=e.members.filter(m=>m.role!=='inner'&&m.geometry).map(m=>m.geometry.map(p=>[p.lat,p.lon]));if(rings.length){L.polygon(rings,st).bindTooltip(tip,{sticky:true}).addTo(sandL);n++}}
+    else if(e.type==='node'){L.circleMarker([e.lat,e.lon],{pane:'sandp',radius:7,color:'#c98a2a',fillColor:'#f0bd62',fillOpacity:.8,weight:2}).bindTooltip(tip).addTo(sandL);n++}}
+  if(!n&&ovNote.sand0!==box){ovNote.sand0=box;toast('ما فيه مناطق رمال مسجّلة في المنطقة الظاهرة')}}
+paintSand.t=0;
+function ovBusy(on){const b=$('ovBar');if(b)b.classList.toggle('busy',on)}
+function ovApply(){reliefL[OV.relief?'addTo':'remove'](map);if(!OV.relief)map.removeLayer(reliefL);
+  if(OV.traffic){if(!map.hasLayer(trafficL))trafficL.addTo(map)}else map.removeLayer(trafficL);
+  paintGrid();paintSand();ovPaint()}
+const OVL=[['rain','🌧️','المطر'],['cloud','☁️','السحب'],['traffic','🚦','الزحمة'],['relief','⛰️','الجبال'],['sand','🏜️','الرمال']];
+function ovPaint(){const b=$('ovBar');if(!b)return;const any=OV.rain||OV.cloud;
+  b.innerHTML=OVL.map(([k,e,n])=>`<button class="ovc${OV[k]?' on':''}" data-ov="${k}" aria-pressed="${!!OV[k]}"><i>${e}</i>${n}</button>`).join('')+(any?`<button class="ovc tm" id="ovH">🕒 ${OV.h?'بعد '+OV.h+' س':'الحين'}</button>`:'')
+    +(OV.rain?'<span class="ovlg" aria-label="شدة المطر"><i style="background:#7cc0ff"></i><i style="background:#3d9bff"></i><i style="background:#1662d8"></i><i style="background:#7a2fe0"></i><small>خفيف ← غزير</small></span>':'')
+    +(OV.traffic?'<span class="ovlg"><i style="background:#1fae5b"></i><i style="background:#f5aa28"></i><i style="background:#e5253a"></i><small>سالك ← زحمة</small></span>':'');
+  b.querySelectorAll('[data-ov]').forEach(x=>x.onclick=()=>{const k=x.dataset.ov;OV[k]=!OV[k];ovSave();ovNote.k=null;
+    if(k==='traffic'&&OV.traffic&&map.getZoom()<7)toast('🚦 قرّب على مدينة عشان تشوف الزحمة');if(k==='relief'&&OV.relief&&LS.get('rafiq.base','topo')==='topo')toast('⛰️ أوضح شي على الخريطة العامة أو الفضائية');ovApply()});
+  if($('ovH'))$('ovH').onclick=()=>{OV.h=OV.h===0?3:OV.h===3?6:OV.h===6?12:0;ovSave();ovNote.k=null;paintGrid();ovPaint()}}
+map.on('moveend',()=>{clearTimeout(ovTimer);ovTimer=setTimeout(()=>{paintGrid();paintSand()},700)});
+ovApply();
+
 // ================= البداية =================
 render();loadNames();
 if(track.on)startGeo();
@@ -1583,6 +1636,42 @@ body{font-size:15.5px;letter-spacing:0}
 .empty{border-radius:20px}
 .wxb{border-radius:22px}
 @media(max-width:360px){.qa small{display:none}.cta{padding:14px}.ctat small{font-size:12px}.mh1 .n{font-size:34px}}
+</style>
+
+<style>
+/* ======== الخريطة أولاً: البحث تحت، والطبقات فوق ======== */
+.top{top:auto;bottom:calc(var(--ch) + 10px);display:flex;flex-direction:column-reverse;gap:8px;transition:bottom .25s}
+.top .res{max-height:40vh}
+.search{height:52px;border-radius:18px}
+.fabs{bottom:calc(var(--ch) + 74px)}
+.lay{bottom:calc(var(--ch) + 74px)}
+@media(min-width:900px){.card{width:372px}.top{inset-inline-start:404px;bottom:16px;width:min(560px,calc(100vw - 440px))}.fabs{top:68px;bottom:auto}.lay{top:68px;bottom:auto}}
+.ovbar{position:fixed;z-index:1090;top:max(10px,env(safe-area-inset-top));inset-inline:10px;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px 2px 6px}
+.ovbar::-webkit-scrollbar{display:none}
+@media(min-width:900px){.ovbar{inset-inline-start:404px;inset-inline-end:16px;top:14px;flex-wrap:wrap}}
+.ovc{flex:none;display:flex;align-items:center;gap:5px;height:38px;padding:0 13px 0 11px;border-radius:999px;border:1px solid var(--line);background:var(--glass);-webkit-backdrop-filter:blur(18px) saturate(1.5);backdrop-filter:blur(18px) saturate(1.5);box-shadow:var(--sh2);font-weight:700;font-size:13.5px;color:var(--ink);cursor:pointer;transition:transform .12s,background .2s}
+.ovc i{font-style:normal;font-size:16px}
+.ovc.on{background:var(--ink);color:var(--bg);border-color:transparent}
+.ovc.tm{background:color-mix(in srgb,#2a6cf0 16%,var(--glass));color:#1d5fd0}
+@media(prefers-color-scheme:dark){.ovc.tm{color:#8db4ff}}
+.ovc:active{transform:scale(.95)}
+.ovbar.busy .ovc.on{animation:ovp 1s ease-in-out infinite}@keyframes ovp{50%{opacity:.6}}
+.ovlg{flex:none;display:flex;align-items:center;gap:3px;height:38px;padding:0 10px;border-radius:999px;background:var(--glass);border:1px solid var(--line);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
+.ovlg i{width:14px;height:8px;border-radius:3px}.ovlg small{font-size:11px;color:var(--mut);margin-inline-start:5px;white-space:nowrap}
+.pn-wxp{filter:blur(16px) saturate(1.2);opacity:.95}
+.pn-relief{mix-blend-mode:multiply}
+@media(prefers-color-scheme:dark){.pn-relief{mix-blend-mode:soft-light}}
+.sandpoly{filter:drop-shadow(0 0 2px rgba(201,138,42,.5))}
+/* رئيسية أخف: أربع بطاقات في صف، والطوارئ زر صغير */
+.hright{display:flex;align-items:center;gap:6px;flex:none}
+.sosb{width:44px;height:44px;border-radius:50%;border:0;background:#e2483d;color:#fff;font:800 12px "Readex Pro",sans-serif;cursor:pointer;box-shadow:0 0 0 4px color-mix(in srgb,#e2483d 18%,transparent),0 6px 14px rgba(226,72,61,.35)}
+.qgrid.q4{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.q4 .qa{grid-template-columns:1fr;grid-template-rows:auto auto;justify-items:center;text-align:center;padding:10px 4px 8px;min-height:0;gap:5px;border-radius:18px}
+.q4 .qa .qi{grid-row:auto;width:40px;height:40px}
+.q4 .qa b{font-size:12.5px;line-height:1.25;align-self:auto}.q4 .qa small{display:none}
+.cta{padding:13px 14px;border-radius:22px}.ctai{width:46px;height:46px}.ctat b{font-size:17.5px}.ctat small{font-size:12.5px}
+.v.home{gap:12px}
+@media(min-width:900px){.v.home .ttl{font-size:21px}.hgreet{font-size:13px}}
 </style>
 </body>
 </html>
