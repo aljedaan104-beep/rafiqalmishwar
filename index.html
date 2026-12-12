@@ -228,7 +228,7 @@ body.playing #card,body.playing .fabs{opacity:0;pointer-events:none;transition:o
   <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></symbol>
   <symbol id="i-dots" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></symbol>
   <symbol id="i-rec" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5" fill="currentColor"/></symbol>
-  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol><symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></symbol><symbol id="i-ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="m6 6 12 12"/></symbol>
 </svg>
 
 <style>
@@ -1387,7 +1387,8 @@ async function onMsg(topic,payload){const parts=topic.split('/'),kind=parts[3],s
   try{
     if(kind==='m'){const id=parts[4];if(!id||id===myId)return;if(!str)return removeMember(id);upsertMember(id,await dec(str))}
     else if(kind==='p'){const id=parts[4];if(!id)return;if(!str)return removePoi(id);upsertPoi(id,await dec(str))}
-    else if(kind==='info'){if(!str)return;const d=await dec(str);live.title=String(d.title||'').slice(0,50);live.by=String(d.by||'').slice(0,24);if(live.joined)saveTrip();updateJoinModal();refresh(true)}
+    else if(kind==='info'){if(!str)return;const d=await dec(str);
+      if(d.ended){if(d.from!==myId){const nm=String(d.title||'').slice(0,50);toast('🚫 '+(String(d.endBy||'المنظّم').slice(0,24))+' لغى الطلعة'+(nm?' «'+nm+'»':''),7000);try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}closeRoom();$('joinModal').hidden=true;setView('home')}return}live.title=String(d.title||'').slice(0,50);live.by=String(d.by||'').slice(0,24);if(live.joined)saveTrip();updateJoinModal();refresh(true)}
     else if(kind==='dest'){if(!str){if(live.dest){live.dest=null;placeDest(null);toast('انلغت وجهة الرحلة');refresh(true)}return}
       const d=await dec(str),la=+d.la,ln=+d.ln;if(!isFinite(la)||!isFinite(ln))return;const isNew=!live.dest||live.dest.t!==d.t;
       live.dest={n:String(d.n||'الوجهة').slice(0,50),la,ln,by:String(d.by||'').slice(0,24),from:d.from,t:+d.t||0};placeDest(live.dest);updateJoinModal();
@@ -1427,6 +1428,15 @@ function acceptTrip(){live.joined=true;saveTrip();try{history.replaceState(null,
   startGeo();startTrack(true);maybeSend(true);setView('trip');
   const vis=[...live.members.values()].map(m=>[m.la,m.ln]);if(live.dest)vis.push([live.dest.la,live.dest.ln]);if(myPos)vis.push(myPos);
   if(vis.length>1)map.fitBounds(L.latLngBounds(vis).pad(.25))}
+// إلغاء الطلعة (المنظّم): تنبيه للجميع، ومع الحذف نمسح كل البيانات المحفوظة في الخدمة
+async function endTrip(wipe){const by=myName()||'المنظّم';
+  await pub('info',{title:live.title,by:live.by||by,from:myId,ended:true,endBy:by,t:Date.now()});
+  await pub('dest',null);
+  if(wipe){for(const id of live.pois.keys())await pub('p/'+id,null);for(const id of live.members.keys())await pub('m/'+id,null);
+    setTimeout(()=>{try{live.cli&&live.cli.publish(base()+'/info','',{retain:true,qos:0})}catch(e){}},1500)}
+  const t=live.title;setTimeout(()=>{closeRoom();setView('home')},wipe?1800:300);toast(wipe?'حذفت الطلعة «'+(t||'')+'» وكل بياناتها':'ألغيت الطلعة، ووصل تنبيه لكل الربع')}
+// حذف العضو: يمسح نقاطه من الطلعة ويطلع منها
+async function delMine(){for(const p of live.pois.values())if(p.from===myId)await pub('p/'+p.id,null);closeRoom();setView('home');toast('طلعت من الطلعة ومسحت نقاطك منها')}
 function closeRoom(){
   if(live.cli){const c=live.cli;try{if(live.joined)c.publish(base()+'/m/'+myId,'',{retain:true,qos:0},()=>c.end());else c.end(true)}catch(e){}}
   for(const m of live.members.values())map.removeLayer(m.mk);for(const p of live.pois.values())map.removeLayer(p.mk);live.pois=new Map();live.pickPoi=false;placeDest(null);endPick();
@@ -1449,11 +1459,12 @@ $('joinForm').onsubmit=e=>{e.preventDefault();const v=$('jName').value.trim();if
 $('jNo').onclick=()=>{$('joinModal').hidden=true;closeRoom();setView('home')};
 
 // ================= الواجهات =================
+let tripEdit=false,tripSure='';
 let view='home',prevView='home',menuOpen=false,lastRefresh=0,refreshT=null;
 const wiz={title:'',dest:null};
 function setView(v,open){if(document.body.classList.contains('asking')){$('res').hidden=true;askMode(false)}if(v!==view&&(v==='back'||v==='measure'||v==='saved'))prevView=(view==='back'||view==='measure'||view==='saved')?prevView:view;
   if(view==='measure'&&v!=='measure'){/* نخلي القياس ظاهر على الخريطة */}
-  view=v;menuOpen=false;render();if(open!==undefined)card.classList.toggle('open',!!open)}
+  view=v;menuOpen=false;tripEdit=false;tripSure='';render();if(open!==undefined)card.classList.toggle('open',!!open)}
 function goBack(){setView(live.joined?'trip':prevView==='trip'&&!live.joined?'home':prevView)}
 function refresh(soon){if(typing())return;if(!['home','trip','back'].includes(view))return;
   const now=Date.now();if(now-lastRefresh>1500){lastRefresh=now;render()}else{clearTimeout(refreshT);refreshT=setTimeout(()=>{lastRefresh=Date.now();if(!typing())render()},soon?300:1500)}}
@@ -1465,7 +1476,7 @@ home:{html(){const saved=LSj('rafiq.trip',null);
   const hh=new Date().getHours(),greet=hh>=4&&hh<12?'صباح الخير':'مساء الخير',nSaved=loadR().length;
   return`<div class="v home">
     <div class="hhead"><div><small class="hgreet">${greet}${myName()?' يا '+esc(myName()):''} 👋</small><h2 class="ttl">وين الطلعة اليوم؟</h2></div><div class="hright">${wxMini?`<button class="wxchip" id="hWx" aria-label="الطقس">${wxMini}</button>`:'<span id="hWx" hidden></span>'}<button class="sosb" id="hSos" aria-label="طوارئ">SOS</button></div></div>
-    ${saved&&!live.joined?`<button class="btn grn big" id="hResume">${ico('users')}ارجع لرحلة «${esc(saved.title||'الرحلة')}»</button>`:''}
+    ${saved&&!live.joined?`<div class="hres"><button class="btn grn big" id="hResume">${ico('users')}ارجع لرحلة «${esc(saved.title||'الرحلة')}»</button><button class="ib" id="hForget" aria-label="احذف الطلعة من جهازي">${ico('trash')}</button></div>`:''}
     <button class="cta" id="hNew"><span class="ctai">${ico('users')}</span><span class="ctat"><b>ابدأ رحلة مع الربع</b><small>ادعُ ربعك برابط وشوفوا مواقع بعض مباشرة</small></span><span class="ctaa" aria-hidden="true">‹</span></button>
     <div class="qgrid q4">
       <button class="qa t-teal" id="hMeasure"><span class="qi">${ico('ruler')}</span><b>طريق ومسافة</b><small>الوقت والزحمة وساهر</small></button>
@@ -1479,6 +1490,7 @@ home:{html(){const saved=LSj('rafiq.trip',null);
     <div class="more"><div class="wxb" id="wxBox"${wxLast?'':' hidden'}>${wxLast}</div></div>
   </div>`},
  bind(){
+  if($('hForget'))$('hForget').onclick=e=>{const b=e.currentTarget;if(!b.dataset.sure){b.dataset.sure=1;b.classList.add('sure');toast('اضغط 🗑 مرة ثانية عشان تحذف الطلعة من جهازك');setTimeout(()=>{delete b.dataset.sure;b.classList.remove('sure')},5000);return}LS.del('rafiq.trip');render();toast('حذفت الطلعة من جهازك')};
   if($('hResume'))$('hResume').onclick=async()=>{const s=LSj('rafiq.trip',null);if(!s)return;if(!myName()){$('joinModal').hidden=false;await openRoom(s.room,s.key);updateJoinModal();return}
     if(await openRoom(s.room,s.key)){live.title=s.title||'';live.owner=!!s.owner;acceptTrip()}};
   $('hNew').onclick=()=>{wiz.title='';wiz.dest=null;setView('w1',true)};
@@ -1539,7 +1551,18 @@ trip:{html(){const D=live.dest,n=live.members.size+1,st={on:'مباشر',wait:'�
       <div class="galr"><span>نبّهني إذا ابتعد أحد أكثر من</span><div class="seg">${[[0,'لا'],[1000,'1 كم'],[3000,'3 كم'],[10000,'10 كم']].map(([v,l])=>`<button data-gf="${v}" aria-pressed="${gal.far===v}">${l}</button>`).join('')}</div></div>
       <div class="galr"><span>أو وقف أكثر من</span><div class="seg">${[[0,'لا'],[10,'10 د'],[15,'15 د'],[30,'30 د']].map(([v,l])=>`<button data-gs="${v}" aria-pressed="${gal.stop===v}">${l}</button>`).join('')}</div></div>
       <button class="btn ghost" id="mGpx">⬇ صدّر الرحلة GPX (مساري والنقاط)</button>
-      <button class="btn ghost danger" id="mLeave">${ico('out')}اخرج من الرحلة</button></div>`:''}
+</div>`:''}
+    <div class="tedit" role="group" aria-label="تحرير الطلعة">
+      <button class="tb${tripEdit?' on':''}" id="teEdit">${ico('edit')}تعديل</button>
+      ${live.owner?`<button class="tb warn${tripSure==='cancel'?' sure':''}" id="teCancel">${ico('ban')}${tripSure==='cancel'?'متأكد؟ اضغط ثاني':'إلغاء الطلعة'}</button>`:`<button class="tb warn${tripSure==='leave'?' sure':''}" id="teLeave">${ico('out')}${tripSure==='leave'?'متأكد؟ اضغط ثاني':'اطلع منها'}</button>`}
+      <button class="tb danger${tripSure==='del'?' sure':''}" id="teDel">${ico('trash')}${tripSure==='del'?'متأكد؟ اضغط ثاني':'حذف'}</button>
+    </div>
+    ${tripSure?`<p class="tnote">${tripSure==='cancel'?'إلغاء الطلعة يوقفها عند كل الربع ويوصلهم تنبيه إنها انلغت.':tripSure==='leave'?'بتطلع من الطلعة ويختفي موقعك من خريطة الربع. تقدر ترجع لها بالرابط.':live.owner?'الحذف يلغي الطلعة عند الجميع ويمسح كل بياناتها: المواقع والوجهة والنقاط، والرابط ما يعود يشتغل.':'الحذف يطلّعك من الطلعة ويمسح النقاط اللي أضفتها أنت منها.'}</p>`:''}
+    ${tripEdit?`<div class="tform">
+      <label><span>اسم الطلعة</span><input class="in" id="teName" maxlength="50" value="${esc(live.title||'')}" placeholder="مثلاً: كشتة الثمامة"></label>
+      <div class="grid2"><button class="btn" id="teDest">${ico('flag')}${D?'غيّر الوجهة':'حدد الوجهة'}</button>${D?`<button class="btn ghost" id="teDestX">${ico('x')}ألغِ الوجهة</button>`:'<span></span>'}</div>
+      <div class="grid2"><button class="btn pri" id="teSave">${ico('check')}احفظ التعديل</button><button class="btn ghost" id="teClose">تراجع</button></div>
+    </div>`:''}
     ${sosN?`<div class="strip" style="border-color:#e2483d;background:color-mix(in srgb,#e2483d 16%,transparent)"><span class="ic" style="background:#e2483d">${ico('alert')}</span><span class="tx"><b style="font-size:18px">${esc(list.filter(m=>m.s).map(m=>m.n).join('، '))} يطلب مساعدة</b><small>اضغط «الربع» وشوف مكانه</small></span></div>`:''}
     ${D?`<button class="strip" id="tDest"><span class="ic">${ico('flag')}</span><span class="tx"><small>باقي للوجهة · ${esc(D.n)}</small><b>${myPos?fmtDh(hav(myPos,[D.la,D.ln])):'…'}</b><small>${myPos?bearing(myPos,[D.la,D.ln])+' · تقريباً '+fmtT(hav(myPos,[D.la,D.ln])*1.25/WALK)+' مشي':'جاري تحديد موقعك'}</small></span><span class="go">${ico('nav')}دلّني</span></button>`
        :`<button class="btn grn big" id="tSetDest">${ico('flag')}حدد وجهة الرحلة</button>`}
@@ -1559,6 +1582,17 @@ trip:{html(){const D=live.dest,n=live.members.size+1,st={on:'مباشر',wait:'�
     </div></div>`},
  bind(){
   $('tMenu').onclick=()=>{menuOpen=!menuOpen;render()};
+  // تحرير الطلعة: تعديل، إلغاء (للمنظّم) أو خروج، حذف. الإلغاء والحذف يحتاجون ضغطتين
+  const sure=(k,fn)=>{if(tripSure!==k){tripSure=k;tripEdit=false;render();clearTimeout(sure.t);sure.t=setTimeout(()=>{if(tripSure===k){tripSure='';render()}},6000);return}tripSure='';fn()};
+  $('teEdit').onclick=()=>{tripEdit=!tripEdit;tripSure='';render();if(tripEdit)setTimeout(()=>$('teName')&&$('teName').focus(),50)};
+  if($('teCancel'))$('teCancel').onclick=()=>sure('cancel',()=>endTrip(false));
+  if($('teLeave'))$('teLeave').onclick=()=>sure('leave',()=>{closeRoom();setView('home');toast('طلعت من الطلعة')});
+  $('teDel').onclick=()=>sure('del',()=>live.owner?endTrip(true):delMine());
+  if(tripEdit){
+    $('teSave').onclick=()=>{const t=$('teName').value.trim().slice(0,50);if(!t)return toast('اكتب اسم للطلعة');live.title=t;pub('info',{title:t,by:live.by||myName(),from:myId,t:Date.now()});saveTrip();tripEdit=false;render();toast('عدّلت اسم الطلعة عند الجميع')};
+    $('teClose').onclick=()=>{tripEdit=false;render()};
+    $('teDest').onclick=()=>{tripEdit=false;render();startPick()};
+    if($('teDestX'))$('teDestX').onclick=()=>{live.dest=null;placeDest(null);pub('dest',null);render();toast('ألغيت الوجهة')}}
   if(menuOpen){
     $('mDest').onclick=()=>{menuOpen=false;render();startPick()};
     if($('mDestX'))$('mDestX').onclick=()=>{live.dest=null;placeDest(null);pub('dest',null);menuOpen=false;render();toast('ألغيت الوجهة')};
@@ -1568,7 +1602,7 @@ trip:{html(){const D=live.dest,n=live.members.size+1,st={on:'مباشر',wait:'�
     $('cv').querySelectorAll('[data-gf]').forEach(b=>b.onclick=()=>{gal.far=+b.dataset.gf;LS.set('rafiq.galert',JSON.stringify(gal));render()});
     $('cv').querySelectorAll('[data-gs]').forEach(b=>b.onclick=()=>{gal.stop=+b.dataset.gs;LS.set('rafiq.galert',JSON.stringify(gal));render()});
     $('mGpx').onclick=()=>{const w=[...live.pois.values()].map(p=>[p.la,p.ln,POI_T[p.k][1]+(p.n?' · '+p.n:''),p.by?'أضافها '+p.by:'']);if(live.dest)w.push([live.dest.la,live.dest.ln,'الوجهة: '+live.dest.n,'']);saveGpx(live.title||'رحلة',track.pts,w)};
-    $('mLeave').onclick=e=>{const b=e.currentTarget;if(!b.dataset.sure){b.dataset.sure=1;b.lastChild.textContent='متأكد؟ اضغط مرة ثانية';return}closeRoom();setView('home');toast('طلعت من الرحلة')}}
+}
   if($('tDest'))$('tDest').onclick=()=>{const D=live.dest;if(!myPos)return map.setView([D.la,D.ln],14);routeTo(myPos,[D.la,D.ln],'الطريق إلى '+D.n)};
   if($('tSetDest'))$('tSetDest').onclick=startPick;
   $('tPeople').onclick=()=>{card.classList.toggle('open');render()};
@@ -2187,6 +2221,23 @@ body{font-size:15.5px;letter-spacing:0}
 .rbadge b{display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:#7d8aa3;color:#fff;font-size:12px}
 .rbadge.on{background:#F2B544;color:#1B1404}.rbadge.on b{background:#1B1404;color:#F2B544}
 @media (hover:hover){.rbadge:not(.on):hover{background:#18213F;border-color:#F2B544}}
+</style>
+
+<style>
+/* تحرير الطلعة */
+.tedit{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tedit .tb{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;font:700 14px Tajawal,sans-serif;border-radius:14px;border:1px solid var(--line)}
+.tedit .tb .i{width:18px;height:18px}
+.tedit .tb.on{border-color:var(--gold)!important;color:var(--gold)!important}
+.tedit .tb.warn{color:#F7CB6B!important}
+.tedit .tb.danger{color:#FF6B7D!important}
+.tedit .tb.sure{background:#D7263D!important;border-color:#D7263D!important;color:#fff!important}
+.tnote{margin:0;font-size:13.5px;line-height:1.6;color:var(--mut);background:rgba(215,38,61,.1);border:1px solid rgba(215,38,61,.3);border-radius:12px;padding:8px 12px}
+.tform{display:grid;gap:10px;padding:12px;border-radius:16px;background:var(--night2);border:1px solid var(--line)}
+.tform label{display:grid;gap:6px}.tform label span{font-size:13px;color:var(--mut)}
+.hres{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:stretch}
+.hres .ib{width:54px;height:auto;border-radius:16px;color:#FF6B7D}
+.hres .ib.sure{background:#D7263D;color:#fff}
 </style>
 </body>
 </html>
