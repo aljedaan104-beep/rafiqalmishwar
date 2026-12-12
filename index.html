@@ -929,6 +929,9 @@ function overpass(q){const run=async()=>{for(const u of OVERPASS){for(let t=0;t<
 const gisPts=async()=>{const now=Date.now();if(gisPts.v&&now-gisPts.at<300000)return gisPts.v;if(gisPts.p)return gisPts.p;
   gisPts.p=(async()=>{try{const r=await fetch(AI_URL+'/gis',{cache:'no-cache'});if(!r.ok)throw 0;const j=await r.json();gisPts.v=j.points||[];gisPts.at=Date.now();LS.set('rafiq.gis',JSON.stringify(gisPts.v))}
     catch(e){if(!gisPts.v){gisPts.v=LSj('rafiq.gis',[]);gisPts.at=Date.now()-240000}}gisPts.p=null;return gisPts.v})();return gisPts.p};
+// يشارك الكاميرا اللي أضافها المستخدم مع كل مستخدمي التطبيق عبر طبقة GIS Cloud
+async function shareCam(c,k){try{const r=await fetch(AI_URL+'/gis',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({k:k||'cam',p:c.p,s:c.max||null})});
+  const j=await r.json().catch(()=>({}));if(r.ok){gisPts.at=0;toast(j.dup?'الكاميرا مسجّلة عند الربع من قبل 👍':'📡 وصلت الكاميرا للربع، وبتظهر لهم خلال دقائق')}else if(r.status===429)toast('أرسلت بلاغات كثيرة، حفظتها في جوالك وتقدر ترسل بعد ساعة')}catch(e){}}
 const inBox=(p,b)=>p[0]>=b[0]&&p[0]<=b[2]&&p[1]>=b[1]&&p[1]<=b[3];
 async function fetchCams(box){// box=[s,w,n,e]
   const[osm,g]=await Promise.all([fetchCamsOSM(box),gisPts()]);const extra=(g||[]).filter(x=>x.k==='cam'&&inBox(x.p,box)).map(x=>({id:'g'+x.id,p:x.p,max:x.s,dir:null,gis:true,n:x.n,note:x.note}));
@@ -1030,7 +1033,7 @@ $('dvNight').onclick=()=>{setNight(!drv.night);LS.set('rafiq.night',drv.night?'o
 $('dvAdd').onclick=()=>{if(!myPos)return toast('ما تحدد موقعك للحين');const b=$('dvAdd');
   if(!b.dataset.sure){b.dataset.sure=1;b.textContent='اضغط مرة ثانية للتأكيد';setTimeout(()=>{b.dataset.sure='';b.textContent='📷 أضف كاميرا هنا'},4000);return}
   b.dataset.sure='';b.textContent='📷 أضف كاميرا هنا';const c={id:'m'+Date.now(),p:[+myPos[0].toFixed(6),+myPos[1].toFixed(6)],max:drv.limit||null,dir:drv.spd>8?Math.round(drv.head):null,mine:true};
-  const a=myCams();a.push(c);LS.set('rafiq.mycams',JSON.stringify(a));drv.cams.push(c);drv.warned[c.id]=3;drawCams(drv.cams);toast('أضفت الكاميرا، وبنبهك عندها المرة الجاية');paint()};
+  const a=myCams();a.push(c);LS.set('rafiq.mycams',JSON.stringify(a));drv.cams.push(c);drv.warned[c.id]=3;drawCams(drv.cams);toast('أضفت الكاميرا، وبنبهك عندها المرة الجاية');paint();shareCam(c)};
 
 // ================= البحث والأسماء =================
 let findMark=null,namesIdx=[];
@@ -1687,7 +1690,7 @@ map.on('click',e=>{if(!$('lay').hidden){$('lay').hidden=true;return}$('res').hid
   const ll=[e.latlng.lat,e.latlng.lng];
   if(view==='w2'){wiz.dest={n:nearName(ll)||'الوجهة',la:ll[0],ln:ll[1]};placeDest(wiz.dest);render();return}
   if(live.pickPoi){live.pickPoi=false;$('pickHint').hidden=true;addPoi(ll);return}
-  if(live.pickCam){live.pickCam=false;$('pickHint').hidden=true;const c={id:'m'+Date.now(),p:[+ll[0].toFixed(6),+ll[1].toFixed(6)],max:null,dir:null,mine:true},a=myCams();a.push(c);LS.set('rafiq.mycams',JSON.stringify(a));if(drv.cams)drv.cams.push(c);ovNote.ptsk=null;paintPts();toast('📷 أضفت الكاميرا في جوالك، وبنبهك عندها وأنت تسوق');return}
+  if(live.pickCam){live.pickCam=false;$('pickHint').hidden=true;const c={id:'m'+Date.now(),p:[+ll[0].toFixed(6),+ll[1].toFixed(6)],max:null,dir:null,mine:true},a=myCams();a.push(c);LS.set('rafiq.mycams',JSON.stringify(a));if(drv.cams)drv.cams.push(c);ovNote.ptsk=null;paintPts();toast('📷 أضفت الكاميرا في جوالك، وبنبهك عندها وأنت تسوق');shareCam(c);return}
   if(live.picking){endPick();setDest({n:nearName(ll)||'الوجهة',la:ll[0],ln:ll[1]});return}
   if(view==='measure'){pts.push(ll);update();return}
   if(!wide()&&card.classList.contains('open'))card.classList.remove('open')});
