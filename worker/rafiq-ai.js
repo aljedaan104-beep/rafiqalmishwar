@@ -1,6 +1,7 @@
 // رفيق المشوار: وسيط المساعد الذكي (Cloudflare Worker)
 // يستقبل المحادثة من الموقع، ويضيف تعليمات المساعد، ويرسلها لـ Claude.
 // مفتاح Anthropic يُحفظ كـ Secret باسم ANTHROPIC_API_KEY ولا يظهر في الموقع أبداً.
+// الإصدار 2
 
 const ALLOWED = ['https://rafiqalmishwar.com', 'https://www.rafiqalmishwar.com'];
 const MODEL = 'claude-haiku-5-5';
@@ -75,12 +76,20 @@ export default {
         { type: 'web_search_20250305', name: 'web_search', max_uses: 2, user_location: { type: 'approximate', country: 'SA', timezone: 'Asia/Riyadh' } },
       ],
     };
-    const r = await fetch('https://api.anthropic.com/v1/messages', {
+    if (!env.ANTHROPIC_API_KEY) return json({ error: { message: 'ANTHROPIC_API_KEY غير موجود في إعدادات الـ Worker' } }, 500, origin);
+    const call = (p) => fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' },
-      body: JSON.stringify(payload),
+      body: JSON.stringify(p),
     });
-    const out = await r.text();
+    let r = await call(payload);
+    let out = await r.text();
+    // إذا البحث في الإنترنت غير مفعّل في الحساب، نعيد بدونه
+    if (r.status === 400 && /web.?search/i.test(out)) {
+      payload.tools = payload.tools.filter(t => t.name !== 'web_search');
+      payload.messages = payload.messages.map(m => Array.isArray(m.content) ? { ...m, content: m.content.filter(b => !/^(server_tool_use|web_search_tool_result)$/.test(b.type)) } : m);
+      r = await call(payload); out = await r.text();
+    }
     return new Response(out, { status: r.status, headers: { 'Content-Type': 'application/json; charset=utf-8', ...cors(origin) } });
   },
 };

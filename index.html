@@ -1190,7 +1190,7 @@ function aiPaint(){const R=$('res');R.hidden=false;askMode(true);
   $('ansX').onclick=()=>{R.hidden=true;askLayer.clearLayers();askMode(false);ai.conv=[];ai.thread=[]};R.scrollTop=R.scrollHeight}
 async function aiAsk(q){if(ai.busy)return;ai.busy=true;askLayer.clearLayers();ai.thread.push({r:'u',t:q});ai.conv.push({role:'user',content:q});$('q').value='';$('q').placeholder='اسأل رفيق سؤال ثاني…';aiPaint();
   try{for(let step=0;step<8;step++){const r=await fetch(AI_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:ai.conv,tools:aiDefs()})});
-      if(r.status===429)throw new Error('rate');if(!r.ok)throw new Error('http '+r.status);const j=await r.json();ai.conv.push({role:'assistant',content:j.content});
+      if(r.status===429)throw new Error('rate');if(!r.ok){let m='';try{const t=await r.text();try{const j=JSON.parse(t);m=(j.error&&(j.error.message||j.error.type))||j.error||t}catch(e){m=t}}catch(e){}throw new Error('HTTP '+r.status+(m?': '+String(m).slice(0,140):''))}const j=await r.json();ai.conv.push({role:'assistant',content:j.content});
       for(const b of j.content)if(b.type==='server_tool_use')ai.thread.push({r:'s',t:'🔎 '+TOOL_AR.web_search+'…'});
       const uses=j.content.filter(b=>b.type==='tool_use');
       if(j.stop_reason==='pause_turn')continue;
@@ -1199,7 +1199,7 @@ async function aiAsk(q){if(ai.busy)return;ai.busy=true;askLayer.clearLayers();ai
         try{out=T?await T.run(u.input||{}):{error:'أداة غير معروفة'}}catch(e){out={error:String(e.message||e).slice(0,200)}}
         results.push({type:'tool_result',tool_use_id:u.id,content:JSON.stringify(out).slice(0,12000)})}
       ai.conv.push({role:'user',content:results})}
-  }catch(e){ai.conv.pop();if(e.message!=='rate'&&ai.thread.filter(m=>m.r==='u').length===1){ai.thread=[];ai.busy=false;$('res').hidden=true;askMode(false);console.warn('AI',e);if(await smartAsk(q))return;$('q').value=q;$('fSearch').dataset.noai='1';$('fSearch').requestSubmit();return}ai.thread.push({r:'a',t:e.message==='rate'?'كثرت الأسئلة بسرعة، انتظر دقيقة وجرّب.':'تعذّر الوصول للمساعد الحين. جرّب بعد شوي.'})}
+  }catch(e){ai.conv.pop();if(e.message!=='rate'&&ai.thread.filter(m=>m.r==='u').length===1){ai.thread=[];ai.busy=false;$('res').hidden=true;askMode(false);console.warn('AI',e);toast('رفيق ما اشتغل ('+String(e.message||e).slice(0,120)+')، جاوبتك بالبحث العادي',7000);if(await smartAsk(q))return;$('q').value=q;$('fSearch').dataset.noai='1';$('fSearch').requestSubmit();return}ai.thread.push({r:'a',t:e.message==='rate'?'كثرت الأسئلة بسرعة، انتظر دقيقة وجرّب.':'تعذّر الوصول للمساعد الحين. جرّب بعد شوي.'})}
   // نخلي المحادثة قصيرة عشان التكلفة
   ai.thread=ai.thread.filter((m,i,a)=>m.r!=='s'||i>a.length-6);if(ai.conv.length>24){let k=ai.conv.length-16;while(k<ai.conv.length&&!(ai.conv[k].role==='user'&&typeof ai.conv[k].content==='string'))k++;ai.conv=ai.conv.slice(k)}
   ai.busy=false;aiPaint()}
@@ -1692,7 +1692,7 @@ const OFF_URL={gen:[ESRI+'World_Street_Map/MapServer/tile/{z}/{y}/{x}'],topo:[ES
 const OFF_KB={gen:16,topo:20,sat:30};
 let offAreas=LSj('rafiq.offAreas',[]);if(!Array.isArray(offAreas))offAreas=[];
 const off={busy:false,done:0,total:0,fail:0,stop:false,layer:null,est:null};
-if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{r.update();return r}).catch(()=>{});
 const tX=(lng,z)=>Math.floor((lng+180)/360*2**z),tY=(lat,z)=>{const r=lat*Math.PI/180;return Math.floor((1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*2**z)};
 const tMeters=(lat,z)=>40075016*Math.cos(lat*Math.PI/180)/2**z;
 function tilesBox(b,z0,z1){const s=new Set();for(let z=z0;z<=z1;z++){const x0=tX(b[1],z),x1=tX(b[3],z),y0=tY(b[2],z),y1=tY(b[0],z);

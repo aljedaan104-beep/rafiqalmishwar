@@ -1,11 +1,11 @@
 // رفيق المشوار: يشغّل الصفحة والخرائط المحفوظة بدون إنترنت
-const APP='rafiq-app-v1',TILES='rafiq-tiles-v1';
+const APP='rafiq-app-v2',TILES='rafiq-tiles-v1';
 const PRE=['./','icon-192.png','icon-512.png','manifest.webmanifest','apple-touch-icon.png',
   'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css',
   'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js',
   'https://cdn.jsdelivr.net/npm/mqtt@5.15.2/dist/mqtt.min.js'];
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(APP).then(c=>Promise.all(PRE.map(u=>c.add(u).catch(()=>{})))))});
-self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
+self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith('rafiq-app-')&&k!==APP).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 const ASSET_HOSTS=['cdnjs.cloudflare.com','cdn.jsdelivr.net','fonts.googleapis.com','fonts.gstatic.com'];
 self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET')return;const u=new URL(r.url);
   // صور الخريطة: المحفوظ أولاً، وإلا من الشبكة
@@ -14,5 +14,6 @@ self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET')return;c
   const mine=u.origin===self.location.origin&&(u.pathname==='/'||u.pathname==='/index.html'||/\.(png|ico|webmanifest)$/.test(u.pathname));
   if(!mine&&!ASSET_HOSTS.includes(u.hostname))return;
   // الصفحة والمكتبات: من الشبكة إذا فيه نت (عشان التحديثات)، ومن المحفوظ إذا ما فيه
-  e.respondWith(fetch(r).then(res=>{if(res&&(res.ok||res.type==='opaque')){const cp=res.clone();caches.open(APP).then(c=>c.put(mine&&u.pathname==='/index.html'?'./':r,cp))}return res})
+  // no-cache: نتحقق من الخادم كل مرة عشان التحديثات تنزل على طول
+  e.respondWith((mine?fetch(r.url,{cache:'no-cache',credentials:'same-origin'}):fetch(r)).then(res=>{if(res&&(res.ok||res.type==='opaque')){const cp=res.clone();caches.open(APP).then(c=>c.put(mine&&u.pathname==='/index.html'?'./':r,cp))}return res})
     .catch(()=>caches.open(APP).then(c=>c.match(r,{ignoreSearch:mine}).then(m=>m||(mine&&r.mode==='navigate'?c.match('./'):null))).then(m=>m||Response.error())))});
