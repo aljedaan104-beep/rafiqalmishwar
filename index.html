@@ -517,8 +517,17 @@ async function gAttr(){if(!gSess||!map.hasLayer(gLayer))return;const b=map.getBo
   try{const r=await fetch(`https://tile.googleapis.com/tile/v1/viewport?session=${gSess}&key=${encodeURIComponent(gKey)}&zoom=${Math.round(map.getZoom())}&north=${b.getNorth()}&south=${b.getSouth()}&east=${b.getEast()}&west=${b.getWest()}`);
     if(r.ok){const j=await r.json();map.attributionControl.removeAttribution(gAttr.last||'');gAttr.last=esc(j.copyright||'Google');map.attributionControl.addAttribution(gAttr.last)}}catch(e){}}
 map.on('moveend',()=>{clearTimeout(gAttrT);gAttrT=setTimeout(gAttr,800)});
-// خريطة «حديثة»: CARTO Voyager بدقة الشاشات الحديثة (@2x)
-const vec=L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',{subdomains:'abcd',maxNativeZoom:20,maxZoom:20,attribution:'&copy; OpenStreetMap &copy; CARTO'});
+// خريطة «حديثة»: خريطة متجهية من OpenFreeMap (مجانية بدون مفتاح) بأسماء عربية وكتابة حادة بأي تقريب
+async function glLibs(){if(!window.maplibregl){loadCSS('https://cdn.jsdelivr.net/npm/maplibre-gl@5.23.0/dist/maplibre-gl.css');await loadJS('https://cdn.jsdelivr.net/npm/maplibre-gl@5.23.0/dist/maplibre-gl.js')}
+  // تشكيل الحروف العربية في الخرائط المتجهية
+  if(!glLibs.rtl){glLibs.rtl=1;try{maplibregl.setRTLTextPlugin('https://cdn.jsdelivr.net/npm/@mapbox/mapbox-gl-rtl-text@0.3.0/dist/mapbox-gl-rtl-text.js',true)}catch(e){}}
+  if(!L.maplibreGL)await loadJS('https://cdn.jsdelivr.net/npm/@maplibre/maplibre-gl-leaflet@0.1.3/leaflet-maplibre-gl.js')}
+const vec=L.layerGroup();
+vec.on('add',async()=>{try{await glLibs();if(!map.hasLayer(vec))return;
+  if(!vec.gl){vec.gl=L.maplibreGL({style:'https://tiles.openfreemap.org/styles/liberty',attribution:'<a href="https://openfreemap.org" target="_blank">OpenFreeMap</a> &copy; OpenMapTiles &copy; OpenStreetMap'});
+    const ar=()=>{const m=vec.gl.getMaplibreMap();for(const l of m.getStyle().layers||[]){const t=l.layout&&l.layout['text-field'];if(t&&/name/.test(JSON.stringify(t))&&!/name:ar/.test(JSON.stringify(t)))try{m.setLayoutProperty(l.id,'text-field',['coalesce',['get','name:ar'],['get','name']])}catch(e){}}};
+    vec.gl.on('add',()=>{const m=vec.gl.getMaplibreMap();if(m.isStyleLoaded())ar();m.once('load',ar)})}
+  vec.addLayer(vec.gl)}catch(e){if(map.hasLayer(vec)){toast('تعذّر تحميل الخريطة الحديثة، شغّلت الخريطة العامة');showBase('gen')}}});
 const bases={vec:()=>vec,gen:()=>generic,sat:()=>sat,topo:()=>topo,ter:()=>ter,goo:()=>gLayer};
 let hudLayer=null,hudKey=LS.get('rafiq.hudhud','');
 function setBase(b){for(const[k,id]of[['hud','tHud'],['gen','tGen'],['sat','tSat'],['topo','tTopo'],['ter','tTer'],['goo','tGoo'],['vec','tVec']])$(id).setAttribute('aria-pressed',b===k);if(b!=='goo'){$('gSeg').hidden=true;$('gooBox').hidden=true;if(gLogo)gLogo.hidden=true;if(gAttr.last){map.attributionControl.removeAttribution(gAttr.last);gAttr.last=''}}}
@@ -531,8 +540,7 @@ const BASE_MAXZ={vec:20,topo:17,ter:15,gen:19,sat:19,goo:21,hud:20};
 async function useHudhud(key){toast('جاري تحميل خريطة هدهد…');
   const url=`https://b.hudhud.sa/v1/maps/styles?variant=${matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}&lang=ar&api_key=${encodeURIComponent(key)}`;
   try{const r=await fetch(url);if(!r.ok)throw new Error(r.status===401||r.status===403?'key':'net');
-    if(!window.maplibregl){loadCSS('https://cdn.jsdelivr.net/npm/maplibre-gl@5.23.0/dist/maplibre-gl.css');await loadJS('https://cdn.jsdelivr.net/npm/maplibre-gl@5.23.0/dist/maplibre-gl.js')}
-    if(!L.maplibreGL)await loadJS('https://cdn.jsdelivr.net/npm/@maplibre/maplibre-gl-leaflet@0.1.3/leaflet-maplibre-gl.js');
+    await glLibs();
     if(hudLayer)map.removeLayer(hudLayer);hudLayer=L.maplibreGL({style:url,attribution:'&copy; خرائط هدهد'}).addTo(map);
     for(const k in bases){const l=bases[k]();if(map.hasLayer(l))map.removeLayer(l)}
     LS.set('rafiq.hudhud',key);LS.set('rafiq.base','hud');hudKey=key;setBase('hud');$('hudBox').hidden=true;toast('تم تشغيل خريطة هدهد');
