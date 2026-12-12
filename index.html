@@ -925,7 +925,15 @@ let ovq=Promise.resolve();const wait=ms=>new Promise(r=>setTimeout(r,ms));
 function overpass(q){const run=async()=>{for(const u of OVERPASS){for(let t=0;t<3;t++){try{const r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'data='+encodeURIComponent(q)});
       if(r.status===429||r.status===504){await wait(1200*(t+1));continue}if(!r.ok)break;const j=await r.json();if(j.remark&&/runtime error|out of memory|timed out/i.test(j.remark)&&!(j.elements||[]).length)break;return j.elements||[]}catch(e){break}}}return null};
   const p=ovq.then(run,run);ovq=p.catch(()=>{});return p}
+// طبقة GIS Cloud الخاصة (كاميرات ونقاط تفتيش يحررها صاحب التطبيق) عبر الوسيط، مع نسخة محفوظة للعمل بدون نت
+const gisPts=async()=>{const now=Date.now();if(gisPts.v&&now-gisPts.at<300000)return gisPts.v;if(gisPts.p)return gisPts.p;
+  gisPts.p=(async()=>{try{const r=await fetch(AI_URL+'/gis',{cache:'no-cache'});if(!r.ok)throw 0;const j=await r.json();gisPts.v=j.points||[];gisPts.at=Date.now();LS.set('rafiq.gis',JSON.stringify(gisPts.v))}
+    catch(e){if(!gisPts.v){gisPts.v=LSj('rafiq.gis',[]);gisPts.at=Date.now()-240000}}gisPts.p=null;return gisPts.v})();return gisPts.p};
+const inBox=(p,b)=>p[0]>=b[0]&&p[0]<=b[2]&&p[1]>=b[1]&&p[1]<=b[3];
 async function fetchCams(box){// box=[s,w,n,e]
+  const[osm,g]=await Promise.all([fetchCamsOSM(box),gisPts()]);const extra=(g||[]).filter(x=>x.k==='cam'&&inBox(x.p,box)).map(x=>({id:'g'+x.id,p:x.p,max:x.s,dir:null,gis:true,n:x.n,note:x.note}));
+  if(!osm)return extra.length?extra:null;return osm.filter(c=>!extra.some(x=>hav(x.p,c.p)<40)).concat(extra)}
+async function fetchCamsOSM(box){
   // كل طرق تسجيل الكاميرات في OpenStreetMap: عقدة الكاميرا، أو وسم enforcement، أو علاقة enforcement وجهازها، أو كاميرات المراقبة المرورية
   const b=box.map(x=>x.toFixed(4)).join(',');
   const els=await overpass(`[out:json][timeout:25];(node["highway"="speed_camera"](${b});node["enforcement"~"^(maxspeed|traffic_signals|average_speed|mindistance)$"](${b});node["highway"="traffic_signals"]["enforcement"](${b});node["man_made"="surveillance"]["surveillance:zone"="traffic"](${b});node["man_made"="surveillance"]["surveillance:type"="ALPR"](${b});)->.a;relation["type"="enforcement"](${b})->.r;node(r.r:"device")->.d;(.a;.d;);out 800;.r out tags;`);
@@ -1838,12 +1846,12 @@ const chkIcon=(b)=>L.divIcon({className:'',html:`<div class="ckp${b?' bd':''}"><
 async function paintPts(){const want=OV.cams||OV.chk;if(!want){camsL.clearLayers();chkL.clearLayers();return}
   if(map.getZoom()<9){camsL.clearLayers();chkL.clearLayers();if(ovNote.pts!==1){ovNote.pts=1;toast((OV.cams?'📷 ':'🛂 ')+'قرّب الخريطة عشان تظهر '+(OV.cams&&OV.chk?'الكاميرات ونقاط التفتيش':OV.cams?'الكاميرات':'نقاط التفتيش'))}return}ovNote.pts=0;
   const b=map.getBounds().pad(.1),box=[b.getSouth(),b.getWest(),b.getNorth(),b.getEast()],bs=box.map(x=>x.toFixed(4)).join(','),my=++paintPts.t;ovBusy(true);
-  const[cams,chk]=await Promise.all([OV.cams?fetchCams(box):null,OV.chk?overpass(`[out:json][timeout:25];(node["barrier"~"^(checkpoint|border_control)$"](${bs});node["police"="checkpoint"](${bs});node["military"="checkpoint"](${bs});way["barrier"~"^(checkpoint|border_control)$"](${bs});way["police"="checkpoint"](${bs}););out center 300;`):null]);
+  const[cams,chk]=await Promise.all([OV.cams?fetchCams(box):null,OV.chk?Promise.all([overpass(`[out:json][timeout:25];(node["barrier"~"^(checkpoint|border_control)$"](${bs});node["police"="checkpoint"](${bs});node["military"="checkpoint"](${bs});way["barrier"~"^(checkpoint|border_control)$"](${bs});way["police"="checkpoint"](${bs}););out center 300;`),gisPts()]).then(([o,g])=>{const x=(g||[]).filter(q=>q.k==='chk'&&inBox(q.p,box)).map(q=>({lat:q.p[0],lon:q.p[1],tags:{name:q.n,note:q.note,gis:1}}));if(!o)return x.length?x:null;return o.filter(e=>{const la=e.lat??(e.center&&e.center.lat),ln=e.lon??(e.center&&e.center.lon);return !x.some(q=>la!=null&&hav([q.lat,q.lon],[la,ln])<60)}).concat(x)}):null]);
   ovBusy(false);if(my!==paintPts.t)return;
   camsL.clearLayers();chkL.clearLayers();
-  if(OV.cams&&cams)cams.forEach(c=>L.marker(c.p,{icon:camIcon,zIndexOffset:450}).bindTooltip((c.red?'🚦 كاميرا إشارة':'📷 كاميرا ساهر')+(c.max?' · السرعة '+c.max+' كم/س':'')+(c.mine?' (أضفتها أنت، اضغطها مرتين لحذفها)':''),{direction:'top'}).on('click',()=>{if(c.mine)confirmDel(c)}).addTo(camsL));
+  if(OV.cams&&cams)cams.forEach(c=>L.marker(c.p,{icon:camIcon,zIndexOffset:450}).bindTooltip((c.red?'🚦 كاميرا إشارة':'📷 كاميرا ساهر')+(c.max?' · السرعة '+c.max+' كم/س':'')+(c.gis?(c.n?' · '+esc(c.n):'')+(c.note?' · '+esc(c.note):'')+' (من طبقتك)':'')+(c.mine?' (أضفتها أنت، اضغطها مرتين لحذفها)':''),{direction:'top'}).on('click',()=>{if(c.mine)confirmDel(c)}).addTo(camsL));
   if(OV.chk&&chk)chk.forEach(e=>{const la=e.lat??(e.center&&e.center.lat),ln=e.lon??(e.center&&e.center.lon);if(la==null)return;const t=e.tags||{},bd=t.barrier==='border_control',nm=t['name:ar']||t.name;
-    L.marker([la,ln],{icon:chkIcon(bd),zIndexOffset:460}).bindTooltip((bd?'🛂 منفذ حدودي':'🛑 نقطة تفتيش')+(nm?' · '+esc(nm):'')+(bd?'':' · خفّف السرعة وجهّز الهوية'),{direction:'top'}).addTo(chkL)});
+    L.marker([la,ln],{icon:chkIcon(bd),zIndexOffset:460}).bindTooltip((bd?'🛂 منفذ حدودي':'🛑 نقطة تفتيش')+(nm?' · '+esc(nm):'')+(t.note?' · '+esc(t.note):'')+(bd?'':' · خفّف السرعة وجهّز الهوية')+(t.gis?' (من طبقتك)':''),{direction:'top'}).addTo(chkL)});
   const k=bs+OV.cams+OV.chk;if(ovNote.ptsk!==k){ovNote.ptsk=k;const parts=[];if(OV.cams)parts.push(cams?(cams.length?'📷 '+cams.length+' كاميرا':'📷 ما فيه كاميرات مسجّلة هنا، أضف اللي تعرفها بزر «＋ كاميرا»'):'تعذّر تحميل الكاميرات، حرّك الخريطة وبحاول مرة ثانية');if(OV.chk)parts.push(chk?'🛂 '+chk.length+' نقطة تفتيش':'تعذّر تحميل نقاط التفتيش');toast(parts.join(' · ')+' في المنطقة الظاهرة')}}
 paintPts.t=0;
 function confirmDel(c){if(confirmDel.id!==c.id){confirmDel.id=c.id;toast('اضغط الكاميرا مرة ثانية عشان تحذفها');setTimeout(()=>confirmDel.id=null,4000);return}
