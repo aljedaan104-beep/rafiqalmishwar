@@ -498,7 +498,7 @@ let tErr=0;topo.on('tileerror',()=>{if(++tErr===6){const on=map.hasLayer(topo);i
 const ter=L.layerGroup([L.tileLayer(ESRI+'World_Terrain_Base/MapServer/tile/{z}/{y}/{x}',{maxNativeZoom:13,maxZoom:19,attribution:'&copy; Esri, USGS'}),
   L.tileLayer(ESRI+'Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,opacity:.85}),L.tileLayer(ESRI+'Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{maxZoom:19})]);
 // خرائط قوقل الرسمية (Map Tiles API): تحتاج مفتاح مقيّد على نطاق الموقع
-const GKEY='';
+const GKEY='AIzaSyAFL8ELIKhUGZN5HtRWCx2gEaQNtgQA6bU';// مقيّد على rafiqalmishwar.com وعلى Map Tiles API فقط
 let gKey=GKEY||LS.get('rafiq.gkey',''),gType=LS.get('rafiq.gtype','roadmap'),gLayer=L.layerGroup(),gLogo=null;
 async function gSession(t){const c=LSj('rafiq.gsess.'+t,null);if(c&&c.k===gKey&&c.exp*1000>Date.now()+36e5)return c.s;
   const body={mapType:t,language:'ar',region:'SA'};if(t!=='roadmap')body.layerTypes=['layerRoadmap'];
@@ -537,7 +537,7 @@ $('hudKey').value=hudKey;
 $('tHud').onclick=()=>{if(hudKey)useHudhud(hudKey);else{$('hudBox').hidden=false;$('hudKey').focus()}};
 $('bHud').onclick=()=>{const k=$('hudKey').value.trim();if(!k)return toast('الصق المفتاح أولاً');useHudhud(k)};
 for(const[k,id]of[['gen','tGen'],['sat','tSat'],['topo','tTopo'],['ter','tTer']])$(id).onclick=()=>{$('hudBox').hidden=true;showBase(k)};
-$('tGoo').onclick=async()=>{$('hudBox').hidden=true;if(!gKey){$('lay').hidden=true;gEmbed('m');return}if(await useGoogle(gType))showBase('goo')};
+$('tGoo').onclick=async()=>{$('hudBox').hidden=true;if(!gKey){$('lay').hidden=true;gEmbed('m');return}if(await useGoogle(gType))showBase('goo');else{$('gooBox').hidden=true;$('lay').hidden=true;toast('تعذّر تشغيل قوقل كخريطة أساسية، فتحتها لك كنافذة');gEmbed('m')}};
 // عرض خرائط قوقل بدون مفتاح: نافذة قوقل الرسمية للتضمين على نفس المكان
 let gvT='m';
 function gEmbed(t){gvT=t||gvT;const c=map.getCenter(),z=Math.min(21,Math.max(3,Math.round(map.getZoom())));
