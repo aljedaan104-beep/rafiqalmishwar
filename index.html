@@ -1114,7 +1114,7 @@ async function askLayerAt(q,key,drop,label,z){const p=askPlace(q,drop),g=p?await
 // أمثلة تظهر لما تضغط على خانة البحث
 const ASK_EX=['أزحم طريق بالرياض الحين','حدود حي النرجس','طقس أبها','أقرب محطة بنزين','متى أذان المغرب','من الرياض إلى القصيم','كاميرات ساهر في جدة','رمال للتطعيس قرب الرياض'];
 // ================= «رفيق» المساعد الذكي (Claude عبر وسيط Cloudflare) =================
-const AI_URL='';
+const AI_URL='https://rafiq.aljedaan104.workers.dev';
 const ai={conv:[],busy:false,thread:[]};
 const here=()=>myPos?{lat:myPos[0],lng:myPos[1],src:'موقع المستخدم'}:{lat:map.getCenter().lat,lng:map.getCenter().lng,src:'وسط الخريطة'};
 async function placeLL(a){if(a&&isFinite(a.lat)&&isFinite(a.lng))return{lat:+a.lat,lng:+a.lng,n:a.place||''};if(a&&a.place&&!/^(موقعي|مكاني|هنا)$/.test(a.place.trim())){const g=await geo1(a.place);if(g)return g;throw new Error('ما لقيت المكان: '+a.place)}const h=here();return{lat:h.lat,lng:h.lng,n:h.src}}
@@ -1189,7 +1189,7 @@ async function aiAsk(q){if(ai.busy)return;ai.busy=true;askLayer.clearLayers();ai
         try{out=T?await T.run(u.input||{}):{error:'أداة غير معروفة'}}catch(e){out={error:String(e.message||e).slice(0,200)}}
         results.push({type:'tool_result',tool_use_id:u.id,content:JSON.stringify(out).slice(0,12000)})}
       ai.conv.push({role:'user',content:results})}
-  }catch(e){ai.thread.push({r:'a',t:e.message==='rate'?'كثرت الأسئلة بسرعة، انتظر دقيقة وجرّب.':'تعذّر الوصول للمساعد الحين. جرّب بعد شوي.'});ai.conv.pop()}
+  }catch(e){ai.conv.pop();if(e.message!=='rate'&&ai.thread.filter(m=>m.r==='u').length===1){ai.thread=[];ai.busy=false;$('res').hidden=true;askMode(false);console.warn('AI',e);if(await smartAsk(q))return;$('q').value=q;$('fSearch').dataset.noai='1';$('fSearch').requestSubmit();return}ai.thread.push({r:'a',t:e.message==='rate'?'كثرت الأسئلة بسرعة، انتظر دقيقة وجرّب.':'تعذّر الوصول للمساعد الحين. جرّب بعد شوي.'})}
   // نخلي المحادثة قصيرة عشان التكلفة
   ai.thread=ai.thread.filter((m,i,a)=>m.r!=='s'||i>a.length-6);if(ai.conv.length>24){let k=ai.conv.length-16;while(k<ai.conv.length&&!(ai.conv[k].role==='user'&&typeof ai.conv[k].content==='string'))k++;ai.conv=ai.conv.slice(k)}
   ai.busy=false;aiPaint()}
@@ -1203,7 +1203,7 @@ async function aiAsk(q){if(ai.busy)return;ai.busy=true;askLayer.clearLayers();ai
     rec.onerror=e=>{toast(e.error==='not-allowed'||e.error==='service-not-allowed'?'اسمح للمتصفح يستخدم المايكروفون من إعدادات الموقع':e.error==='no-speech'?'ما سمعت شي، جرّب مرة ثانية':'تعذّر التعرف على الصوت')};
     rec.onend=()=>{mic.classList.remove('on');q.placeholder=ph;rec=null;if(said.trim())$('fSearch').requestSubmit()};
     try{rec.start()}catch(e){rec=null;toast('تعذّر تشغيل المايكروفون')}}}
-$('fSearch').onsubmit=async e=>{e.preventDefault();const q=$('q').value.trim();if(!q)return;if(AI_URL){aiAsk(q);return}if(await smartAsk(q))return;const R=$('res');R.hidden=false;R.innerHTML='<p>جاري البحث…</p>';
+$('fSearch').onsubmit=async e=>{e.preventDefault();const q=$('q').value.trim();if(!q)return;if(AI_URL&&!e.target.dataset.noai){aiAsk(q);return}delete e.target.dataset.noai;if(await smartAsk(q))return;const R=$('res');R.hidden=false;R.innerHTML='<p>جاري البحث…</p>';
   const norm=s=>s.replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي');const nq=norm(q);
   const local=namesIdx.filter(x=>norm(x.n).includes(nq)).slice(0,6).map(x=>({n:x.n,lat:x.lat,lng:x.lng,d:KIND[x.k]+' · قريب'}));
   let web=[];try{const c=map.getCenter();const j=await(await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=8&accept-language=ar&q=${encodeURIComponent(q)}&viewbox=${c.lng-2},${c.lat+2},${c.lng+2},${c.lat-2}`)).json();
