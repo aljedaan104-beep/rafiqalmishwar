@@ -573,6 +573,7 @@ function recordTrack(){if(!track.on||!myPos||myAcc>60)return;const last=track.pt
   if(track.pts.length>6000)track.pts=track.pts.filter((p,i)=>i%2===0||i===track.pts.length-1);
   saveTrack();drawTrack()}
 function startTrack(silent){if(!track.on){track.on=true;saveTrack(true)}startGeo();if(myPos)recordTrack();if(!silent)toast('بدأ تسجيل مسارك للرجوع الآمن')}
+function clearRoute(){pts=[];mname='';ends={a:null,b:null};pendB=null;update();LS.del('rafiq.draft')}
 function stopTrack(){track.on=false;saveTrack(true);stopGeoIfIdle();toast('وقف تسجيل المسار، والمسار المسجل محفوظ')}
 function clearTrack(){track={on:track.on,pts:[]};saveTrack(true);drawTrack();if(track.on&&myPos)recordTrack()}
 const trackLen=()=>lineLen(track.pts);
@@ -590,7 +591,7 @@ async function update(){
   if(poly){map.removeLayer(poly);poly=null}
   const line=lineLen(pts);cur={dist:0,line};
   camLayer.clearLayers();if(!drv.on)drv.routeCams=null;
-  if(pts.length<2){if(trfLayer){map.removeLayer(trfLayer);trfLayer=null}S('dist','—');S('sWalk','—');S('sLine','—');S('sCam','—');paintTrf();return}
+  if(pts.length<2){++tok;altLayer.clearLayers();paintRoutes();if(trfLayer){map.removeLayer(trfLayer);trfLayer=null}S('dist','—');S('sWalk','—');S('sLine','—');S('sCam','—');paintTrf();return}
   S('sLine',fmtD(line));let geo=pts,dist=line;const my=++tok;
   let dur=0;
   if(trfLayer){map.removeLayer(trfLayer);trfLayer=null}altLayer.clearLayers();
@@ -623,7 +624,7 @@ const fuelL=r=>r.dist/1000*jc.cons/100*(1+Math.min(.25,(rStats(r).delay||0)/Math
 async function routesCams(rs,my){let s=90,w=180,n=-90,e=-180;rs.forEach(r=>r.geo.forEach(p=>{s=Math.min(s,p[0]);n=Math.max(n,p[0]);w=Math.min(w,p[1]);e=Math.max(e,p[1])}));
   if((n-s)*(e-w)>4){rs.forEach(r=>r.camsNA=true);return paintRoutes()}const all=await fetchCams([s-.005,w-.005,n+.005,e+.005]);if(!all||my!==tok)return;
   rs.forEach(r=>{r.cams=all.filter(c=>{for(let i=1;i<r.geo.length;i++)if(segDist(c.p,r.geo[i-1],r.geo[i])<40)return true;return false}).length});paintRoutes()}
-let rtOpen=null;
+let rtOpen=null,cleanOpen=false;
 function paintRoutes(){{const jr=$('jRow');if(jr)jr.hidden=!(mode==='car'&&cur.routes&&cur.routes.length)}const el=$('rtList');if(!el)return;const rs=mode==='car'&&cur.routes||[];el.hidden=!rs.length;if(!rs.length){el.innerHTML='';return}
   const st=rs.map(rStats),fl=rs.map(fuelL),price=FUEL[jc.fuel],best=(f,lo=true)=>{const v=rs.map(f),m=lo?Math.min(...v):Math.max(...v),w=v.map(x=>Math.abs(x-m)<1e-6);return w.filter(Boolean).length===1?w:v.map(()=>false)},
     fast=best((r,i)=>st[i].dur),short=best(r=>r.dist),eco=best((r,i)=>fl[i]),hasC=rs.every(r=>r.cams!=null),fewC=hasC?best(r=>r.cams):rs.map(()=>false),calm=best((r,i)=>st[i].delay+st[i].jam/50);
@@ -1211,6 +1212,7 @@ home:{html(){const saved=LSj('rafiq.trip',null);
     </div>
     ${track.pts.length>1?`<button class="strip back" id="hBack"><span class="ic">${ico('home')}</span><span class="tx"><small>${track.on?'<i class="recdot"></i>يتسجّل · ':''}الرجوع الآمن · مشيت ${esc(fmtD(trackLen()))}</small><b>${myPos?fmtDh(hav(myPos,track.pts[0])):'—'}</b><small>${myPos?'للبداية · '+bearing(myPos,track.pts[0]):'لنقطة البداية'}</small></span><span class="go">افتح</span></button>`:''}
     ${shownTrack?`<button class="btn ghost" id="hHideTrack">${ico('x')}إخفاء المسار المعروض</button>`:''}
+    ${pts.length>1?`<div class="lastr"><span>🛣️</span><div><small>آخر طريق</small><b>${esc((endName('a')||'نقطة البداية')+' ← '+(endName('b')||'الوجهة'))}</b></div><button class="ib sm" id="hRtOpen" aria-label="افتح الطريق">${ico('ruler')}</button><button class="ib sm danger" id="hRtClr" aria-label="امسح الطريق">${ico('x')}</button></div>`:''}
     <div class="more"><div class="wxb" id="wxBox"${wxLast?'':' hidden'}>${wxLast}</div></div>
   </div>`},
  bind(){
@@ -1222,7 +1224,9 @@ home:{html(){const saved=LSj('rafiq.trip',null);
   $('hSaved').onclick=()=>setView('saved',true);$('hOff').onclick=()=>setView('offline',true);$('hSos').onclick=()=>{startGeo();setView('sos',true)};
   if($('hBack'))$('hBack').onclick=()=>setView('back',true);
   if($('hHideTrack'))$('hHideTrack').onclick=()=>{map.removeLayer(shownTrack);shownTrack=null;render()};
-  if($('hWx'))$('hWx').onclick=wxOpen;paintWx()}},
+  if($('hWx'))$('hWx').onclick=wxOpen;
+  if($('hRtOpen'))$('hRtOpen').onclick=()=>{setView('measure',false);map.fitBounds(L.latLngBounds(pts).pad(.2))};
+  if($('hRtClr'))$('hRtClr').onclick=()=>{clearRoute();render();toast('مسحت آخر طريق من الخريطة')};paintWx()}},
 
 w1:{html(){return`<div class="v">${steps(1)}
     <h2 class="ttl">وش اسم الرحلة؟</h2>
@@ -1366,7 +1370,7 @@ measure:{html(){const d=cur.dist||cur.line,has=pts.length>1;return`<div class="v
  bind(){S('hint',pts.length===0?'اضغط على الخريطة لنقطة البداية':pts.length===1?'الحين اضغط نقطة الوصول':'اسحب النقطة أو اضغطها لحذفها');
   $('msClose').onclick=goBack;paintWx();bindEnd('a');bindEnd('b');$('fromMe').onclick=()=>{if(!myPos){startGeo();return toast('جاري تحديد موقعك، حاول بعد ثواني')}setEnd('a',myPos,'موقعي')};$('bJourney').onclick=jOpen;$('bPlay').onclick=playRoute;$('bTrfRe').onclick=()=>{update();toast('جاري تحديث الزحمة')};paintTrf();paintRoutes();$('ftSwap').onclick=()=>{if(pts.length<2)return;pts.reverse();const t=ends.a;ends.a=ends.b;ends.b=t;update();render()};$('mCar').onclick=()=>setMode('car');$('mWalk').onclick=()=>setMode('walk');$('bDrive').onclick=()=>{if(mode!=='car'&&pts.length>1)setMode('car');startDrive()};$('mLine').onclick=()=>setMode('line');
   $('bUndo').onclick=()=>{pts.pop();update()};$('bRev').onclick=()=>{pts.reverse();update()};
-  $('bClear').onclick=()=>{pts=[];mname='';ends={a:null,b:null};pendB=null;update();LS.del('rafiq.draft');const n=$('mName');if(n)n.value=''};
+  $('bClear').onclick=()=>{clearRoute();const n=$('mName');if(n)n.value=''};
   $('mName').oninput=e=>{mname=e.target.value;saveDraft()};
   $('msMore').onclick=()=>{card.classList.toggle('open');render()};
   $('bSave').onclick=()=>{if(pts.length<2)return toast('حدد نقطتين على الأقل');const d=new Date(),a=loadR();mname=$('mName').value.trim()||'مشوار '+d.toLocaleDateString('ar-SA');$('mName').value=mname;
@@ -1430,8 +1434,32 @@ saved:{html(){const a=loadR();return`<div class="v">
     <div class="thead"><div class="ttl2">محفوظاتي</div><button class="ib" id="svClose" aria-label="إغلاق">${ico('x')}</button></div>
     ${a.length?a.map(r=>`<div class="item"><div><b>${esc(r.name)}</b><div class="fine">${r.kind==='track'?'مسار مسجّل · ':''}${esc(fmtD(r.dist))} · ${esc(r.date)}</div></div>
       <div class="grid3"><button class="btn pri" data-a="open" data-id="${esc(r.id)}">عرض</button><button class="btn" data-a="gpx" data-id="${esc(r.id)}">⬇ GPX</button><button class="btn danger" data-a="del" data-id="${esc(r.id)}">حذف</button></div></div>`).join('')
-    :'<div class="empty">ما عندك شي محفوظ للحين. احفظ مسارك من «الرجوع الآمن» أو من «قِس مسافة».</div>'}</div>`},
+    :'<div class="empty">ما عندك شي محفوظ للحين. احفظ مسارك من «الرجوع الآمن» أو من «قِس مسافة».</div>'}
+    <details class="clean"${cleanOpen?' open':''}><summary>🧹 تنظيف الجوال</summary>
+      <p class="fine">اضغط الزر مرتين للتأكيد. الحذف من هذا الجوال بس، وما يأثر على أحد ثاني.</p>
+      <div class="cl">
+        <button class="btn" data-c="route"${pts.length||LS.get('rafiq.draft','')?'':' disabled'}>🛣️ آخر بحث وطريق</button>
+        <button class="btn" data-c="saved"${a.length?'':' disabled'}>🔖 كل المحفوظات${a.length?' ('+a.length+')':''}</button>
+        <button class="btn" data-c="track"${track.pts.length?'':' disabled'}>👣 مساري المسجّل</button>
+        <button class="btn" data-c="cams"${myCams().length?'':' disabled'}>📷 كاميراتي${myCams().length?' ('+myCams().length+')':''}</button>
+        <button class="btn" data-c="off"${offAreas.length?'':' disabled'}>🗺️ الخرائط بدون نت${offAreas.length?' ('+offAreas.length+')':''}</button>
+        <button class="btn" data-c="names">🏷️ أسماء الأماكن المخزنة</button>
+      </div>
+      <button class="btn danger" data-c="all" style="width:100%;margin-top:8px">⚠️ امسح كل شي من هذا الجوال</button>
+    </details></div>`},
  bind(){$('svClose').onclick=goBack;
+  $('cv').querySelector('details.clean').ontoggle=e=>cleanOpen=e.target.open;
+  $('cv').querySelectorAll('[data-c]').forEach(b=>b.onclick=async()=>{if(!b.dataset.sure){b.dataset.sure=1;b.dataset.t=b.textContent;b.textContent='متأكد؟ اضغط مرة ثانية';b.classList.add('danger');setTimeout(()=>{if(b.isConnected&&b.dataset.sure){delete b.dataset.sure;b.textContent=b.dataset.t;b.classList.remove('danger')}},4000);return}
+    const c=b.dataset.c;
+    if(c==='route'){clearRoute();toast('مسحت آخر بحث وطريق')}
+    else if(c==='saved'){storeR([]);if(shownTrack){map.removeLayer(shownTrack);shownTrack=null}toast('حذفت كل المحفوظات')}
+    else if(c==='track'){track={on:false,pts:[]};saveTrack(true);drawTrack();toast('حذفت مسارك المسجّل')}
+    else if(c==='cams'){LS.del('rafiq.mycams');if(drv.cams)drv.cams=drv.cams.filter(x=>!x.mine);ovNote.ptsk=null;paintPts();toast('حذفت الكاميرات اللي أضفتها')}
+    else if(c==='off'){try{await caches.delete(TILES)}catch(e){}offAreas=[];LS.del('rafiq.offAreas');toast('حذفت الخرائط المحفوظة بدون نت')}
+    else if(c==='names'){LS.del('rafiq.names');toast('مسحت أسماء الأماكن المخزنة، وبتنزل من جديد')}
+    else if(c==='all'){if(live.room)closeRoom();try{const ks=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith('rafiq.'))ks.push(k)}ks.forEach(k=>localStorage.removeItem(k));for(const k of await caches.keys())await caches.delete(k)}catch(e){}track={on:false,pts:[]};
+      toast('مسحت كل شي، وبتنفتح الصفحة من جديد');setTimeout(()=>location.replace(location.pathname),1200);return}
+    render()});
   $('cv').querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{const a=loadR(),r=a.find(x=>x.id===b.dataset.id);if(!r)return;
     if(b.dataset.a==='del'){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='متأكد؟';return}storeR(a.filter(x=>x!==r));render();toast('حذفته');return}
     const p=r.pts.map(x=>[+x[0],+x[1]]).filter(x=>isFinite(x[0])&&isFinite(x[1]));if(p.length<2)return;
@@ -1799,5 +1827,7 @@ body{font-size:15.5px;letter-spacing:0}
 <style>.meas.np .mchips,.meas.np #bDrive,.meas.np .tools,.meas.np .mh1{display:none}.meas.np .mhero .sub{font-size:15px;font-weight:700;color:var(--ink);text-align:center;padding:6px;background:var(--chip);border-radius:14px}
 .t-red{--t:#e2483d}.stopsq{display:block;width:16px;height:16px;border-radius:4px;background:currentColor}.qa.on .qi .stopsq{background:#fff}
 .recdot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#e2483d;margin-inline-end:5px;vertical-align:1px;animation:recb 1.2s ease-in-out infinite}@keyframes recb{50%{opacity:.25}}</style>
+<style>.lastr{display:flex;align-items:center;gap:10px;background:var(--solid);border:1px solid var(--line);border-radius:16px;padding:8px 10px;box-shadow:var(--sh2)}.lastr>span{font-size:20px}.lastr>div{flex:1;min-width:0;display:grid}.lastr small{font-size:11.5px;color:var(--mut)}.lastr b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ib.sm.danger{color:#e2483d}
+.clean{border:1px solid var(--line);border-radius:18px;padding:4px 12px 12px;background:var(--solid)}.clean summary{cursor:pointer;font-weight:700;padding:8px 0}.cl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.cl .btn{font-size:13px;min-height:46px;padding:6px 8px;box-shadow:none;border:1px solid var(--line)}.cl .btn:disabled{opacity:.4}</style>
 </body>
 </html>
