@@ -408,6 +408,7 @@ details summary{cursor:pointer;color:var(--mut);font-weight:700;min-height:40px;
 <section class="card glass" id="card" aria-label="لوحة الرحلة">
   <button class="grab" id="grab" aria-label="تكبير أو تصغير اللوحة"><span></span></button>
   <div id="cv"></div>
+  <div class="cmore" id="cMore" hidden><button type="button" id="cMoreB"><span>المزيد</span><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button></div>
 </section>
 
 <div class="modal" id="joinModal" hidden><form class="mcard glass" id="joinForm">
@@ -637,9 +638,28 @@ async function update(){
   poly=L.polyline(geo,{color:mode==='walk'?'#0f9f86':'#e8622a',weight:6,opacity:.9,lineCap:'round',dashArray:mode==='line'?'2 12':null}).addTo(map);
   S('dist',fmtDh(dist));S('sWalk',fmtT(dist/WALK))}
 const altLayer=L.layerGroup().addTo(map);
+// سهم «المزيد»: يظهر إذا فيه خيارات تحت ما تبين، ويصير «للأعلى» إذا وصلت آخر اللوحة
+{const c=$('card'),m=$('cMore'),t=m.querySelector('span');
+  const upd=()=>{const over=c.scrollHeight-c.clientHeight>24;if(!over){m.hidden=true;return}m.hidden=false;const end=c.scrollTop+c.clientHeight>=c.scrollHeight-12;m.classList.toggle('up',end);t.textContent=end?'للأعلى':'المزيد'};
+  c.addEventListener('scroll',upd,{passive:true});new ResizeObserver(upd).observe(c);new MutationObserver(()=>requestAnimationFrame(upd)).observe($('cv'),{childList:true,subtree:true});
+  $('cMoreB').onclick=()=>{if(m.classList.contains('up'))c.scrollTo({top:0,behavior:'smooth'});else c.scrollBy({top:c.clientHeight*.7,behavior:'smooth'})};upd()}
+// اختيار طريق من الخريطة: يحدده ويفتح تفاصيله في اللوحة
+function pickRoute(j){if(j!==cur.sel)selRoute(j,tok);const r=cur.routes[j];toast('اخترت المسار '+(j+1)+' · '+fmtT(rStats(r).dur)+' · '+fmtD(r.dist));
+  setTimeout(()=>{const el=document.querySelector('#rtList .rc[data-i="'+j+'"]');if(el)el.scrollIntoView({behavior:'smooth',block:'nearest'})},80)}
 async function selRoute(i,my){const r=cur.routes[i];if(!r)return;cur.sel=i;cur.dist=r.dist;cur.dur=r.dur;cur.trf=r.live?r:null;cur.trfBusy=false;saveDraft();
   if(poly){map.removeLayer(poly);poly=null}altLayer.clearLayers();
-  cur.routes.forEach((o,j)=>{if(j===i)return;L.polyline(o.geo,{color:'#7d8aa3',weight:6,opacity:.75,lineCap:'round'}).on('click',ev=>{L.DomEvent.stopPropagation(ev);selRoute(j,tok)}).addTo(altLayer)});
+  // الطرق البديلة: خط رمادي، ومنطقة لمس عريضة حوله، ورقم ووقت على كل طريق، وأي ضغطة تختاره وتعرض تفاصيله
+  const pick=j=>ev=>{L.DomEvent.stopPropagation(ev);pickRoute(j)};
+  cur.routes.forEach((o,j)=>{if(j===i)return;const vis=L.polyline(o.geo,{color:'#7d8aa3',weight:6,opacity:.8,lineCap:'round',interactive:false}).addTo(altLayer);
+    L.polyline(o.geo,{color:'#000',weight:26,opacity:0,lineCap:'round'}).on('click',pick(j)).on('mouseover',()=>vis.setStyle({color:'#F2B544',weight:8,opacity:1})).on('mouseout',()=>vis.setStyle({color:'#7d8aa3',weight:6,opacity:.8}))
+      .bindTooltip('اضغط لاختيار المسار '+(j+1),{sticky:true,direction:'top'}).addTo(altLayer)});
+  // نحط رقم كل طريق عند أبعد نقطة فيه عن باقي الطرق (بالبكسل على الشاشة) عشان ما تتراكب الأرقام
+  const pxs=cur.routes.map(o=>{const st=Math.max(1,Math.floor(o.geo.length/80));return o.geo.filter((p,k)=>k%st===0).map(p=>map.latLngToLayerPoint(p))});
+  const lblAt=j=>{const g=cur.routes[j].geo,st=Math.max(1,Math.floor(g.length/80)),n=pxs[j].length;let best=Math.floor(n/2),bd=-1;
+    for(let k=Math.floor(n*.15);k<=Math.ceil(n*.85)&&k<n;k++){const q=pxs[j][k];let md=1e9;pxs.forEach((o,t)=>{if(t!==j)for(const z of o)md=Math.min(md,q.distanceTo(z))});if(md>bd){bd=md;best=k}}
+    return g[Math.min(g.length-1,best*st)]};
+  if(cur.routes.length>1)cur.routes.forEach((o,j)=>{const m=lblAt(j);
+    L.marker(m,{icon:L.divIcon({className:'',html:`<button type="button" class="rbadge${j===i?' on':''}"><b>${j+1}</b>${fmtT(rStats(o).dur)}</button>`,iconSize:null,iconAnchor:[0,0]}),zIndexOffset:j===i?700:600}).on('click',pick(j)).addTo(altLayer)});
   poly=L.polyline(r.geo,{color:'#2a6cf0',weight:7,opacity:.95,lineCap:'round'}).addTo(map);{const pe=poly.getElement&&poly.getElement();if(pe){pe.setAttribute('pathLength','1');pe.classList.remove('rdraw');void pe.getBBox;pe.classList.add('rdraw')}}drawTrf(cur.trf);
   S('dist',fmtDh(r.dist));S('sWalk',fmtT(r.dur||r.dist/13.9));paintTrf();paintRoutes();
   camLayer.clearLayers();S('sCam','…');const cs=await camsOnRoute(r.geo);if(my!==tok||cur.sel!==i)return;
@@ -2075,7 +2095,7 @@ body{font-size:15.5px;letter-spacing:0}
 .card,.top,.ovbar,.fabs,.lay,.toast,.gbar,#drive{--bg:#0F1630;--solid:#18213F;--glass:rgba(15,22,48,.9);--ink:#F2EEE6;--mut:#9AA3BF;--line:rgba(255,255,255,.09);--chip:rgba(255,255,255,.06);--acc:#F2B544;--acc2:#F7CB6B;--grn:#3DD68C;color:var(--ink)}
 .ttl,.ttl2,.ctat b,.ansh b,.mh1 .n,.rct b,.sosi,.sosb{font-family:"Reem Kufi","Readex Pro",sans-serif!important}
 .ttl{font-size:25px!important;font-weight:700;letter-spacing:0}
-.card{background:rgba(15,22,48,.94)!important;-webkit-backdrop-filter:blur(24px) saturate(1.4);backdrop-filter:blur(24px) saturate(1.4);box-shadow:0 -18px 50px rgba(8,12,30,.35)!important;border:0!important;overflow:hidden}
+.card{background:rgba(15,22,48,.94)!important;-webkit-backdrop-filter:blur(24px) saturate(1.4);backdrop-filter:blur(24px) saturate(1.4);box-shadow:0 -18px 50px rgba(8,12,30,.35)!important;border:0!important;overflow-x:hidden;overflow-y:auto;scrollbar-width:thin;scrollbar-color:rgba(242,181,68,.4) transparent}
 .card::before{content:"";position:absolute;inset:0 0 auto 0;height:7px;background:var(--sadu-band);opacity:.95;pointer-events:none;z-index:2}
 .grab{padding-top:8px}.grab span{background:rgba(255,255,255,.22)!important}
 .hgreet{color:var(--gold)!important}
@@ -2132,6 +2152,22 @@ body{font-size:15.5px;letter-spacing:0}
 .toast{background:rgba(15,22,48,.95)!important;color:#F2EEE6!important;border:1px solid rgba(242,181,68,.25)}
 .leaflet-control-zoom a{background:rgba(15,22,48,.88)!important;color:#F2EEE6!important;border-color:rgba(255,255,255,.08)!important}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+
+<style>
+/* سهم المزيد أسفل اللوحة */
+.cmore{position:sticky;bottom:0;z-index:5;display:flex;justify-content:center;pointer-events:none;margin:0 -16px -16px;padding:26px 0 10px;background:linear-gradient(to top,rgba(15,22,48,.98) 35%,rgba(15,22,48,0))}
+.cmore[hidden]{display:none}
+.cmore button{pointer-events:auto;display:flex;align-items:center;gap:6px;border:0;border-radius:999px;padding:8px 16px;background:var(--gold);color:#1B1404;font:700 13.5px Tajawal,sans-serif;box-shadow:0 8px 20px rgba(242,181,68,.3);cursor:pointer}
+.cmore button svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2.6;transition:transform .2s}
+.cmore.up button svg{transform:rotate(180deg)}
+@media (hover:hover){.cmore button:hover{background:var(--gold2)}}
+.cmore button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+/* أرقام الطرق على الخريطة */
+.rbadge{display:inline-flex;align-items:center;gap:6px;transform:translate(-50%,-50%);white-space:nowrap;border:2px solid #fff;border-radius:999px;padding:3px 10px 3px 4px;background:#0F1630;color:#F2EEE6;font:700 12.5px "Readex Pro",Tajawal,sans-serif;box-shadow:0 4px 14px rgba(8,12,30,.35);cursor:pointer;direction:rtl}
+.rbadge b{display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:#7d8aa3;color:#fff;font-size:12px}
+.rbadge.on{background:#F2B544;color:#1B1404}.rbadge.on b{background:#1B1404;color:#F2B544}
+@media (hover:hover){.rbadge:not(.on):hover{background:#18213F;border-color:#F2B544}}
 </style>
 </body>
 </html>
