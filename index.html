@@ -29,7 +29,7 @@ var rest=h.replace(/[#&]import=[A-Za-z0-9_-]+/,'');if(rest&&rest[0]!=='#')rest='
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@500;600;700&family=Tajawal:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@500;600;700&family=Reem+Kufi:wght@500;600;700&family=Tajawal:wght@400;500;700;800&display=swap">
 <style>
 /* VOICE: رفيق برّ واثق وبسيط. IDEA: ثلاث خطوات ثم خريطة حيّة. PICTURE: الخريطة بكامل الشاشة وبطاقة واحدة تحت.
    COLOUR: رمل وليل صحراوي وجمرة برتقالية وأخضر الوجهة. TYPE: Readex Pro للأرقام والعناوين، Tajawal للنص. LAYOUT: خريطة + بطاقة سفلية تتغير حسب الخطوة */
@@ -304,6 +304,7 @@ body.gmode .ovbar,body.gmode .top,body.gmode .fabs,body.gmode #card{visibility:h
 <div class="lay glass" id="lay" hidden>
   <h3>نوع الخريطة</h3>
   <div class="tiles">
+    <button class="tile" id="tVec"><i class="sw-vec"></i>حديثة</button>
     <button class="tile" id="tTopo"><i class="sw-topo"></i>برّية</button>
     <button class="tile" id="tTer"><i class="sw-ter"></i>تضاريس</button>
     <button class="tile" id="tSat"><i class="sw-sat"></i>فضائية</button>
@@ -516,15 +517,17 @@ async function gAttr(){if(!gSess||!map.hasLayer(gLayer))return;const b=map.getBo
   try{const r=await fetch(`https://tile.googleapis.com/tile/v1/viewport?session=${gSess}&key=${encodeURIComponent(gKey)}&zoom=${Math.round(map.getZoom())}&north=${b.getNorth()}&south=${b.getSouth()}&east=${b.getEast()}&west=${b.getWest()}`);
     if(r.ok){const j=await r.json();map.attributionControl.removeAttribution(gAttr.last||'');gAttr.last=esc(j.copyright||'Google');map.attributionControl.addAttribution(gAttr.last)}}catch(e){}}
 map.on('moveend',()=>{clearTimeout(gAttrT);gAttrT=setTimeout(gAttr,800)});
-const bases={gen:()=>generic,sat:()=>sat,topo:()=>topo,ter:()=>ter,goo:()=>gLayer};
+// خريطة «حديثة»: CARTO Voyager بدقة الشاشات الحديثة (@2x)
+const vec=L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',{subdomains:'abcd',maxNativeZoom:20,maxZoom:20,attribution:'&copy; OpenStreetMap &copy; CARTO'});
+const bases={vec:()=>vec,gen:()=>generic,sat:()=>sat,topo:()=>topo,ter:()=>ter,goo:()=>gLayer};
 let hudLayer=null,hudKey=LS.get('rafiq.hudhud','');
-function setBase(b){for(const[k,id]of[['hud','tHud'],['gen','tGen'],['sat','tSat'],['topo','tTopo'],['ter','tTer'],['goo','tGoo']])$(id).setAttribute('aria-pressed',b===k);if(b!=='goo'){$('gSeg').hidden=true;$('gooBox').hidden=true;if(gLogo)gLogo.hidden=true;if(gAttr.last){map.attributionControl.removeAttribution(gAttr.last);gAttr.last=''}}}
+function setBase(b){for(const[k,id]of[['hud','tHud'],['gen','tGen'],['sat','tSat'],['topo','tTopo'],['ter','tTer'],['goo','tGoo'],['vec','tVec']])$(id).setAttribute('aria-pressed',b===k);if(b!=='goo'){$('gSeg').hidden=true;$('gooBox').hidden=true;if(gLogo)gLogo.hidden=true;if(gAttr.last){map.attributionControl.removeAttribution(gAttr.last);gAttr.last=''}}}
 function showBase(b){if(hudLayer){map.removeLayer(hudLayer);hudLayer=null}
   for(const k in bases){const l=bases[k]();if(k!==b&&map.hasLayer(l))map.removeLayer(l)}
   const l=bases[b]();if(!map.hasLayer(l))l.addTo(map);if(l.bringToBack)l.bringToBack();setBase(b);LS.set('rafiq.base',b);document.body.dataset.base=b;
   // ما نسمح بالتقريب أكثر من دقة الخريطة نفسها، عشان الكتابة ما تصير باهتة ومكبّرة
   const mz=BASE_MAXZ[b]||19;map.setMaxZoom(mz);if(map.getZoom()>mz){map.setZoom(mz);toast('هذي أقصى دقة لهالخريطة. للتفاصيل الأدق اختر «عامة» أو «فضائية»')}}
-const BASE_MAXZ={topo:17,ter:15,gen:19,sat:19,goo:21,hud:20};
+const BASE_MAXZ={vec:20,topo:17,ter:15,gen:19,sat:19,goo:21,hud:20};
 async function useHudhud(key){toast('جاري تحميل خريطة هدهد…');
   const url=`https://b.hudhud.sa/v1/maps/styles?variant=${matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}&lang=ar&api_key=${encodeURIComponent(key)}`;
   try{const r=await fetch(url);if(!r.ok)throw new Error(r.status===401||r.status===403?'key':'net');
@@ -537,7 +540,7 @@ async function useHudhud(key){toast('جاري تحميل خريطة هدهد…'
 $('hudKey').value=hudKey;
 $('tHud').onclick=()=>{if(hudKey)useHudhud(hudKey);else{$('hudBox').hidden=false;$('hudKey').focus()}};
 $('bHud').onclick=()=>{const k=$('hudKey').value.trim();if(!k)return toast('الصق المفتاح أولاً');useHudhud(k)};
-for(const[k,id]of[['gen','tGen'],['sat','tSat'],['topo','tTopo'],['ter','tTer']])$(id).onclick=()=>{$('hudBox').hidden=true;showBase(k)};
+for(const[k,id]of[['vec','tVec'],['gen','tGen'],['sat','tSat'],['topo','tTopo'],['ter','tTer']])$(id).onclick=()=>{$('hudBox').hidden=true;showBase(k)};
 $('tGoo').onclick=async()=>{$('hudBox').hidden=true;if(!gKey){$('lay').hidden=true;gEmbed('m');return}if(await useGoogle(gType))showBase('goo');else{$('gooBox').hidden=true;$('lay').hidden=true;toast('تعذّر تشغيل قوقل كخريطة أساسية، فتحتها لك كنافذة');gEmbed('m')}};
 // عرض خرائط قوقل بدون مفتاح: نافذة قوقل الرسمية للتضمين على نفس المكان
 let gvT='m';
@@ -549,7 +552,7 @@ $('gView').querySelectorAll('[data-gv]').forEach(b=>b.onclick=()=>gEmbed(b.datas
 $('bGoo').onclick=async()=>{const k=$('gooKey').value.trim();if(!k)return toast('الصق المفتاح أولاً');gKey=k;LS.set('rafiq.gkey',k);if(await useGoogle(gType))showBase('goo');else{gKey=GKEY;LS.set('rafiq.gkey','')}};
 $('gSeg').querySelectorAll('button').forEach(b=>b.onclick=async()=>{if(await useGoogle(b.dataset.gt))showBase('goo')});
 $('fLay').onclick=()=>{$('lay').hidden=!$('lay').hidden};
-{const b=LS.get('rafiq.base','topo');if(b==='hud'&&hudKey)useHudhud(hudKey);else if(b==='goo'){showBase('topo');if(gKey)useGoogle(gType).then(ok=>ok&&showBase('goo'))}else showBase(bases[b]?b:'topo')}
+{if(!LS.get('rafiq.d2','')){LS.set('rafiq.d2','1');if(LS.get('rafiq.base','topo')==='topo')LS.set('rafiq.base','vec')}const b=LS.get('rafiq.base','vec');if(b==='hud'&&hudKey)useHudhud(hudKey);else if(b==='goo'){showBase('topo');if(gKey)useGoogle(gType).then(ok=>ok&&showBase('goo'))}else showBase(bases[b]?b:'topo')}
 
 // ================= الموقع (متابعة واحدة لكل شي) =================
 let meMark=null,accCircle=null,myPos=null,myAcc=null,geoWatch=null,locWatch=null,locStop=null,bestAcc=Infinity,firstFix=true;
@@ -1702,7 +1705,7 @@ function tilesRoute(geo,z0,z1){const s=new Set();for(let z=z0;z<=z1;z++){const n
     for(let j=0;j<k;j++){const la=a[0]+(b[0]-a[0])*j/k,ln=a[1]+(b[1]-a[1])*j/k,x=tX(ln,z),y=tY(la,z);
       for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){const xx=x+dx,yy=y+dy;if(yy>=0&&yy<n)s.add(z+'/'+((xx%n+n)%n)+'/'+yy)}}}}return s}
 const tileUrls=(keys,layer)=>{const out=[];for(const k of keys){const[z,x,y]=k.split('/');for(const t of OFF_URL[layer])out.push(t.replace('{z}',z).replace('{x}',x).replace('{y}',y))}return out};
-const curBase=()=>{const b=LS.get('rafiq.base','topo');return OFF_URL[b]?b:'gen'};
+const curBase=()=>{const b=LS.get('rafiq.base','vec');return OFF_URL[b]?b:'gen'};
 function offPlan(kind){const layer=off.layer||curBase(),per=OFF_URL[layer].length;
   if(kind==='route'){const r=jRoute(),g=r?r.geo:(poly?poly.getLatLngs().map(l=>[l.lat,l.lng]):null);if(!g||g.length<2)return null;
     const geo=thin(g,600);for(let z1=15;z1>=10;z1--){const k=tilesRoute(geo,8,z1);if(k.size*per<=TILE_MAX)return{kind,layer,keys:k,z1,geo,name:'طريق '+(endName('a')||'')+' ← '+(endName('b')||'')}}return null}
@@ -2044,5 +2047,72 @@ body{font-size:15.5px;letter-spacing:0}
 .search .mic.on{background:#e2483d;color:#fff;animation:micp 1.1s ease-in-out infinite}@keyframes micp{0%,100%{box-shadow:0 0 0 0 rgba(226,72,61,.45)}50%{box-shadow:0 0 0 9px rgba(226,72,61,0)}}
 .jamn{background:#fff;border:0;border-radius:50%;font-weight:800;font-size:11px;padding:1px 6px;box-shadow:0 1px 4px #0005}
 .nearmk{width:26px;height:26px;border-radius:50%;background:#2a6cf0;color:#fff;display:grid;place-items:center;font:700 12px "Readex Pro",sans-serif;border:2.5px solid #fff;box-shadow:0 2px 6px #0006}</style>
+<style>
+/* ═══════ هوية «رفيق» 3: ليل البر ونسيج السدو ═══════
+   الخريطة فاتحة وواضحة، والأدوات فوقها بلون ليل البر (نيلي غامق)
+   وذهبي الكثبان للأفعال، وأحمر السدو للحي والمهم، وشريط السدو المثلث كتوقيع */
+:root{--night:#0F1630;--night2:#18213F;--night3:#222C52;--gold:#F2B544;--gold2:#F7CB6B;--sadu:#D7263D;--sand:#EAD9B8;
+  --sadu-band:conic-gradient(from 135deg at 50% 0,var(--sadu) 90deg,transparent 0) 0 0/14px 7px,conic-gradient(from -45deg at 50% 100%,var(--sand) 90deg,transparent 0) 7px 0/14px 7px,var(--night)}
+.card,.top,.ovbar,.fabs,.lay,.toast,.gbar,#drive{--bg:#0F1630;--solid:#18213F;--glass:rgba(15,22,48,.9);--ink:#F2EEE6;--mut:#9AA3BF;--line:rgba(255,255,255,.09);--chip:rgba(255,255,255,.06);--acc:#F2B544;--acc2:#F7CB6B;--grn:#3DD68C;color:var(--ink)}
+.ttl,.ttl2,.ctat b,.ansh b,.mh1 .n,.rct b,.sosi,.sosb{font-family:"Reem Kufi","Readex Pro",sans-serif!important}
+.ttl{font-size:25px!important;font-weight:700;letter-spacing:0}
+.card{background:rgba(15,22,48,.94)!important;-webkit-backdrop-filter:blur(24px) saturate(1.4);backdrop-filter:blur(24px) saturate(1.4);box-shadow:0 -18px 50px rgba(8,12,30,.35)!important;border:0!important;overflow:hidden}
+.card::before{content:"";position:absolute;inset:0 0 auto 0;height:7px;background:var(--sadu-band);opacity:.95;pointer-events:none;z-index:2}
+.grab{padding-top:8px}.grab span{background:rgba(255,255,255,.22)!important}
+.hgreet{color:var(--gold)!important}
+.cta{background:linear-gradient(160deg,#E0344A 0%,#B81D32 60%,#8E1427 100%)!important;box-shadow:0 14px 30px rgba(183,29,50,.35)!important;padding-bottom:20px!important}
+.cta::after{inset:auto 0 0 0!important;width:auto!important;height:7px!important;border:0!important;border-radius:0!important;transform:none!important;background:conic-gradient(from 135deg at 50% 0,var(--night) 90deg,transparent 0) 0 0/14px 7px,var(--sand)!important;opacity:.9}
+.ctai{background:rgba(255,255,255,.16)!important}
+.qa{background:var(--night2)!important;border-color:var(--line)!important;box-shadow:none!important;color:var(--ink)!important}
+.qa .qi{background:color-mix(in srgb,var(--t) 22%,transparent)!important;color:color-mix(in srgb,var(--t) 70%,#fff)!important}
+.qa.on{border-color:var(--sadu)!important}.qa.on .qi{background:var(--sadu)!important;color:#fff!important}
+.t-teal{--t:#2EC4A6}.t-green{--t:#3DD68C}.t-amber{--t:#F2B544}.t-blue{--t:#6E9BFF}
+.wxchip{background:var(--night2)!important;border-color:var(--line)!important;color:var(--ink)!important;box-shadow:none!important}
+.sosb{background:var(--sadu)!important}
+.btn{background:var(--night2);border-color:var(--line);color:var(--ink);box-shadow:none}
+.btn.pri,.btn.grn{background:var(--gold)!important;color:#1B1404!important;box-shadow:0 8px 20px rgba(242,181,68,.28)!important;border:0}
+.btn.ghost{background:transparent}
+.btn.danger,.tb.danger{color:#FF6B7D}
+.btn.sos,.btn.sos.on{background:var(--sadu)!important;color:#fff!important}
+.ib{background:var(--night2);color:var(--ink);border-color:var(--line);box-shadow:none}.ib.sm{background:var(--chip)}
+.in{background:var(--night)!important;color:var(--ink)!important;border-color:var(--line)!important}.in::placeholder{color:#7C86A6}
+.in:focus{border-color:var(--gold)!important;box-shadow:0 0 0 4px rgba(242,181,68,.18)!important}
+.modes{background:var(--night)!important}.modes button[aria-pressed=true]{background:var(--gold)!important;color:#1B1404!important;box-shadow:none!important}
+.seg button[aria-pressed=true]{background:var(--gold)!important;color:#1B1404!important}
+.rbox{background:var(--night)!important}
+.mtime{background:rgba(46,196,166,.14)!important;color:#5BE0C2!important}
+.btn.drvgo{background:linear-gradient(135deg,#25336A,#141C3D)!important;border:1px solid rgba(110,155,255,.25)!important}
+.tb{background:var(--night2)!important;border-color:var(--line)!important;box-shadow:none!important;color:var(--ink)!important}.tb.more1{color:var(--gold)!important}
+.item,.rc,.empty,.clean,.lastr{background:var(--night2)!important;border-color:var(--line)!important;box-shadow:none!important}
+.rc.on{border-color:var(--gold)!important;box-shadow:0 0 0 3px rgba(242,181,68,.18)!important}.rc.on .rcn{background:var(--gold)!important;color:#1B1404}
+.rrec{background:rgba(61,214,140,.1)!important;border-color:rgba(61,214,140,.3)!important;color:var(--ink)}
+.rtags em{background:rgba(61,214,140,.14)!important;color:#7FE8B5!important}
+.wxb{background:linear-gradient(150deg,#1D2A5A,#15223F)!important;border-color:rgba(110,155,255,.18)!important}
+.wxr span,.wxt li{background:rgba(255,255,255,.06)!important}
+.search{background:var(--night)!important;border:1px solid rgba(242,181,68,.35)!important;box-shadow:0 12px 34px rgba(8,12,30,.35),0 0 0 4px rgba(242,181,68,.08)!important;position:relative;overflow:hidden}
+.search::after{content:"";position:absolute;inset:auto 0 0 0;height:4px;background:var(--sadu-band);opacity:.9}
+.search input{color:var(--ink)!important}.search input::placeholder{color:#AEB6D0!important}
+.search>button:not(.mic){color:var(--ink)!important}
+.search .mic{color:var(--gold)!important}.search .mic.on{background:var(--sadu)!important;color:#fff!important}
+.brand{background:radial-gradient(circle at 30% 25%,#FFD98A,#F2B544 45%,#C98A1E)!important;box-shadow:0 4px 14px rgba(242,181,68,.4)!important}.brand svg{stroke:#1B1404!important}.brand svg circle{fill:#1B1404!important}
+.res{background:rgba(15,22,48,.96)!important;color:var(--ink);border-color:var(--line)!important}
+.res button{color:var(--ink)}.res small{color:var(--mut)}
+.aiu{background:var(--gold)!important;color:#1B1404!important}.aia{background:var(--night2)!important}
+.ansl button{background:var(--night2)!important;border-color:var(--line)!important;color:var(--ink)!important}
+.askx button{background:var(--night2)!important;border-color:var(--line)!important;color:var(--ink)!important}
+.aich .ansh{background:rgba(15,22,48,.98)!important}
+.ovc{background:rgba(15,22,48,.82)!important;color:#F2EEE6!important;border-color:rgba(255,255,255,.1)!important}
+.ovc.on{background:var(--gold)!important;color:#1B1404!important}
+.ovc.add{background:var(--sadu)!important;color:#fff!important}.ovc.tm{background:rgba(110,155,255,.25)!important;color:#CFE0FF!important}
+.ovlg{background:rgba(15,22,48,.82)!important;border-color:rgba(255,255,255,.1)!important}.ovlg small{color:#C9D0E6!important}
+.fabs{background:rgba(15,22,48,.88)!important;border-color:rgba(255,255,255,.08)!important}
+.fabs .fab{color:#F2EEE6!important;border-color:rgba(255,255,255,.08)!important}
+.lay{background:rgba(15,22,48,.95)!important;color:var(--ink)}
+.tile{background:var(--night2)!important;color:var(--ink)!important;border-color:var(--line)!important}.tile[aria-pressed=true]{border-color:var(--gold)!important;box-shadow:0 0 0 3px rgba(242,181,68,.2)}
+.sw-vec{background:linear-gradient(115deg,#F6F3EE 38%,#FFC977 39% 44%,#F6F3EE 45% 70%,#A9D3F5 71%)}
+.toast{background:rgba(15,22,48,.95)!important;color:#F2EEE6!important;border:1px solid rgba(242,181,68,.25)}
+.leaflet-control-zoom a{background:rgba(15,22,48,.88)!important;color:#F2EEE6!important;border-color:rgba(255,255,255,.08)!important}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
 </body>
 </html>
