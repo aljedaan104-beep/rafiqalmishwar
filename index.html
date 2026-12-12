@@ -515,7 +515,10 @@ let hudLayer=null,hudKey=LS.get('rafiq.hudhud','');
 function setBase(b){for(const[k,id]of[['hud','tHud'],['gen','tGen'],['sat','tSat'],['topo','tTopo'],['ter','tTer'],['goo','tGoo']])$(id).setAttribute('aria-pressed',b===k);if(b!=='goo'){$('gSeg').hidden=true;$('gooBox').hidden=true;if(gLogo)gLogo.hidden=true;if(gAttr.last){map.attributionControl.removeAttribution(gAttr.last);gAttr.last=''}}}
 function showBase(b){if(hudLayer){map.removeLayer(hudLayer);hudLayer=null}
   for(const k in bases){const l=bases[k]();if(k!==b&&map.hasLayer(l))map.removeLayer(l)}
-  const l=bases[b]();if(!map.hasLayer(l))l.addTo(map);if(l.bringToBack)l.bringToBack();setBase(b);LS.set('rafiq.base',b);document.body.dataset.base=b}
+  const l=bases[b]();if(!map.hasLayer(l))l.addTo(map);if(l.bringToBack)l.bringToBack();setBase(b);LS.set('rafiq.base',b);document.body.dataset.base=b;
+  // ما نسمح بالتقريب أكثر من دقة الخريطة نفسها، عشان الكتابة ما تصير باهتة ومكبّرة
+  const mz=BASE_MAXZ[b]||19;map.setMaxZoom(mz);if(map.getZoom()>mz){map.setZoom(mz);toast('هذي أقصى دقة لهالخريطة. للتفاصيل الأدق اختر «عامة» أو «فضائية»')}}
+const BASE_MAXZ={topo:17,ter:15,gen:19,sat:19,goo:21,hud:20};
 async function useHudhud(key){toast('جاري تحميل خريطة هدهد…');
   const url=`https://b.hudhud.sa/v1/maps/styles?variant=${matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}&lang=ar&api_key=${encodeURIComponent(key)}`;
   try{const r=await fetch(url);if(!r.ok)throw new Error(r.status===401||r.status===403?'key':'net');
