@@ -258,6 +258,7 @@ body.playing #card,body.playing .fabs{opacity:0;pointer-events:none;transition:o
   <form class="search glass" id="fSearch" role="search">
     <div class="brand" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M3 23c4-5 8-7 13-7s9 2 13 7"/><path d="M8 18c2-4 5-7 8-7"/><circle cx="22" cy="8" r="2.6" fill="#fff" stroke="none"/></svg></div>
     <input id="q" type="search" enterkeyhint="search" placeholder="اسأل أو ابحث: أزحم طريق، حدود حي، طقس، أقرب محطة…" aria-label="بحث" autocomplete="off">
+    <button type="button" class="mic" id="bMic" aria-label="اسأل بصوتك" title="اسأل بصوتك"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3.5"/><path d="M8.5 21.5h7"/></svg></button>
     <button aria-label="بحث"><svg class="i"><use href="#i-search"/></svg></button>
   </form>
   <div class="res glass" id="res" hidden></div>
@@ -1193,6 +1194,15 @@ async function aiAsk(q){if(ai.busy)return;ai.busy=true;askLayer.clearLayers();ai
   ai.thread=ai.thread.filter((m,i,a)=>m.r!=='s'||i>a.length-6);if(ai.conv.length>24){let k=ai.conv.length-16;while(k<ai.conv.length&&!(ai.conv[k].role==='user'&&typeof ai.conv[k].content==='string'))k++;ai.conv=ai.conv.slice(k)}
   ai.busy=false;aiPaint()}
 
+// البحث بالصوت (عربي سعودي)
+{const SR=window.SpeechRecognition||window.webkitSpeechRecognition,mic=$('bMic');let rec=null;
+  if(!SR)mic.onclick=()=>toast('متصفحك ما يدعم الكلام. جرّب Chrome أو Safari الحديث');
+  else mic.onclick=()=>{if(rec){rec.stop();return}rec=new SR();rec.lang='ar-SA';rec.interimResults=true;rec.maxAlternatives=1;const q=$('q'),ph=q.placeholder;let said='';
+    rec.onstart=()=>{mic.classList.add('on');q.value='';q.placeholder='تكلّم الحين… 🎙️';buzz(30)};
+    rec.onresult=e=>{said=[...e.results].map(r=>r[0].transcript).join(' ');q.value=said};
+    rec.onerror=e=>{toast(e.error==='not-allowed'||e.error==='service-not-allowed'?'اسمح للمتصفح يستخدم المايكروفون من إعدادات الموقع':e.error==='no-speech'?'ما سمعت شي، جرّب مرة ثانية':'تعذّر التعرف على الصوت')};
+    rec.onend=()=>{mic.classList.remove('on');q.placeholder=ph;rec=null;if(said.trim())$('fSearch').requestSubmit()};
+    try{rec.start()}catch(e){rec=null;toast('تعذّر تشغيل المايكروفون')}}}
 $('fSearch').onsubmit=async e=>{e.preventDefault();const q=$('q').value.trim();if(!q)return;if(AI_URL){aiAsk(q);return}if(await smartAsk(q))return;const R=$('res');R.hidden=false;R.innerHTML='<p>جاري البحث…</p>';
   const norm=s=>s.replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي');const nq=norm(q);
   const local=namesIdx.filter(x=>norm(x.n).includes(nq)).slice(0,6).map(x=>({n:x.n,lat:x.lat,lng:x.lng,d:KIND[x.k]+' · قريب'}));
@@ -2019,6 +2029,9 @@ body{font-size:15.5px;letter-spacing:0}
 .aich{gap:8px}.aich .ansh{position:sticky;top:-8px;background:var(--solid);z-index:2;padding:6px 0}.aiu{align-self:flex-start;justify-self:start;background:var(--acc);color:#fff;border-radius:16px 16px 4px 16px;padding:8px 12px;font-size:14px;max-width:85%}
 .aia{background:var(--chip);border-radius:16px 16px 16px 4px;padding:10px 12px;font-size:14.5px;line-height:1.75;justify-self:end;max-width:95%}.aia .li{display:block;padding-inline-start:4px}
 .ais{font-size:12px;color:var(--mut);justify-self:end}.typing{display:flex;gap:4px;padding:6px 10px}.typing i{width:7px;height:7px;border-radius:50%;background:var(--mut);animation:tdot 1s infinite}.typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}@keyframes tdot{50%{opacity:.25;transform:translateY(-3px)}}
+.search .mic{flex:none;width:42px;height:42px;border:0;border-radius:50%;display:grid;place-items:center;background:transparent;color:var(--acc);cursor:pointer;transition:background .2s}
+.search .mic svg{width:22px;height:22px}.search .mic:hover{background:var(--chip)}
+.search .mic.on{background:#e2483d;color:#fff;animation:micp 1.1s ease-in-out infinite}@keyframes micp{0%,100%{box-shadow:0 0 0 0 rgba(226,72,61,.45)}50%{box-shadow:0 0 0 9px rgba(226,72,61,0)}}
 .jamn{background:#fff;border:0;border-radius:50%;font-weight:800;font-size:11px;padding:1px 6px;box-shadow:0 1px 4px #0005}
 .nearmk{width:26px;height:26px;border-radius:50%;background:#2a6cf0;color:#fff;display:grid;place-items:center;font:700 12px "Readex Pro",sans-serif;border:2.5px solid #fff;box-shadow:0 2px 6px #0006}</style>
 </body>
