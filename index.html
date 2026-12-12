@@ -412,6 +412,11 @@ details summary{cursor:pointer;color:var(--mut);font-weight:700;min-height:40px;
   <div class="cmore" id="cMore" hidden><button type="button" id="cMoreB"><span>المزيد</span><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button></div>
 </section>
 
+<div class="modal" id="instModal" hidden role="dialog" aria-modal="true" aria-labelledby="instT"><div class="mcard inst">
+  <div class="insth"><img src="apple-touch-icon.png?v=3" alt="" width="64" height="64"><div><h3 id="instT">أضف رفيق المشوار لشاشتك</h3><p>يفتح بضغطة مثل أي تطبيق، بدون متجر وبدون تحميل.</p></div></div>
+  <div id="instBody"></div>
+  <div class="instb"><button class="btn pri" id="instGo" hidden></button><button class="btn ghost" id="instX">لاحقاً</button></div>
+</div></div>
 <div class="modal" id="joinModal" hidden><form class="mcard glass" id="joinForm">
   <div class="lv-hero"><h3 id="jBy">وصلتك دعوة لرحلة</h3><p id="jTitle">جاري تحميل تفاصيل الرحلة…</p></div>
   <p class="sub">إذا وافقت، بيظهر موقعك الحالي للربع على الخريطة مباشرة طول الرحلة، وتشوف مواقعهم والوجهة.</p>
@@ -1331,9 +1336,28 @@ function gmaps(p){const f=x=>x[0].toFixed(5)+','+x[1].toFixed(5);const mid=p.sli
 const routeMsg=()=>{const d=cur.dist||cur.line;return`«${mname||'مشوار'}»\nالمسافة: ${fmtD(d)} · تقريباً ${mode==='car'?fmtT(cur.dur||d/13.9)+' بالسيارة':fmtT(d/WALK)+' مشي'}\n\nافتح المسار في خرائط Google:\n${gmaps(pts)}\n\nرمز المسار لرفيق المشوار:\n${code()}`};
 async function copy(t){try{await navigator.clipboard.writeText(t);toast('تم النسخ')}catch(e){prompt2(t)}}
 function prompt2(t){const ta=document.createElement('textarea');ta.className='in';ta.value=t;ta.readOnly=true;$('cv').prepend(ta);ta.select();toast('انسخ النص من الخانة')}
+// ===== إضافة التطبيق للشاشة الرئيسية =====
+// أندرويد (كروم وسامسونج): زر تثبيت مباشر. آيفون: ما تسمح Apple بالتثبيت التلقائي، فنعرض الخطوات بوضوح.
+let bip=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();bip=e;if(view==='home')render()});
+addEventListener('appinstalled',()=>{bip=null;$('instModal').hidden=true;LS.set('rafiq.instx','1');toast('✅ انضاف رفيق المشوار لشاشتك')});
+const UA=navigator.userAgent,isIOS=/iPhone|iPad|iPod/.test(UA)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),isAndroid=/Android/.test(UA);
+const inApp=/FBAN|FBAV|Instagram|Snapchat|Line\/|Twitter|TikTok|GSA\//.test(UA),iosOther=isIOS&&/CriOS|FxiOS|EdgiOS|OPiOS/.test(UA);
+const isStandalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const SH_IC='<svg viewBox="0 0 24 24" class="ii"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5"/><path d="M6 11H5v10h14V11h-1"/></svg>',ADD_IC='<svg viewBox="0 0 24 24" class="ii"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/></svg>';
+function openInstall(){if(isStandalone())return toast('التطبيق مضاف لشاشتك أصلاً 👍');const b=$('instBody'),go=$('instGo');go.hidden=true;
+  if(bip){b.innerHTML='<p class="insts">اضغط الزر وبيطلع لك طلب «تثبيت التطبيق»، وافق عليه وبتلقى الأيقونة في شاشتك.</p>';go.hidden=false;go.textContent='📲 أضف التطبيق الحين';
+    go.onclick=async()=>{const e=bip;bip=null;e.prompt();const r=await e.userChoice.catch(()=>({}));if(r.outcome==='accepted'){$('instModal').hidden=true;LS.set('rafiq.instx','1')}}}
+  else if(isIOS&&(inApp||iosOther))b.innerHTML=`<ol class="instl"><li><span class="n">1</span><span>افتح الرابط في <b>Safari</b>: اضغط <b>⋯</b> أو أيقونة البوصلة واختر «فتح في Safari».</span></li><li><span class="n">2</span><span>في Safari اضغط زر المشاركة ${SH_IC}</span></li><li><span class="n">3</span><span>اختر «إضافة إلى الشاشة الرئيسية» ${ADD_IC} ثم «إضافة».</span></li></ol>`;
+  else if(isIOS)b.innerHTML=`<ol class="instl"><li><span class="n">1</span><span>اضغط زر المشاركة ${SH_IC} تحت الشاشة. إذا ما شفته اضغط <b>⋯</b> ثم «مشاركة».</span></li><li><span class="n">2</span><span>انزل شوي واختر «إضافة إلى الشاشة الرئيسية» ${ADD_IC}</span></li><li><span class="n">3</span><span>خلّ «فتح كتطبيق ويب» مفعّل، واضغط «إضافة». خلاص!</span></li></ol><p class="insts">إذا فتحت الرابط من الواتساب وما لقيت الخيار، اضغط أيقونة البوصلة عشان يفتح في Safari أول.</p>`;
+  else if(isAndroid)b.innerHTML=`<ol class="instl"><li><span class="n">1</span><span>اضغط القائمة <b>⋮</b> فوق في المتصفح. إذا فتحته من الواتساب، اختر «فتح في Chrome» أول.</span></li><li><span class="n">2</span><span>اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية» ${ADD_IC}</span></li><li><span class="n">3</span><span>وافق، وبتلقى الأيقونة في شاشتك.</span></li></ol>`;
+  else b.innerHTML='<p class="insts">افتح الرابط من جوالك عشان تضيفه لشاشتك. وفي الكمبيوتر تقدر تثبّته من أيقونة ⊕ في شريط عنوان المتصفح.</p>';
+  $('instModal').hidden=false}
+$('instX').onclick=()=>{$('instModal').hidden=true};$('instModal').onclick=e=>{if(e.target.id==='instModal')$('instModal').hidden=true};
+// الرابط المختصر rafiqalmishwar.com/i يفتح التطبيق ويعرض خطوات الإضافة مباشرة
+if(/^#install$/.test(location.hash)||/[?&]install\b/.test(location.search)){try{history.replaceState(null,'',location.pathname)}catch(e){}setTimeout(openInstall,900)}
 // مشاركة رابط التطبيق مع رسالة جاهزة (واتساب والقروبات)
-const APP_URL='https://rafiqalmishwar.com';
-const APP_MSG='جرّب «رفيق المشوار»: الطرق والزحمة والطقس وكاميرات ساهر، ورحلات البر مع الربع، كله في تطبيق واحد ومجاني 👇';
+const APP_URL='https://rafiqalmishwar.com/i';
+const APP_MSG='جرّب «رفيق المشوار»: الطرق والزحمة والطقس وكاميرات ساهر، ورحلات البر مع الربع، كله في تطبيق واحد ومجاني. افتح الرابط ويضيفه لشاشة جوالك بضغطتين 👇';
 async function shareApp(){if(navigator.share){try{await navigator.share({title:'رفيق المشوار',text:APP_MSG,url:APP_URL});return}catch(e){if(e.name==='AbortError')return}}
   copy(APP_MSG+'\n'+APP_URL);toast('نسخت رابط التطبيق مع رسالة جاهزة، الصقها في القروب')}
 async function shareText(title,t){if(navigator.share){try{await navigator.share({title,text:t});return true}catch(e){if(e.name==='AbortError')return false}}copy(t);return true}
@@ -1481,6 +1505,7 @@ home:{html(){const saved=LSj('rafiq.trip',null);
   const hh=new Date().getHours(),greet=hh>=4&&hh<12?'صباح الخير':'مساء الخير',nSaved=loadR().length;
   return`<div class="v home">
     <div class="hhead"><div><small class="hgreet">${greet}${myName()?' يا '+esc(myName()):''} 👋</small><h2 class="ttl">وين الطلعة اليوم؟</h2></div><div class="hright"><button class="shb" id="hShare" aria-label="شارك رابط التطبيق">${ico('share')}<span>شارك</span></button>${wxMini?`<button class="wxchip" id="hWx" aria-label="الطقس">${wxMini}</button>`:'<span id="hWx" hidden></span>'}<button class="sosb" id="hSos" aria-label="طوارئ">SOS</button></div></div>
+    ${!isStandalone()&&(isIOS||isAndroid||bip)&&!LS.get('rafiq.instx','')?`<div class="hinst"><button id="hInst">📲 <b>أضف التطبيق لشاشتك</b><small>يفتح بضغطة مثل أي تطبيق</small></button><button class="ib sm" id="hInstX" aria-label="إخفاء">${ico('x')}</button></div>`:''}
     ${saved&&!live.joined?`<div class="hres"><button class="btn grn big" id="hResume">${ico('users')}ارجع لرحلة «${esc(saved.title||'الرحلة')}»</button><button class="ib" id="hForget" aria-label="احذف الطلعة من جهازي">${ico('trash')}</button></div>`:''}
     <button class="cta" id="hNew"><span class="ctai">${ico('users')}</span><span class="ctat"><b>ابدأ رحلة مع الربع</b><small>ادعُ ربعك برابط وشوفوا مواقع بعض مباشرة</small></span><span class="ctaa" aria-hidden="true">‹</span></button>
     <div class="qgrid q4">
@@ -1496,6 +1521,7 @@ home:{html(){const saved=LSj('rafiq.trip',null);
   </div>`},
  bind(){
   $('hShare').onclick=shareApp;
+  if($('hInst'))$('hInst').onclick=openInstall;if($('hInstX'))$('hInstX').onclick=()=>{LS.set('rafiq.instx','1');render()};
   if($('hForget'))$('hForget').onclick=e=>{const b=e.currentTarget;if(!b.dataset.sure){b.dataset.sure=1;b.classList.add('sure');toast('اضغط 🗑 مرة ثانية عشان تحذف الطلعة من جهازك');setTimeout(()=>{delete b.dataset.sure;b.classList.remove('sure')},5000);return}LS.del('rafiq.trip');render();toast('حذفت الطلعة من جهازك')};
   if($('hResume'))$('hResume').onclick=async()=>{const s=LSj('rafiq.trip',null);if(!s)return;if(!myName()){$('joinModal').hidden=false;await openRoom(s.room,s.key);updateJoinModal();return}
     if(await openRoom(s.room,s.key)){live.title=s.title||'';live.owner=!!s.owner;acceptTrip()}};
@@ -2251,6 +2277,24 @@ body{font-size:15.5px;letter-spacing:0}
 .shb .i{width:19px;height:19px}
 @media (hover:hover){.shb:hover{background:rgba(242,181,68,.22)}}
 .shb:focus-visible{outline:3px solid #F2B544;outline-offset:2px}
+</style>
+
+<style>
+#instModal{background:rgba(6,9,22,.6);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);align-items:end}
+@media(min-width:600px){#instModal{align-items:center}}
+.mcard.inst{background:#141C38;color:#F2EEE6;border:1px solid rgba(242,181,68,.3);box-shadow:0 30px 80px rgba(0,0,0,.5);position:relative;overflow:hidden;padding:22px 18px 18px;--ink:#F2EEE6;--mut:#9AA3BF;--line:rgba(255,255,255,.09)}
+.mcard.inst::before{content:"";position:absolute;inset:0 0 auto 0;height:7px;background:var(--sadu-band)}
+.insth{display:flex;gap:14px;align-items:center}.insth img{border-radius:15px;flex:none;box-shadow:0 8px 20px rgba(0,0,0,.4)}
+.insth h3{margin:0;font:700 21px/1.3 "Reem Kufi",Tajawal,sans-serif}.insth p{margin:4px 0 0;color:#9AA3BF;font-size:14px}
+.instl{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.instl li{display:flex;gap:10px;align-items:flex-start;background:#18213F;border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:11px 12px;font-size:15px;line-height:1.6}
+.instl .n{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:#F2B544;color:#1B1404;font:800 13px "Readex Pro",sans-serif;margin-top:1px}
+.instl .ii,.insts .ii{width:22px;height:22px;vertical-align:-6px;margin:0 3px;fill:none;stroke:#6E9BFF;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.insts{margin:0;font-size:13.5px;line-height:1.6;color:#9AA3BF}
+.instb{display:grid;gap:8px}.instb .btn.pri{background:#F2B544;color:#1B1404;border:0}.instb .btn.ghost{background:transparent;color:#C4CAE0;border:1px solid rgba(255,255,255,.12)}
+.hinst{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center}
+.hinst #hInst{display:flex;align-items:center;gap:8px;flex-wrap:wrap;text-align:start;border:1px dashed rgba(242,181,68,.55);background:rgba(242,181,68,.08);color:#F2EEE6;border-radius:14px;padding:10px 12px;font:500 15px Tajawal,sans-serif;cursor:pointer}
+.hinst #hInst b{color:#F2B544}.hinst #hInst small{color:#9AA3BF;font-size:12.5px}
 </style>
 </body>
 </html>
