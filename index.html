@@ -1331,6 +1331,11 @@ function gmaps(p){const f=x=>x[0].toFixed(5)+','+x[1].toFixed(5);const mid=p.sli
 const routeMsg=()=>{const d=cur.dist||cur.line;return`«${mname||'مشوار'}»\nالمسافة: ${fmtD(d)} · تقريباً ${mode==='car'?fmtT(cur.dur||d/13.9)+' بالسيارة':fmtT(d/WALK)+' مشي'}\n\nافتح المسار في خرائط Google:\n${gmaps(pts)}\n\nرمز المسار لرفيق المشوار:\n${code()}`};
 async function copy(t){try{await navigator.clipboard.writeText(t);toast('تم النسخ')}catch(e){prompt2(t)}}
 function prompt2(t){const ta=document.createElement('textarea');ta.className='in';ta.value=t;ta.readOnly=true;$('cv').prepend(ta);ta.select();toast('انسخ النص من الخانة')}
+// مشاركة رابط التطبيق مع رسالة جاهزة (واتساب والقروبات)
+const APP_URL='https://rafiqalmishwar.com';
+const APP_MSG='جرّب «رفيق المشوار»: الطرق والزحمة والطقس وكاميرات ساهر، ورحلات البر مع الربع، كله في تطبيق واحد ومجاني 👇';
+async function shareApp(){if(navigator.share){try{await navigator.share({title:'رفيق المشوار',text:APP_MSG,url:APP_URL});return}catch(e){if(e.name==='AbortError')return}}
+  copy(APP_MSG+'\n'+APP_URL);toast('نسخت رابط التطبيق مع رسالة جاهزة، الصقها في القروب')}
 async function shareText(title,t){if(navigator.share){try{await navigator.share({title,text:t});return true}catch(e){if(e.name==='AbortError')return false}}copy(t);return true}
 function openWhatsApp(text){if(isPhone)location.href='whatsapp://send?text='+encodeURIComponent(text);else{const w=window.open('https://wa.me/?text='+encodeURIComponent(text),'_blank','noopener');if(!w)copy(text)}}
 function importCode(s){const m=String(s).match(/RM1:[A-Za-z0-9+/=]+/);if(!m)return false;
@@ -1475,7 +1480,7 @@ const VIEWS={
 home:{html(){const saved=LSj('rafiq.trip',null);
   const hh=new Date().getHours(),greet=hh>=4&&hh<12?'صباح الخير':'مساء الخير',nSaved=loadR().length;
   return`<div class="v home">
-    <div class="hhead"><div><small class="hgreet">${greet}${myName()?' يا '+esc(myName()):''} 👋</small><h2 class="ttl">وين الطلعة اليوم؟</h2></div><div class="hright">${wxMini?`<button class="wxchip" id="hWx" aria-label="الطقس">${wxMini}</button>`:'<span id="hWx" hidden></span>'}<button class="sosb" id="hSos" aria-label="طوارئ">SOS</button></div></div>
+    <div class="hhead"><div><small class="hgreet">${greet}${myName()?' يا '+esc(myName()):''} 👋</small><h2 class="ttl">وين الطلعة اليوم؟</h2></div><div class="hright"><button class="shb" id="hShare" aria-label="شارك رابط التطبيق">${ico('share')}<span>شارك</span></button>${wxMini?`<button class="wxchip" id="hWx" aria-label="الطقس">${wxMini}</button>`:'<span id="hWx" hidden></span>'}<button class="sosb" id="hSos" aria-label="طوارئ">SOS</button></div></div>
     ${saved&&!live.joined?`<div class="hres"><button class="btn grn big" id="hResume">${ico('users')}ارجع لرحلة «${esc(saved.title||'الرحلة')}»</button><button class="ib" id="hForget" aria-label="احذف الطلعة من جهازي">${ico('trash')}</button></div>`:''}
     <button class="cta" id="hNew"><span class="ctai">${ico('users')}</span><span class="ctat"><b>ابدأ رحلة مع الربع</b><small>ادعُ ربعك برابط وشوفوا مواقع بعض مباشرة</small></span><span class="ctaa" aria-hidden="true">‹</span></button>
     <div class="qgrid q4">
@@ -1490,6 +1495,7 @@ home:{html(){const saved=LSj('rafiq.trip',null);
     <div class="more"><div class="wxb" id="wxBox"${wxLast?'':' hidden'}>${wxLast}</div></div>
   </div>`},
  bind(){
+  $('hShare').onclick=shareApp;
   if($('hForget'))$('hForget').onclick=e=>{const b=e.currentTarget;if(!b.dataset.sure){b.dataset.sure=1;b.classList.add('sure');toast('اضغط 🗑 مرة ثانية عشان تحذف الطلعة من جهازك');setTimeout(()=>{delete b.dataset.sure;b.classList.remove('sure')},5000);return}LS.del('rafiq.trip');render();toast('حذفت الطلعة من جهازك')};
   if($('hResume'))$('hResume').onclick=async()=>{const s=LSj('rafiq.trip',null);if(!s)return;if(!myName()){$('joinModal').hidden=false;await openRoom(s.room,s.key);updateJoinModal();return}
     if(await openRoom(s.room,s.key)){live.title=s.title||'';live.owner=!!s.owner;acceptTrip()}};
@@ -2238,6 +2244,13 @@ body{font-size:15.5px;letter-spacing:0}
 .hres{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:stretch}
 .hres .ib{width:54px;height:auto;border-radius:16px;color:#FF6B7D}
 .hres .ib.sure{background:#D7263D;color:#fff}
+</style>
+
+<style>
+.shb{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;width:50px;height:50px;border-radius:16px;border:1px solid rgba(242,181,68,.45);background:rgba(242,181,68,.12);color:#F2B544;cursor:pointer;font:700 10.5px Tajawal,sans-serif}
+.shb .i{width:19px;height:19px}
+@media (hover:hover){.shb:hover{background:rgba(242,181,68,.22)}}
+.shb:focus-visible{outline:3px solid #F2B544;outline-offset:2px}
 </style>
 </body>
 </html>
