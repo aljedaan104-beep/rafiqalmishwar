@@ -252,6 +252,7 @@ body.playing #card,body.playing .fabs{opacity:0;pointer-events:none;transition:o
 .pick{justify-self:center;display:flex;align-items:center;gap:8px;padding:8px 16px;border-radius:999px;background:var(--grn);color:#fff;font-weight:700;box-shadow:var(--sh)}
 </style>
 <div id="map" role="application" aria-label="الخريطة"></div>
+<div class="gview" id="gView" hidden><iframe id="gFrame" title="خرائط قوقل" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe><div class="gbar"><button class="btn" id="gBack">‹ رجوع لخريطة رفيق</button><div class="seg"><button data-gv="m" aria-pressed="true">خريطة</button><button data-gv="k">فضائي</button><button data-gv="p">تضاريس</button></div></div></div>
 <div class="ovbar" id="ovBar" role="toolbar" aria-label="طبقات فوق الخريطة"></div>
 <div class="top">
   <form class="search glass" id="fSearch" role="search">
@@ -282,6 +283,10 @@ body.playing #card,body.playing .fabs{opacity:0;pointer-events:none;transition:o
 .sw-ter{background:radial-gradient(circle at 30% 30%,#e9e3cf 0 18%,transparent 19%),linear-gradient(135deg,#cfd8b4,#b9a27c 55%,#8f7a5a)}
 .sw-goo{background:conic-gradient(from 200deg,#4285f4 0 25%,#34a853 0 50%,#fbbc05 0 75%,#ea4335 0);mask:radial-gradient(circle,transparent 30%,#000 31%);-webkit-mask:radial-gradient(circle,transparent 30%,#000 31%)}
 .gseg{display:flex;margin-top:10px}.gseg button{flex:1}
+.gview{position:fixed;inset:0;z-index:2000;background:var(--bg)}.gview iframe{width:100%;height:100%;border:0;display:block}
+.gbar{position:absolute;top:max(10px,env(safe-area-inset-top));inset-inline:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;pointer-events:none}.gbar>*{pointer-events:auto}
+.gbar .btn{min-height:42px;background:var(--glass);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}.gbar .seg{display:flex;background:var(--glass);border-radius:14px;padding:3px;-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:var(--sh2)}.gbar .seg button{min-height:36px;padding:0 12px}
+body.gmode .ovbar,body.gmode .top,body.gmode .fabs,body.gmode #card{visibility:hidden}
 .glogo{position:absolute;z-index:800;bottom:4px;inset-inline-end:8px;height:18px;pointer-events:none;filter:drop-shadow(0 0 2px rgba(0,0,0,.4))}
 .sw-gen{background:linear-gradient(120deg,#f2efe9 40%,#f7d38a 41% 46%,#f2efe9 47%),#f2efe9}
 .sw-hud{background:linear-gradient(140deg,#0b6b5a,#1b3a4b)}
@@ -532,7 +537,14 @@ $('hudKey').value=hudKey;
 $('tHud').onclick=()=>{if(hudKey)useHudhud(hudKey);else{$('hudBox').hidden=false;$('hudKey').focus()}};
 $('bHud').onclick=()=>{const k=$('hudKey').value.trim();if(!k)return toast('الصق المفتاح أولاً');useHudhud(k)};
 for(const[k,id]of[['gen','tGen'],['sat','tSat'],['topo','tTopo'],['ter','tTer']])$(id).onclick=()=>{$('hudBox').hidden=true;showBase(k)};
-$('tGoo').onclick=async()=>{$('hudBox').hidden=true;if(!gKey){setBase('goo');$('gooBox').hidden=false;$('gooKey').focus();return}if(await useGoogle(gType))showBase('goo')};
+$('tGoo').onclick=async()=>{$('hudBox').hidden=true;if(!gKey){$('lay').hidden=true;gEmbed('m');return}if(await useGoogle(gType))showBase('goo')};
+// عرض خرائط قوقل بدون مفتاح: نافذة قوقل الرسمية للتضمين على نفس المكان
+let gvT='m';
+function gEmbed(t){gvT=t||gvT;const c=map.getCenter(),z=Math.min(21,Math.max(3,Math.round(map.getZoom())));
+  $('gFrame').src=`https://maps.google.com/maps?ll=${c.lat.toFixed(6)},${c.lng.toFixed(6)}&z=${z}&t=${gvT}&hl=ar&output=embed`;
+  $('gView').hidden=false;document.body.classList.add('gmode');$('gView').querySelectorAll('[data-gv]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.gv===gvT))}
+$('gBack').onclick=()=>{$('gView').hidden=true;document.body.classList.remove('gmode');$('gFrame').src='about:blank'};
+$('gView').querySelectorAll('[data-gv]').forEach(b=>b.onclick=()=>gEmbed(b.dataset.gv));
 $('bGoo').onclick=async()=>{const k=$('gooKey').value.trim();if(!k)return toast('الصق المفتاح أولاً');gKey=k;LS.set('rafiq.gkey',k);if(await useGoogle(gType))showBase('goo');else{gKey=GKEY;LS.set('rafiq.gkey','')}};
 $('gSeg').querySelectorAll('button').forEach(b=>b.onclick=async()=>{if(await useGoogle(b.dataset.gt))showBase('goo')});
 $('fLay').onclick=()=>{$('lay').hidden=!$('lay').hidden};
