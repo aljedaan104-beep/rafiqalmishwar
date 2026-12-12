@@ -865,12 +865,18 @@ let ends={a:null,b:null},pendB=null,acTok=0,acT=null,revT={};
 const same=(x,y)=>x&&y&&Math.abs(x[0]-y[0])<1e-6&&Math.abs(x[1]-y[1])<1e-6;
 function endName(w){const p=w==='a'?pts[0]:pts.length>1?pts[pts.length-1]:(w==='b'&&pendB?pendB.ll:null);const e=w==='b'&&pts.length<2&&pendB?pendB:ends[w];
   if(!p)return'';return e&&same(e.ll,p)?e.n:'نقطة على الخريطة'}
-async function geoSearch(q){const c=map.getCenter();let out=[];
+// طلبات Nominatim بالدور (طلب كل ثانية)، لأن الخادم يرفض الطلبات المتزامنة
+let nomQ=Promise.resolve(),nomLast=0;
+function nomFetch(u){const p=nomQ.then(async()=>{const w=1100-(Date.now()-nomLast);if(w>0)await new Promise(r=>setTimeout(r,w));nomLast=Date.now();return fetch(u)});nomQ=p.catch(()=>{});return p}
+// مدن ومحافظات المملكة: جواب فوري ومضمون بدون إنترنت
+const SA_CITIES=`الرياض|24.7136|46.6753;جدة|21.5433|39.1728;مكة المكرمة،مكة|21.4225|39.8262;المدينة المنورة،المدينة|24.4686|39.6142;الدمام|26.4207|50.0888;الخبر|26.2172|50.1971;الظهران|26.2361|50.0393;الأحساء،الاحسا،الهفوف|25.3833|49.5867;المبرز|25.4072|49.5903;الطائف|21.2703|40.4158;تبوك|28.3838|36.555;بريدة|26.326|43.975;عنيزة|26.084|43.994;الرس|25.8694|43.4973;البكيرية|26.144|43.659;المذنب|25.86|44.2222;حائل|27.5114|41.7208;أبها|18.2164|42.5053;خميس مشيط|18.3|42.7333;محايل عسير،محايل|18.544|42.052;النماص|19.12|42.13;بيشة|19.99|42.59;جازان،جيزان|16.8892|42.5511;صبيا|17.15|42.625;أبو عريش|16.969|42.833;صامطة|16.596|42.944;نجران|17.4924|44.1277;شرورة|17.485|47.11;الباحة|20.0129|41.4677;بلجرشي|19.859|41.559;سكاكا|29.9697|40.2064;دومة الجندل|29.811|39.869;القريات|31.332|37.343;عرعر|30.9753|41.0381;طريف|31.672|38.664;رفحاء|29.626|43.493;الجبيل|27.0174|49.6225;القطيف|26.5654|49.9964;رأس تنورة|26.643|50.159;النعيرية|27.47|48.488;الخفجي|28.439|48.491;حفر الباطن|28.4342|45.9636;ينبع|24.0895|38.0618;رابغ|22.7986|39.0349;القنفذة|19.1265|41.079;الليث|20.149|40.267;العلا|26.6085|37.9232;تيماء|27.629|38.544;الوجه|26.245|36.453;أملج|25.021|37.268;ضباء|27.351|35.69;الخرج|24.1556|47.312;الدرعية|24.734|46.576;المجمعة|25.905|45.3456;الزلفي|26.2994|44.8156;شقراء|25.2483|45.2516;الدوادمي|24.5075|44.3925;عفيف|23.907|42.917;القويعية|24.073|45.28;ثادق|25.29|45.872;حوطة بني تميم|23.517|46.838;الأفلاج،ليلى|22.285|46.727;السليل|20.463|45.577;وادي الدواسر|20.458|44.781;تربة|21.214|41.633;رنية|21.26|42.85;الهدا|21.36|40.28;الشفا|21.07|40.35;أحد رفيدة|18.208|42.844;سراة عبيدة|18.08|43.11;ظهران الجنوب|17.668|43.509;رجال ألمع|18.212|42.264;تنومة|19.123|42.163;القصيم|26.326|43.975;عسير|18.2164|42.5053;الشرقية،المنطقة الشرقية|26.4207|50.0888;الجوف|29.9697|40.2064;الحدود الشمالية|30.9753|41.0381`.split(';').map(x=>{const[n,a,b]=x.split('|');return{names:n.split('،'),lat:+a,lng:+b}});
+function cityHit(q){const k=nrm(String(q).replace(/^(مدينه|مدينة|محافظه|محافظة|منطقه|منطقة)\s+/,''));const c=SA_CITIES.find(x=>x.names.some(n=>nrm(n)===k));return c?{lat:c.lat,lng:c.lng,n:c.names[0],bb:[[c.lat-.12,c.lng-.12],[c.lat+.12,c.lng+.12]],type:'city'}:null}
+async function geoSearch(q){const c=map.getCenter();let out=[];{const h=cityHit(q);if(h)return[{n:h.n,ll:[h.lat,h.lng],d:'السعودية',k:0}]}
   // نرتّب: مدينة/محافظة/قرية ثم حي/شارع/معلم، والمناطق الإدارية الكبيرة (مثل «منطقة الرياض») آخر شي لأن مركزها في البر
   const pri=x=>{const t=x.type,cl=x.class,r=+x.place_rank||30;
     if(cl==='place'&&/^(city|town)$/.test(t))return 0;if(cl==='boundary'&&r>=12&&r<=16)return 1;if(cl==='place'&&/^(village|hamlet)$/.test(t))return 2;
     if(cl==='place'&&/^(suburb|neighbourhood|quarter|city_district)$/.test(t))return 1;if(cl==='boundary'&&r<12)return 9;if(cl==='place'&&/^(state|region|province|county)$/.test(t))return 9;return 3};
-  try{const r=await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=10&accept-language=ar&countrycodes=sa&q=${encodeURIComponent(q)}&viewbox=${c.lng-1.5},${c.lat+1.5},${c.lng+1.5},${c.lat-1.5}`);
+  try{const r=await nomFetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=10&accept-language=ar&countrycodes=sa&q=${encodeURIComponent(q)}&viewbox=${c.lng-1.5},${c.lat+1.5},${c.lng+1.5},${c.lat-1.5}`);
     if(r.ok){const j=await r.json();out=j.map((x,i)=>{const p=String(x.display_name).split(/[،,]/).map(s=>s.trim()).filter(Boolean);return{n:x.name||p[0],ll:[+x.lat,+x.lon],d:p.slice(1,3).join('، '),k:pri(x)*20+i}})
       .sort((a,b)=>a.k-b.k);const good=out.filter(x=>x.k<180);if(good.length)out=good}}catch(e){}
   if(!out.length){// احتياط: بحث TomTom
@@ -878,7 +884,7 @@ async function geoSearch(q){const c=map.getCenter();let out=[];
       out=(j.results||[]).map(x=>{const a=x.address||{};return{n:(x.poi&&x.poi.name)||a.municipalitySubdivision||a.municipality||a.streetName||a.freeformAddress||q,ll:[x.position.lat,x.position.lon],d:[a.municipality,a.countrySubdivision].filter(Boolean).join('، ')}})}catch(e){}}
   return out.slice(0,7)}
 async function revName(w,ll){clearTimeout(revT[w]);revT[w]=setTimeout(async()=>{try{
-  const j=await(await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&zoom=16&accept-language=ar&lat=${ll[0]}&lon=${ll[1]}`)).json();const a=j.address||{};
+  const j=await(await nomFetch(`https://nominatim.openstreetmap.org/reverse?format=json&zoom=16&accept-language=ar&lat=${ll[0]}&lon=${ll[1]}`)).json();const a=j.address||{};
   const n=[a.road,a.neighbourhood||a.suburb||a.quarter].filter(Boolean).join('، ')||String(j.display_name||'').split('،')[0];
   if(n){ends[w]={ll:ll.slice(),n};const el=$(w==='a'?'fromIn':'toIn');if(el&&document.activeElement!==el)el.value=n}}catch(e){}},700)}
 function setEnd(w,ll,n){ll=[+ll[0],+ll[1]];ends[w]={ll,n};
@@ -1037,9 +1043,12 @@ function askPlace(q,drop){const D=new Set(drop.map(nrm));let t=String(q).replace
   let i=t.findIndex(w=>/^(في|فى|عند|داخل|حول)$/.test(w));if(i>=0)return t.slice(i+1).join(' ');
   i=t.findIndex(w=>/^ب(ال|ٱل)/.test(w));if(i>=0)return[t[i].slice(1),...t.slice(i+1)].join(' ');
   return t.join(' ')}
-async function geo1(q){if(!q)return null;const c=map.getCenter();
-  try{const j=await(await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=ar&countrycodes=sa&q=${encodeURIComponent(q)}&viewbox=${c.lng-3},${c.lat+3},${c.lng+3},${c.lat-3}`)).json();
-    if(!j[0])return null;const x=j[0],b=x.boundingbox.map(Number);return{lat:+x.lat,lng:+x.lon,n:String(x.display_name).split('،')[0],bb:[[b[0],b[2]],[b[1],b[3]]],type:x.type}}catch(e){return null}}
+async function geo1(q){q=String(q||'').trim();if(!q)return null;const h=cityHit(q);if(h)return h;const c=map.getCenter();
+  const one=async qq=>{try{const j=await(await nomFetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=ar&countrycodes=sa&q=${encodeURIComponent(qq)}&viewbox=${c.lng-3},${c.lat+3},${c.lng+3},${c.lat-3}`)).json();
+    if(!j[0])return null;const x=j[0],b=x.boundingbox.map(Number);return{lat:+x.lat,lng:+x.lon,n:String(x.display_name).split('،')[0],bb:[[b[0],b[2]],[b[1],b[3]]],type:x.type}}catch(e){return null}};
+  let r=await one(q);if(!r&&/^ا/.test(q))r=await one('أ'+q.slice(1));
+  if(!r){const t=await geoSearch(q);if(t[0])r={lat:t[0].ll[0],lng:t[0].ll[1],n:t[0].n,bb:[[t[0].ll[0]-.02,t[0].ll[1]-.02],[t[0].ll[0]+.02,t[0].ll[1]+.02]],type:'place'}}
+  return r}
 const askLayer=L.featureGroup().addTo(map);
 function askFit(b,z){if(!b||!b.isValid||!b.isValid())return;const h=wide()?20:$('res').offsetHeight+80;map.fitBounds(b,{paddingTopLeft:[30,70],paddingBottomRight:[wide()?420:30,h],maxZoom:z||16})}
 function ansHtml(title,sub,items,foot){return`<div class="ans"><div class="ansh"><b>${title}</b><button class="ib sm" id="ansX" aria-label="إغلاق">${ico('x')}</button></div>${sub?`<p class="anss">${sub}</p>`:''}${items&&items.length?`<ol class="ansl">${items.map((x,i)=>`<li><button data-ai="${i}"><span>${x.t}</span>${x.s?`<small>${x.s}</small>`:''}</button></li>`).join('')}</ol>`:''}${foot?`<p class="fine">${foot}</p>`:''}</div>`}
@@ -1077,7 +1086,7 @@ async function askTraffic(q,drop){const p=askPlace(q,drop);let g=p?await geo1(p)
   ansShow('🚦 أزحم الطرق في '+esc(where)+' الحين',`لقيت ${jams.length} مقاطع زحمة، مرتبة من الأكثر تأخيراً. اضغط أي واحد يوريك مكانه.`,items,'البيانات مباشرة من TomTom.');askFit(askLayer.getBounds(),14)}
 function ringArea(r){let a=0;const R=6378137,rad=Math.PI/180;for(let i=0;i<r.length;i++){const[x1,y1]=r[i],[x2,y2]=r[(i+1)%r.length];a+=(x2-x1)*rad*(2+Math.sin(y1*rad)+Math.sin(y2*rad))}return Math.abs(a*R*R/2)}
 async function askBounds(q,drop){let p=askPlace(q,drop).replace(/^حي\s+/,'');const c=map.getCenter();askLayer.clearLayers();
-  let j=null;try{j=await(await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&polygon_geojson=1&polygon_threshold=0.0002&accept-language=ar&countrycodes=sa&q=${encodeURIComponent('حي '+p)}&viewbox=${c.lng-1},${c.lat+1},${c.lng+1},${c.lat-1}`)).json()}catch(e){}
+  let j=null;try{j=await(await nomFetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&polygon_geojson=1&polygon_threshold=0.0002&accept-language=ar&countrycodes=sa&q=${encodeURIComponent('حي '+p)}&viewbox=${c.lng-1},${c.lat+1},${c.lng+1},${c.lat-1}`)).json()}catch(e){}
   const x=(j||[]).find(v=>v.geojson&&/Polygon/.test(v.geojson.type));
   if(!x){const pt=(j||[])[0];if(pt){map.setView([+pt.lat,+pt.lon],15);ansShow('📍 '+esc(p),'لقيت مكان الحي، لكن حدوده مو مرسومة في الخرائط المفتوحة. حطيته لك على الخريطة.')}else ansShow('ما لقيت الحي','جرّب تكتب الاسم بشكل ثاني، أو قرّب الخريطة على المدينة اللي فيها الحي، مثل «حدود حي النرجس».');return}
   const rings=x.geojson.type==='Polygon'?[x.geojson.coordinates]:x.geojson.coordinates;
@@ -1085,7 +1094,7 @@ async function askBounds(q,drop){let p=askPlace(q,drop).replace(/^حي\s+/,'');c
   const lay=L.geoJSON(x.geojson,{style:{color:'#e8622a',weight:3,dashArray:'8 6',fillColor:'#e8622a',fillOpacity:.12}}).addTo(askLayer);
   const parts=String(x.display_name).split('،').map(s=>s.trim());
   ansShow('🗺️ حدود '+esc(parts[0]),`رسمت لك الحدود على الخريطة بالخط المنقط.<br>المساحة: <b>${area>=1e6?(area/1e6).toFixed(2)+' كم²':Math.round(area).toLocaleString('ar')+' م²'}</b> · المحيط: <b>${fmtD(per)}</b>${parts[1]?'<br>'+esc(parts.slice(1,3).join('، ')):''}`,null,'الحدود من خرائط OpenStreetMap، وممكن تختلف شوي عن الحدود الرسمية للأمانة.');askFit(lay.getBounds())}
-async function askRoute(q){const t=nrm(q).replace(/^(كم\s+)?(المسافه|مسافه|الطريق|طريق|كم يبعد|كم تبعد)?\s*/,'');const m=t.match(/من\s+(.+?)\s+(?:الي|الى|لين|لـ|ل)\s*(.+)$/);if(!m)return false;
+async function askRoute(q){const t=String(q).replace(/[؟?!،,.]/g,' ').replace(/\s+/g,' ').trim().replace(/^(كم\s+)?(المسافة|المسافه|مسافة|مسافه|الطريق|طريق|كم يبعد|كم تبعد)?\s*/,'');const m=t.match(/من\s+(.+?)\s+(?:إلى|الى|إلي|الي|لين|لـ|ل)\s*(.+)$/);if(!m)return false;
   const[a,b]=await Promise.all([/موقعي|مكاني/.test(m[1])&&myPos?{lat:myPos[0],lng:myPos[1],n:'موقعي'}:geo1(m[1]),/موقعي|مكاني/.test(m[2])&&myPos?{lat:myPos[0],lng:myPos[1],n:'موقعي'}:geo1(m[2])]);
   if(!a||!b){ansShow('ما لقيت المكان',`ما عرفت ${!a?'«'+esc(m[1])+'»':'«'+esc(m[2])+'»'}. جرّب اسم أوضح.`);return}
   $('res').hidden=true;askMode(false);pts=[[a.lat,a.lng],[b.lat,b.lng]];ends={a:{ll:pts[0],n:a.n},b:{ll:pts[1],n:b.n}};mode='car';setView('measure',false);await update();map.fitBounds(L.latLngBounds(pts).pad(.25));card.classList.add('open')}
@@ -1123,7 +1132,8 @@ const AI_TOOLS=[
  {name:'where_am_i',description:'موقع المستخدم الحالي (أو وسط الخريطة إذا الموقع مقفل) واسم المكان القريب، وهل هو في رحلة جماعية.',input_schema:{type:'object',properties:{}},
   run:async()=>{const h=here();return{...h,near:nearName([h.lat,h.lng])||null,map_zoom:map.getZoom(),in_group_trip:!!live.joined}}},
  {name:'find_place',description:'يبحث عن مكان بالاسم في السعودية (مدينة، حي، معلم، جبل، وادي) ويرجع الإحداثيات.',input_schema:{type:'object',properties:{query:{type:'string'}},required:['query']},
-  run:async a=>{const c=map.getCenter();const j=await(await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&accept-language=ar&countrycodes=sa&q=${encodeURIComponent(a.query)}&viewbox=${c.lng-3},${c.lat+3},${c.lng+3},${c.lat-3}`)).json();
+  run:async a=>{const h=cityHit(a.query);if(h)return[{name:h.n+'، السعودية',lat:h.lat,lng:h.lng,type:'city'}];const c=map.getCenter();let j=[];try{j=await(await nomFetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&accept-language=ar&countrycodes=sa&q=${encodeURIComponent(a.query)}&viewbox=${c.lng-3},${c.lat+3},${c.lng+3},${c.lat-3}`)).json()}catch(e){}
+    if(!j.length){const g=await geo1(a.query);return g?[{name:g.n,lat:+g.lat.toFixed(5),lng:+g.lng.toFixed(5),type:g.type}]:[]}
     return j.map(x=>({name:String(x.display_name).split('،').slice(0,3).join('، '),lat:+(+x.lat).toFixed(5),lng:+(+x.lon).toFixed(5),type:x.type}))}},
  {name:'show_on_map',description:'يحط علامة على الخريطة ويروح لها.',input_schema:{type:'object',properties:{lat:{type:'number'},lng:{type:'number'},label:{type:'string'},zoom:{type:'number'}},required:['lat','lng']},
   run:async a=>{L.marker([a.lat,a.lng],{icon:L.divIcon({className:'',html:'<div class="nearmk">★</div>',iconSize:[26,26],iconAnchor:[13,13]})}).bindTooltip(esc(a.label||''),{permanent:!!a.label,direction:'top'}).addTo(askLayer);map.setView([a.lat,a.lng],a.zoom||14);return{ok:true}}},
@@ -1152,7 +1162,7 @@ const AI_TOOLS=[
     L0.forEach((x,i)=>L.marker([x.lat,x.lng],{icon:L.divIcon({className:'',html:`<div class="nearmk">${i+1}</div>`,iconSize:[26,26],iconAnchor:[13,13]})}).bindTooltip(esc(x.name||a.category)).addTo(askLayer));
     if(L0.length)askFit(L.latLngBounds([[c.lat,c.lng],...L0.slice(0,5).map(x=>[x.lat,x.lng])]).pad(.1));return{around:c.n,results:L0}}},
  {name:'neighborhood_bounds',description:'حدود حي أو منطقة: يرسمها على الخريطة ويرجع المساحة والمحيط والمدينة.',input_schema:{type:'object',properties:{name:{type:'string'}},required:['name']},
-  run:async a=>{const c=map.getCenter(),q=/^حي\s/.test(a.name)?a.name:'حي '+a.name;const j=await(await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&polygon_geojson=1&polygon_threshold=0.0002&accept-language=ar&countrycodes=sa&q=${encodeURIComponent(q)}&viewbox=${c.lng-1},${c.lat+1},${c.lng+1},${c.lat-1}`)).json();
+  run:async a=>{const c=map.getCenter(),q=/^حي\s/.test(a.name)?a.name:'حي '+a.name;const j=await(await nomFetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&polygon_geojson=1&polygon_threshold=0.0002&accept-language=ar&countrycodes=sa&q=${encodeURIComponent(q)}&viewbox=${c.lng-1},${c.lat+1},${c.lng+1},${c.lat-1}`)).json();
     const x=j.find(v=>v.geojson&&/Polygon/.test(v.geojson.type));if(!x)return j[0]?{found:true,boundary:false,lat:+j[0].lat,lng:+j[0].lon,name:j[0].display_name}:{found:false};
     const rings=x.geojson.type==='Polygon'?[x.geojson.coordinates]:x.geojson.coordinates,area=rings.reduce((s,pg)=>s+ringArea(pg[0]),0),per=rings.reduce((s,pg)=>s+lineLen(pg[0].map(v=>[v[1],v[0]])),0);
     const lay=L.geoJSON(x.geojson,{style:{color:'#e8622a',weight:3,dashArray:'8 6',fillColor:'#e8622a',fillOpacity:.12}}).addTo(askLayer);askFit(lay.getBounds());const b=lay.getBounds();
@@ -1206,7 +1216,7 @@ async function aiAsk(q){if(ai.busy)return;ai.busy=true;askLayer.clearLayers();ai
 $('fSearch').onsubmit=async e=>{e.preventDefault();const q=$('q').value.trim();if(!q)return;if(AI_URL&&!e.target.dataset.noai){aiAsk(q);return}delete e.target.dataset.noai;if(await smartAsk(q))return;const R=$('res');R.hidden=false;R.innerHTML='<p>جاري البحث…</p>';
   const norm=s=>s.replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي');const nq=norm(q);
   const local=namesIdx.filter(x=>norm(x.n).includes(nq)).slice(0,6).map(x=>({n:x.n,lat:x.lat,lng:x.lng,d:KIND[x.k]+' · قريب'}));
-  let web=[];try{const c=map.getCenter();const j=await(await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=8&accept-language=ar&q=${encodeURIComponent(q)}&viewbox=${c.lng-2},${c.lat+2},${c.lng+2},${c.lat-2}`)).json();
+  let web=[];try{const c=map.getCenter();const j=await(await nomFetch(`https://nominatim.openstreetmap.org/search?format=json&limit=8&accept-language=ar&q=${encodeURIComponent(q)}&viewbox=${c.lng-2},${c.lat+2},${c.lng+2},${c.lat-2}`)).json();
     web=j.map(x=>{const p=String(x.display_name).split('،').map(s=>s.trim());return{n:p[0],lat:+x.lat,lng:+x.lon,d:p.slice(1,4).join('، ')}})}catch(err){}
   const all=[...local,...web];
   R.innerHTML=all.length?all.map((x,i)=>`<button data-i="${i}">${esc(x.n)}<small>${esc(x.d||'')}</small></button>`).join(''):'<p>ما لقيت نتائج. جرّب اسم ثاني أو قرّب الخريطة على المنطقة.</p>';
