@@ -423,11 +423,11 @@ details summary{cursor:pointer;color:var(--mut);font-weight:700;min-height:40px;
 </div></div>
 <div class="modal" id="joinModal" hidden><form class="mcard glass" id="joinForm">
   <div class="lv-hero"><h3 id="jBy">وصلتك دعوة لرحلة</h3><p id="jTitle">جاري تحميل تفاصيل الرحلة…</p></div>
-  <p class="sub">إذا وافقت، بيظهر موقعك الحالي للربع على الخريطة مباشرة طول الرحلة، وتشوف مواقعهم والوجهة.</p>
+  <p class="sub">بيوصل طلبك لصاحب الرحلة. إذا وافق، يظهر موقعك للربع على الخريطة مباشرة، وتشوف مواقعهم والوجهة.</p>
   <input class="in lg" id="jName" maxlength="24" placeholder="اكتب اسمك" autocomplete="nickname">
-  <button class="btn pri big"><svg class="i"><use href="#i-check"/></svg>موافق</button>
+  <button class="btn pri big"><svg class="i"><use href="#i-check"/></svg>اطلب الانضمام</button>
   <button class="btn ghost" type="button" id="jNo">لا، مو الحين</button>
-  <p class="fine" style="text-align:center">بعد «موافق» بيطلب منك الجوال السماح بالموقع، اختر «سماح».</p>
+  <p class="fine" style="text-align:center">بعد الموافقة بيطلب منك الجوال السماح بالموقع، اختر «سماح».</p>
 </form></div>
 
 <style>
@@ -530,7 +530,10 @@ async function gSession(t){const c=LSj('rafiq.gsess.'+t,null);if(c&&c.k===gKey&&
 let gSess=null,gAttrT=null;
 async function useGoogle(t){if(!gKey){$('gooBox').hidden=false;$('gooKey').focus();return false}toast('جاري تحميل خرائط قوقل…');
   try{gSess=await gSession(t);gType=t;LS.set('rafiq.gtype',t);gLayer.clearLayers();
-    gLayer.addLayer(L.tileLayer(`https://tile.googleapis.com/v1/2dtiles/{z}/{x}/{y}?session=${gSess}&key=${encodeURIComponent(gKey)}`,{maxNativeZoom:t==='terrain'?15:20,maxZoom:21,attribution:'Google'}));
+    {const tl=L.tileLayer(`https://tile.googleapis.com/v1/2dtiles/{z}/{x}/{y}?session=${gSess}&key=${encodeURIComponent(gKey)}`,{maxNativeZoom:t==='terrain'?15:20,maxZoom:21,attribution:'Google'});
+     // إذا خرائط قوقل وقفت (الحد اليومي أو انتهت الجلسة) نشغّل الخريطة الحديثة بدل ما تطلع الشاشة فاضية
+     let errs=[];tl.on('tileerror',()=>{const now=Date.now();errs=errs.filter(x=>now-x<15000);errs.push(now);if(errs.length>=6&&map.hasLayer(gLayer)){errs=[];showBase('vec');toast('خرائط قوقل ما ردّت، شغّلت الخريطة الحديثة مؤقتاً',6000)}});
+     gLayer.addLayer(tl)}
     if(!gLogo){gLogo=document.createElement('img');gLogo.className='glogo';gLogo.alt='Google';gLogo.src='https://maps.gstatic.com/mapfiles/api-3/images/google_white5.png';document.getElementById('map').appendChild(gLogo)}gLogo.hidden=false;
     $('gooBox').hidden=true;$('gSeg').hidden=false;$('gSeg').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.gt===t));setTimeout(gAttr,400);return true}
   catch(e){toast(e.message==='key'?'مفتاح قوقل غير صحيح أو غير مفعّل له Map Tiles API':'تعذّر تحميل خرائط قوقل');$('gooBox').hidden=false;return false}}
@@ -581,7 +584,7 @@ $('gView').querySelectorAll('[data-gv]').forEach(b=>b.onclick=()=>gEmbed(b.datas
 $('bGoo').onclick=async()=>{const k=$('gooKey').value.trim();if(!k)return toast('الصق المفتاح أولاً');gKey=k;LS.set('rafiq.gkey',k);if(await useGoogle(gType))showBase('goo');else{gKey=GKEY;LS.set('rafiq.gkey','')}};
 $('gSeg').querySelectorAll('button').forEach(b=>b.onclick=async()=>{if(await useGoogle(b.dataset.gt))showBase('goo')});
 $('fLay').onclick=()=>{$('lay').hidden=!$('lay').hidden};
-{if(!LS.get('rafiq.d2','')){LS.set('rafiq.d2','1');if(LS.get('rafiq.base','topo')==='topo')LS.set('rafiq.base','vec')}const b=LS.get('rafiq.base','vec');if(b==='hud'&&hudKey)useHudhud(hudKey);else if(b==='goo'){showBase('topo');if(gKey)useGoogle(gType).then(ok=>ok&&showBase('goo'))}else showBase(bases[b]?b:'topo')}
+{if(!LS.get('rafiq.d2','')){LS.set('rafiq.d2','1');if(LS.get('rafiq.base','topo')==='topo')LS.set('rafiq.base','vec')}if(!LS.get('rafiq.d3','')){LS.set('rafiq.d3','1');if(LS.get('rafiq.base','vec')==='vec'&&gKey)LS.set('rafiq.base','goo')}const b=LS.get('rafiq.base','vec');if(b==='hud'&&hudKey)useHudhud(hudKey);else if(b==='goo'){showBase('vec');if(gKey)useGoogle(gType).then(ok=>ok&&showBase('goo'))}else showBase(bases[b]?b:'topo')}
 
 // ================= الموقع (متابعة واحدة لكل شي) =================
 let meMark=null,accCircle=null,myPos=null,myAcc=null,geoWatch=null,locWatch=null,locStop=null,bestAcc=Infinity,firstFix=true;
@@ -1380,17 +1383,42 @@ const ub64=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';r
 const rnd=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),x=>'abcdefghijkmnpqrstuvwxyz23456789'[x%32]).join('');
 let myId=LS.get('rafiq.uid','');if(!myId){myId=rnd(10);LS.set('rafiq.uid',myId)}
 const myColor=COLORS[[...myId].reduce((s,c)=>s+c.charCodeAt(0),0)%COLORS.length];
-const live={room:null,keyStr:null,ck:null,cli:null,status:'off',members:new Map(),joined:false,owner:false,title:'',by:'',sending:true,sos:false,lastSent:0,lastSentPos:null,dest:null,destMk:null,picking:false,wake:null,keepAwake:false,pend:{},pois:new Map(),pickPoi:false};
-const base=()=>'rafiq/v2/'+live.room;
-async function enc(o){const iv=crypto.getRandomValues(new Uint8Array(12));const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},live.ck,te.encode(JSON.stringify(o))));const out=new Uint8Array(12+ct.length);out.set(iv);out.set(ct,12);return b64u(out)}
-async function dec(s){const b=ub64(s);return JSON.parse(td.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},live.ck,b.slice(12))))}
-const inviteUrl=()=>location.origin+location.pathname+'#trip='+live.room+'.'+live.keyStr;
-const inviteMsg=()=>`${myName()||'ربعك'} يدعوك لرحلة «${live.title||'طلعة'}»${live.dest?' · الوجهة: '+live.dest.n:''}\nافتح الرابط واضغط «موافق»، وبتشوف مواقعنا على الخريطة مباشرة:\n${inviteUrl()}`;
-const saveTrip=()=>LS.set('rafiq.trip',JSON.stringify({room:live.room,key:live.keyStr,title:live.title,owner:live.owner}));
+/* ===== مشاركة الموقع المباشر بموافقة صاحب المجموعة (الإصدار 3) =====
+   الرابط فيه: رقم الغرفة + مفتاح «غرفة الانتظار» + بصمة مفتاح صاحب المجموعة.
+   مفتاح الانتظار يكفي بس لطلب الانضمام وقراءة اسم الرحلة. المواقع والوجهة والنقاط مشفّرة بـ«مفتاح المجموعة»
+   اللي يرسله صاحب المجموعة لكل عضو يوافق عليه، مشفّراً له وحده (ECDH). ولما يطرد أحد، يتغيّر مفتاح المجموعة للباقين. */
+const live={room:null,keyStr:null,lk:null,gk:null,gkStr:null,ep:0,fp:'',opub:null,opubJ:null,oid:'',me:null,meJ:null,priv:null,
+  state:'none',roster:new Map(),reqs:new Map(),rej:new Set(),raw:new Map(),grantRaw:null,
+  cli:null,status:'off',members:new Map(),joined:false,owner:false,title:'',by:'',sending:true,sos:false,lastSent:0,lastSentPos:null,dest:null,destMk:null,picking:false,wake:null,keepAwake:false,pend:{},pois:new Map(),pickPoi:false};
+const base=()=>'rafiq/v3/'+live.room;
+async function aesE(k,o){const iv=crypto.getRandomValues(new Uint8Array(12));const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},k,te.encode(JSON.stringify(o))));const out=new Uint8Array(12+ct.length);out.set(iv);out.set(ct,12);return b64u(out)}
+async function aesD(k,s){const b=ub64(s);return JSON.parse(td.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},k,b.slice(12))))}
+const impAes=raw=>crypto.subtle.importKey('raw',typeof raw==='string'?ub64(raw):raw,'AES-GCM',false,['encrypt','decrypt']);
+// بيانات المجموعة: مفتاح المجموعة + رقم نسخته
+async function enc(o){if(!live.gk)throw 0;return 'E'+live.ep+'.'+await aesE(live.gk,o)}
+async function dec(s){const m=/^E(\d+)\.(.+)$/.exec(s);if(!m||+m[1]!==live.ep||!live.gk)throw 0;return aesD(live.gk,m[2])}
+// غرفة الانتظار: مفتاح الرابط
+const encL=o=>aesE(live.lk,o),decL=s=>aesD(live.lk,s);
+// مفاتيح الأجهزة (ECDH) والبصمة
+const ECDH={name:'ECDH',namedCurve:'P-256'};
+const newPair=()=>crypto.subtle.generateKey(ECDH,true,['deriveKey']);
+const expJ=k=>crypto.subtle.exportKey('jwk',k);
+const impPub=j=>crypto.subtle.importKey('jwk',{kty:'EC',crv:'P-256',x:j.x,y:j.y,ext:true},ECDH,false,[]);
+const impPriv=j=>crypto.subtle.importKey('jwk',j,ECDH,false,['deriveKey']);
+const pairKey=(priv,pub)=>crypto.subtle.deriveKey({name:'ECDH',public:pub},priv,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+async function fpOf(j){const h=new Uint8Array(await crypto.subtle.digest('SHA-256',te.encode(j.x+'.'+j.y)));return b64u(h.slice(0,12))}
+const inviteUrl=()=>location.origin+location.pathname+'#g='+live.room+'.'+live.keyStr+'.'+live.fp;
+const inviteMsg=()=>`${myName()||'ربعك'} يدعوك لرحلة «${live.title||'طلعة'}»${live.dest?' · الوجهة: '+live.dest.n:''}\nافتح الرابط واطلب الانضمام، ولما أوافق بتشوف مواقعنا على الخريطة مباشرة:\n${inviteUrl()}`;
+const saveTrip=()=>{if(!live.room)return;const o={v:3,room:live.room,key:live.keyStr,fp:live.fp,title:live.title,owner:live.owner,state:live.state==='member-wait'?'member':live.state,priv:live.privJ,me:live.meJ};
+  if(live.owner)Object.assign(o,{gk:live.gkStr,ep:live.ep,roster:[...live.roster].map(([id,m])=>({id,n:m.n,pub:m.pub})),rej:[...live.rej]});
+  LS.set('rafiq.trip',JSON.stringify(o))};
 
-async function pub(topic,obj){if(!live.cli||!live.cli.connected){live.pend[topic]=obj;return}
+async function pub(topic,obj){if(obj!==null&&!live.gk)return;if(!live.cli||!live.cli.connected){live.pend[topic]=obj;return}
   live.cli.publish(base()+'/'+topic,obj===null?'':await enc(obj),{retain:true,qos:0})}
-async function flushPend(){const p=live.pend;live.pend={};for(const t in p)await pub(t,p[t])}
+async function pubL(topic,obj){if(!live.cli||!live.cli.connected){live.pend['L:'+topic]=obj;return}
+  live.cli.publish(base()+'/'+topic,obj===null?'':await encL(obj),{retain:true,qos:0})}
+async function pubRaw(topic,str){if(!live.cli||!live.cli.connected){live.pend['R:'+topic]=str;return}live.cli.publish(base()+'/'+topic,str,{retain:true,qos:0})}
+async function flushPend(){const p=live.pend;live.pend={};for(const t in p){if(t.startsWith('L:'))await pubL(t.slice(2),p[t]);else if(t.startsWith('R:'))await pubRaw(t.slice(2),p[t]);else await pub(t,p[t])}}
 
 // وجهة الرحلة
 const destIcon=d=>L.divIcon({className:'',html:`<div class="flagmk"><span>${esc(d.n)}</span><b><svg viewBox="0 0 24 24"><path d="M5 21V4M5 4h12l-2.5 4L17 12H5"/></svg></b></div>`,iconSize:null,iconAnchor:[0,0]});
@@ -1418,18 +1446,70 @@ function upsertMember(id,d){const la=+d.la,ln=+d.ln;if(!isFinite(la)||!isFinite(
   refresh(true)}
 function removeMember(id){const m=live.members.get(id);if(m){map.removeLayer(m.mk);live.members.delete(id);refresh(true)}}
 
-async function onMsg(topic,payload){const parts=topic.split('/'),kind=parts[3],str=payload.toString();
+async function onMsg(topic,payload){const parts=topic.split('/'),kind=parts[3],str=payload.toString(),id=parts[4];
   try{
-    if(kind==='m'){const id=parts[4];if(!id||id===myId)return;if(!str)return removeMember(id);upsertMember(id,await dec(str))}
-    else if(kind==='p'){const id=parts[4];if(!id)return;if(!str)return removePoi(id);upsertPoi(id,await dec(str))}
-    else if(kind==='info'){if(!str)return;const d=await dec(str);
-      if(d.ended){if(d.from!==myId){const nm=String(d.title||'').slice(0,50);toast('🚫 '+(String(d.endBy||'المنظّم').slice(0,24))+' لغى الطلعة'+(nm?' «'+nm+'»':''),7000);try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}closeRoom();$('joinModal').hidden=true;setView('home')}return}live.title=String(d.title||'').slice(0,50);live.by=String(d.by||'').slice(0,24);if(live.joined)saveTrip();updateJoinModal();refresh(true)}
+    if(kind==='info'){if(!str)return;const d=await decL(str);
+      // نتأكد إن المعلومات من صاحب المجموعة الحقيقي: بصمة مفتاحه لازم تطابق اللي في الرابط
+      if(!d.opub||await fpOf(d.opub)!==live.fp)return;
+      if(!live.opub){live.opubJ=d.opub;live.opub=await impPub(d.opub);live.oid=String(d.oid||'')}
+      live.title=String(d.title||'').slice(0,50);live.by=String(d.by||'').slice(0,24);if(live.state!=='none')saveTrip();
+      if(live.grantRaw){const g=live.grantRaw;live.grantRaw=null;await onGrant(g)}
+      updateJoinModal();refresh(true);return}
+    if(kind==='g'){if(id!==myId)return;if(!str)return;if(!live.opub||!live.priv){live.grantRaw=str;return}return onGrant(str)}
+    if(kind==='req'){if(!live.owner||!id||id===myId)return;
+      if(!str){live.reqs.delete(id);refresh(true);return}
+      const d=await decL(str);if(!d.pub||!d.pub.x)return;const n=String(d.n||'رفيق').slice(0,24);
+      if(live.roster.has(id)){const r=live.roster.get(id);if(r.pub&&r.pub.x===d.pub.x)return}
+      if(live.rej.has(id))return;
+      const isNew=!live.reqs.has(id);live.reqs.set(id,{n,pub:d.pub,t:+d.t||Date.now()});
+      if(isNew){toast('🙋 '+n+' يطلب الانضمام للرحلة',6000);try{navigator.vibrate&&navigator.vibrate([120,80,120])}catch(e){}}
+      refresh(true);return}
+    if(kind==='bye'){if(!live.owner||!id||!str)return;const d=await decL(str);if(live.roster.has(id)&&d.from===id){removeFromGroup(id,true)}return}
+    // بيانات المجموعة: نحفظ آخر نسخة، ونفكها إذا عندنا المفتاح الصحيح
+    if(kind==='m'||kind==='p'||kind==='dest'){live.raw.set(topic,str);return applyRaw(topic,str)}
+  }catch(e){}}
+async function applyRaw(topic,str){const parts=topic.split('/'),kind=parts[3],id=parts[4];
+  try{
+    if(kind==='m'){if(!id||id===myId)return;if(!str)return removeMember(id);if(!live.roster.has(id))return removeMember(id);upsertMember(id,await dec(str))}
+    else if(kind==='p'){if(!id)return;if(!str)return removePoi(id);upsertPoi(id,await dec(str))}
     else if(kind==='dest'){if(!str){if(live.dest){live.dest=null;placeDest(null);toast('انلغت وجهة الرحلة');refresh(true)}return}
       const d=await dec(str),la=+d.la,ln=+d.ln;if(!isFinite(la)||!isFinite(ln))return;const isNew=!live.dest||live.dest.t!==d.t;
-      live.dest={n:String(d.n||'الوجهة').slice(0,50),la,ln,by:String(d.by||'').slice(0,24),from:d.from,t:+d.t||0};placeDest(live.dest);updateJoinModal();
-      if(isNew&&d.from!==myId&&live.joined)toast((d.by||'أحد الربع')+' حدد الوجهة: '+live.dest.n,5000);
-      if(isNew&&!live.joined)map.setView([la,ln],12);refresh(true)}
+      live.dest={n:String(d.n||'الوجهة').slice(0,50),la,ln,by:String(d.by||'').slice(0,24),from:d.from,t:+d.t||0};placeDest(live.dest);
+      if(isNew&&d.from!==myId&&live.joined)toast((d.by||'أحد الربع')+' حدد الوجهة: '+live.dest.n,5000);refresh(true)}
   }catch(e){}}
+const poiData=p=>({k:p.k,n:p.n,la:p.la,ln:p.ln,by:p.by,from:p.from,t:p.t});
+async function reapplyAll(){for(const [t,v] of live.raw)await applyRaw(t,v)}
+// رسالة صاحب المجموعة لي وحدي: قبول (مع مفتاح المجموعة) أو رفض أو طرد أو إنهاء
+async function onGrant(str){let d;try{d=await aesD(await pairKey(live.priv,live.opub),str)}catch(e){return}
+  if(!d||!d.st)return;
+  if(d.st==='ok'){const newEp=+d.ep;if(!d.gk||!newEp)return;const wasPending=live.state==='pending',first=live.state!=='member',epChanged=newEp!==live.ep;
+    live.gk=await impAes(d.gk);live.gkStr=d.gk;live.ep=newEp;
+    live.roster=new Map((d.roster||[]).filter(r=>r&&r.id).map(r=>[String(r.id),{n:String(r.n||'رفيق').slice(0,24)}]));
+    if(d.title)live.title=String(d.title).slice(0,50);
+    for(const id of [...live.members.keys()])if(!live.roster.has(id))removeMember(id);
+    live.state='member';saveTrip();await reapplyAll();
+    if(first){$('joinModal').hidden=true;acceptTrip();if(wasPending){toast('✅ '+(live.by||'صاحب الرحلة')+' وافق على انضمامك، الحين تشوف الربع ويشوفونك',6000);try{navigator.vibrate&&navigator.vibrate(200)}catch(e){}}}
+    else if(epChanged){live.lastSent=0;maybeSend(true);for(const p of live.pois.values())if(p.from===myId)pub('p/'+p.id,poiData(p))}
+    refresh(true);return}
+  const msg={no:'❌ صاحب الرحلة ما وافق على طلب الانضمام',out:'🚫 صاحب الرحلة شالك من الرحلة',end:'🚫 صاحب الرحلة أنهى الرحلة'}[d.st];
+  if(!msg)return;toast(msg,7000);try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}
+  closeRoom(true);$('joinModal').hidden=true;setView('home')}
+// ---- أدوات صاحب المجموعة ----
+async function sendGrant(id,body){const r=live.roster.get(id)||live.reqs.get(id)||body.to;const pubJ=(r&&r.pub)||(body.to&&body.to.pub);if(!pubJ)return;
+  const k=await pairKey(live.ownPrivKey,await impPub(pubJ));const b={...body};delete b.to;await pubRaw('g/'+id,await aesE(k,{...b,t:Date.now()}))}
+const rosterList=()=>[...live.roster].map(([id,m])=>({id,n:m.n}));
+async function grantAll(){for(const id of live.roster.keys())if(id!==myId)await sendGrant(id,{st:'ok',gk:live.gkStr,ep:live.ep,roster:rosterList(),title:live.title})}
+async function approveReq(id){const r=live.reqs.get(id);if(!r)return;live.roster.set(id,{n:r.n,pub:r.pub});live.reqs.delete(id);saveTrip();
+  await grantAll();await pubRaw('req/'+id,'');refresh(true);toast('وافقت على '+r.n+'، بيشوف الربع الحين')}
+async function rejectReq(id){const r=live.reqs.get(id);if(!r)return;live.rej.add(id);live.reqs.delete(id);saveTrip();
+  await sendGrant(id,{st:'no',to:r});await pubRaw('req/'+id,'');refresh(true);toast('رفضت طلب '+r.n)}
+async function rotateKey(){const raw=crypto.getRandomValues(new Uint8Array(16));live.gkStr=b64u(raw);live.gk=await impAes(raw);live.ep++;saveTrip()}
+async function removeFromGroup(id,left){const r=live.roster.get(id);if(!r||id===myId)return;live.roster.delete(id);
+  if(!left)await sendGrant(id,{st:'out',to:r});
+  await rotateKey();await grantAll();await pubRaw('m/'+id,'');removeMember(id);
+  // نعيد نشر بياناتنا بالمفتاح الجديد
+  live.lastSent=0;maybeSend(true);if(live.dest)await pub('dest',live.dest);for(const p of live.pois.values())if(p.from===myId)await pub('p/'+p.id,poiData(p));
+  refresh(true);toast(left?(r.n+' طلع من الرحلة'):('شلت '+r.n+' من الرحلة، وما عاد يشوف شي'))}
 
 function setStatus(s){live.status=s;refresh(true)}
 async function connect(){if(live.cli)return;setStatus('wait');
@@ -1449,52 +1529,75 @@ async function connect(){if(live.cli)return;setStatus('wait');
   setStatus('off');toast('ما قدرت أتصل بخدمة الرحلة، بحاول مرة ثانية بعد شوي');setTimeout(()=>{if(live.room===room&&!live.cli)connect()},15000)}
 
 async function maybeSend(force){
-  if(!live.joined||!live.cli||!live.cli.connected||!myPos||!live.ck||!live.sending)return;
+  if(!live.joined||live.state!=='member'||!live.cli||!live.cli.connected||!myPos||!live.gk||!live.sending)return;
   const now=Date.now(),moved=live.lastSentPos?hav(live.lastSentPos,myPos):Infinity;
   if(!force&&now-live.lastSent<20000&&moved<15)return;
   live.lastSent=now;live.lastSentPos=myPos.slice();
   live.cli.publish(base()+'/m/'+myId,await enc({n:myName(),c:myColor,la:+myPos[0].toFixed(6),ln:+myPos[1].toFixed(6),a:Math.round(myAcc||0),t:now,s:live.sos}),{retain:true,qos:0})}
 async function wake(){try{if(live.keepAwake&&live.joined&&'wakeLock' in navigator&&document.visibilityState==='visible'){live.wake=await navigator.wakeLock.request('screen')}else if(live.wake){await live.wake.release();live.wake=null}}catch(e){}}
 
-async function openRoom(room,keyStr){
-  try{live.ck=await crypto.subtle.importKey('raw',ub64(keyStr),'AES-GCM',false,['encrypt','decrypt'])}catch(e){toast('رابط الدعوة غير صالح');return false}
-  live.room=room;live.keyStr=keyStr;connect();return true}
-function acceptTrip(){live.joined=true;saveTrip();try{history.replaceState(null,'','#trip='+live.room+'.'+live.keyStr)}catch(e){}
+async function openRoom(room,keyStr,fp){
+  try{live.lk=await impAes(keyStr)}catch(e){toast('رابط الدعوة غير صالح');return false}
+  live.room=room;live.keyStr=keyStr;live.fp=fp;connect();return true}
+// استرجاع مفتاح جهازي لهذي الرحلة (أو إنشاؤه)
+async function ensureMyKey(saved){if(saved&&saved.priv&&saved.me){live.priv=await impPriv(saved.priv);live.meJ=saved.me;live.privJ=saved.priv;return}
+  const kp=await newPair();const pj=await expJ(kp.privateKey),pb=await expJ(kp.publicKey);live.privJ=pj;live.priv=await impPriv(pj);live.meJ={x:pb.x,y:pb.y}}
+function acceptTrip(){live.joined=true;saveTrip();try{history.replaceState(null,'','#g='+live.room+'.'+live.keyStr+'.'+live.fp)}catch(e){}
   startGeo();startTrack(true);maybeSend(true);setView('trip');
   const vis=[...live.members.values()].map(m=>[m.la,m.ln]);if(live.dest)vis.push([live.dest.la,live.dest.ln]);if(myPos)vis.push(myPos);
   if(vis.length>1)map.fitBounds(L.latLngBounds(vis).pad(.25))}
-// إلغاء الطلعة (المنظّم): تنبيه للجميع، ومع الحذف نمسح كل البيانات المحفوظة في الخدمة
-async function endTrip(wipe){const by=myName()||'المنظّم';
-  await pub('info',{title:live.title,by:live.by||by,from:myId,ended:true,endBy:by,t:Date.now()});
-  await pub('dest',null);
-  if(wipe){for(const id of live.pois.keys())await pub('p/'+id,null);for(const id of live.members.keys())await pub('m/'+id,null);
+// طلب الانضمام: يوصل لصاحب الرحلة، وننتظر موافقته
+async function requestJoin(){await ensureMyKey(LSj('rafiq.trip',null)&&LSj('rafiq.trip',null).room===live.room?LSj('rafiq.trip',null):null);
+  live.state='pending';saveTrip();await pubL('req/'+myId,{n:myName(),pub:live.meJ,t:Date.now()});
+  try{history.replaceState(null,'','#g='+live.room+'.'+live.keyStr+'.'+live.fp)}catch(e){}setView('wait',true)}
+async function cancelJoin(){await pubRaw('req/'+myId,'');closeRoom();setView('home');toast('لغيت طلب الانضمام')}
+// إنهاء الرحلة (صاحبها): يوصل كل عضو إشعار، ومع الحذف نمسح كل البيانات
+async function endTrip(wipe){const t=live.title;
+  for(const id of live.roster.keys())if(id!==myId)await sendGrant(id,{st:'end'});
+  for(const id of live.reqs.keys())await sendGrant(id,{st:'end',to:live.reqs.get(id)});
+  await pub('dest',null).catch(()=>{});
+  if(wipe){for(const id of live.pois.keys())await pubRaw('p/'+id,'');for(const id of live.roster.keys())await pubRaw('m/'+id,'');for(const id of live.reqs.keys())await pubRaw('req/'+id,'');
     setTimeout(()=>{try{live.cli&&live.cli.publish(base()+'/info','',{retain:true,qos:0})}catch(e){}},1500)}
-  const t=live.title;setTimeout(()=>{closeRoom();setView('home')},wipe?1800:300);toast(wipe?'حذفت الطلعة «'+(t||'')+'» وكل بياناتها':'ألغيت الطلعة، ووصل تنبيه لكل الربع')}
-// حذف العضو: يمسح نقاطه من الطلعة ويطلع منها
-async function delMine(){for(const p of live.pois.values())if(p.from===myId)await pub('p/'+p.id,null);closeRoom();setView('home');toast('طلعت من الطلعة ومسحت نقاطك منها')}
-function closeRoom(){
-  if(live.cli){const c=live.cli;try{if(live.joined)c.publish(base()+'/m/'+myId,'',{retain:true,qos:0},()=>c.end());else c.end(true)}catch(e){}}
+  setTimeout(()=>{closeRoom();setView('home')},wipe?1800:400);toast(wipe?'حذفت الطلعة «'+(t||'')+'» وكل بياناتها':'أنهيت الرحلة، ووصل إشعار لكل الربع')}
+// خروج العضو: يمسح موقعه ونقاطه، ويبلّغ صاحب الرحلة
+async function delMine(){for(const p of live.pois.values())if(p.from===myId)await pubRaw('p/'+p.id,'');await leaveTrip(true)}
+async function leaveTrip(quiet){try{await pubL('bye/'+myId,{from:myId,t:Date.now()})}catch(e){}closeRoom();setView('home');toast(quiet?'طلعت من الرحلة ومسحت نقاطك منها':'طلعت من الرحلة')}
+function closeRoom(silent){
+  if(live.cli){const c=live.cli;try{if(live.joined&&!silent)c.publish(base()+'/m/'+myId,'',{retain:true,qos:0},()=>c.end());else c.end(true)}catch(e){}}
   for(const m of live.members.values())map.removeLayer(m.mk);for(const p of live.pois.values())map.removeLayer(p.mk);live.pois=new Map();live.pickPoi=false;placeDest(null);endPick();
-  Object.assign(live,{room:null,keyStr:null,ck:null,cli:null,status:'off',joined:false,owner:false,title:'',by:'',sos:false,sending:true,dest:null,lastSent:0,lastSentPos:null,pend:{}});live.members=new Map();
+  Object.assign(live,{room:null,keyStr:null,lk:null,gk:null,gkStr:null,ep:0,fp:'',opub:null,opubJ:null,oid:'',priv:null,privJ:null,meJ:null,ownPrivKey:null,state:'none',grantRaw:null,
+    cli:null,status:'off',joined:false,owner:false,title:'',by:'',sos:false,sending:true,dest:null,lastSent:0,lastSentPos:null,pend:{}});
+  live.members=new Map();live.roster=new Map();live.reqs=new Map();live.rej=new Set();live.raw=new Map();
   LS.del('rafiq.trip');wake();try{history.replaceState(null,'',location.pathname)}catch(e){}stopGeoIfIdle()}
+// صاحب الرحلة: مفاتيح جديدة، وهو أول عضو
 async function createTrip(){const room=rnd(10),key=b64u(crypto.getRandomValues(new Uint8Array(16)));
-  if(!await openRoom(room,key))return false;
-  live.owner=true;live.title=wiz.title;live.by=myName();
-  pub('info',{title:live.title,by:live.by,t:Date.now()});
+  const kp=await newPair();const pj=await expJ(kp.privateKey),pb=await expJ(kp.publicKey);
+  live.privJ=pj;live.priv=await impPriv(pj);live.ownPrivKey=live.priv;live.meJ={x:pb.x,y:pb.y};live.opubJ=live.meJ;live.opub=await impPub(live.meJ);
+  const fp=await fpOf(live.meJ);if(!await openRoom(room,key,fp))return false;
+  live.owner=true;live.oid=myId;live.title=wiz.title;live.by=myName();live.state='member';
+  await rotateKey();live.roster=new Map([[myId,{n:myName(),pub:live.meJ}]]);
+  pubL('info',{title:live.title,by:live.by,oid:myId,opub:live.meJ,t:Date.now()});
   if(wiz.dest){live.dest={...wiz.dest,by:myName(),from:myId,t:Date.now()};placeDest(live.dest);pub('dest',live.dest)}
-  live.joined=true;saveTrip();try{history.replaceState(null,'','#trip='+room+'.'+key)}catch(e){}
+  live.joined=true;saveTrip();try{history.replaceState(null,'','#g='+room+'.'+key+'.'+fp)}catch(e){}
   startGeo();startTrack(true);return true}
+// استكمال رحلة محفوظة بعد إعادة فتح التطبيق
+async function resumeSaved(s){if(!s||s.v!==3)return false;if(!await openRoom(s.room,s.key,s.fp))return false;
+  live.title=s.title||'';live.owner=!!s.owner;await ensureMyKey(s);
+  if(live.owner){live.ownPrivKey=live.priv;live.opubJ=live.meJ;live.opub=await impPub(live.meJ);live.oid=myId;live.gkStr=s.gk;live.gk=await impAes(s.gk);live.ep=+s.ep||1;
+    live.roster=new Map((s.roster||[]).map(r=>[r.id,{n:r.n,pub:r.pub}]));live.rej=new Set(s.rej||[]);live.state='member';acceptTrip();return true}
+  live.state=s.state==='member'?'member-wait':'pending';
+  if(s.state==='member'){toast('جاري الرجوع للرحلة…')}else setView('wait',true);return true}
 
 // شاشة الموافقة للمدعو
 function updateJoinModal(){if($('joinModal').hidden)return;
   $('jBy').textContent=live.by?live.by+' يدعوك لرحلة':'وصلتك دعوة لرحلة';
   $('jTitle').textContent=live.title?('«'+live.title+'»'+(live.dest?' · الوجهة: '+live.dest.n:'')):(live.status==='on'?'رحلة مع الربع'+(live.dest?' · الوجهة: '+live.dest.n:''):'جاري تحميل تفاصيل الرحلة…')}
 $('joinForm').onsubmit=e=>{e.preventDefault();const v=$('jName').value.trim();if(!v){$('jName').focus();return toast('اكتب اسمك أولاً')}
-  LS.set('rafiq.name',v.slice(0,24));$('joinModal').hidden=true;acceptTrip();toast('هلا '+v+'! الحين يشوفك الربع')};
+  LS.set('rafiq.name',v.slice(0,24));$('joinModal').hidden=true;requestJoin();toast('أرسلت طلبك لـ'+(live.by||'صاحب الرحلة'))};
 $('jNo').onclick=()=>{$('joinModal').hidden=true;closeRoom();setView('home')};
 
 // ================= الواجهات =================
-let tripEdit=false,tripSure='';
+let tripEdit=false,tripSure='',rmSure='';
 let view='home',prevView='home',menuOpen=false,lastRefresh=0,refreshT=null;
 const wiz={title:'',dest:null};
 function setView(v,open){if(document.body.classList.contains('asking')){$('res').hidden=true;askMode(false)}if(v!==view&&(v==='back'||v==='measure'||v==='saved'))prevView=(view==='back'||view==='measure'||view==='saved')?prevView:view;
@@ -1531,8 +1634,7 @@ home:{html(){const saved=LSj('rafiq.trip',null);
   if($('hNewP'))$('hNewP').onclick=()=>$('hNew').click();
   if($('hInst'))$('hInst').onclick=openInstall;if($('hInstX'))$('hInstX').onclick=()=>{LS.set('rafiq.instx','1');render()};
   if($('hForget'))$('hForget').onclick=e=>{const b=e.currentTarget;if(!b.dataset.sure){b.dataset.sure=1;b.classList.add('sure');toast('اضغط 🗑 مرة ثانية عشان تحذف الطلعة من جهازك');setTimeout(()=>{delete b.dataset.sure;b.classList.remove('sure')},5000);return}LS.del('rafiq.trip');render();toast('حذفت الطلعة من جهازك')};
-  if($('hResume'))$('hResume').onclick=async()=>{const s=LSj('rafiq.trip',null);if(!s)return;if(!myName()){$('joinModal').hidden=false;await openRoom(s.room,s.key);updateJoinModal();return}
-    if(await openRoom(s.room,s.key)){live.title=s.title||'';live.owner=!!s.owner;acceptTrip()}};
+  if($('hResume'))$('hResume').onclick=async()=>{const s=LSj('rafiq.trip',null);if(!s)return;if(!await resumeSaved(s)){LS.del('rafiq.trip');render();toast('ما قدرت أرجع للرحلة')}};
   $('hNew').onclick=()=>{wiz.title='';wiz.dest=null;setView('w1',true)};
   $('hTrack').onclick=()=>{if(track.on){stopTrack();render()}else{startTrack();render()}};
   $('hMeasure').onclick=()=>setView('measure',false);
@@ -1575,6 +1677,11 @@ w3:{html(){return`<div class="v">${steps(3)}
  bind(){$('wShare').onclick=()=>shareText('رفيق المشوار',inviteMsg());$('wWa').onclick=()=>openWhatsApp(inviteMsg());$('wCopy').onclick=()=>copy(inviteMsg());
   $('wGo').onclick=()=>{setView('trip',false);const v=[];if(myPos)v.push(myPos);if(live.dest)v.push([live.dest.la,live.dest.ln]);if(v.length>1)map.fitBounds(L.latLngBounds(v).pad(.3));else if(v.length)map.setView(v[0],13)}}},
 
+wait:{html(){return`<div class="v">
+    <div class="thead"><div class="ttl2">${esc(live.title||'طلب انضمام')}</div></div>
+    <div class="waitb"><div class="spin" aria-hidden="true"></div><div><b>طلبك وصل لـ${esc(live.by||'صاحب الرحلة')}</b><p>أول ما يوافق، بتشوف مواقع الربع على الخريطة ويشوفون موقعك. خلّ التطبيق مفتوح أو ارجع له بعدين.</p></div></div>
+    <button class="btn ghost" id="wCancel">${ico('x')}ألغِ الطلب</button></div>`},
+ bind(){$('wCancel').onclick=cancelJoin}},
 trip:{html(){const D=live.dest,n=live.members.size+1,st={on:'مباشر',wait:'جاري الاتصال…',off:'غير متصل'}[live.status];
   const toD=(la,ln)=>D?' · للوجهة '+fmtD(hav([la,ln],[D.la,D.ln])):'';
   const list=[...live.members.values()].sort((a,b)=>(b.s-a.s)||(myPos?hav(myPos,[a.la,a.ln])-hav(myPos,[b.la,b.ln]):0));
@@ -1599,10 +1706,11 @@ trip:{html(){const D=live.dest,n=live.members.size+1,st={on:'مباشر',wait:'�
     </div>
     ${tripSure?`<p class="tnote">${tripSure==='cancel'?'إلغاء الطلعة يوقفها عند كل الربع ويوصلهم تنبيه إنها انلغت.':tripSure==='leave'?'بتطلع من الطلعة ويختفي موقعك من خريطة الربع. تقدر ترجع لها بالرابط.':live.owner?'الحذف يلغي الطلعة عند الجميع ويمسح كل بياناتها: المواقع والوجهة والنقاط، والرابط ما يعود يشتغل.':'الحذف يطلّعك من الطلعة ويمسح النقاط اللي أضفتها أنت منها.'}</p>`:''}
     ${tripEdit?`<div class="tform">
-      <label><span>اسم الطلعة</span><input class="in" id="teName" maxlength="50" value="${esc(live.title||'')}" placeholder="مثلاً: كشتة الثمامة"></label>
+      ${live.owner?`<label><span>اسم الطلعة</span><input class="in" id="teName" maxlength="50" value="${esc(live.title||'')}" placeholder="مثلاً: كشتة الثمامة"></label>`:`<p class="tnote" style="background:none;border:0;padding:0">الاسم يغيّره صاحب الرحلة. تقدر تحدد الوجهة أو تلغيها.</p>`}
       <div class="grid2"><button class="btn" id="teDest">${ico('flag')}${D?'غيّر الوجهة':'حدد الوجهة'}</button>${D?`<button class="btn ghost" id="teDestX">${ico('x')}ألغِ الوجهة</button>`:'<span></span>'}</div>
       <div class="grid2"><button class="btn pri" id="teSave">${ico('check')}احفظ التعديل</button><button class="btn ghost" id="teClose">تراجع</button></div>
     </div>`:''}
+    ${live.owner&&live.reqs.size?`<div class="reqs"><div class="reqh">🙋 طلبات الانضمام <b>${live.reqs.size}</b></div>${[...live.reqs].sort((a,b)=>a[1].t-b[1].t).map(([id,r])=>`<div class="reqi"><div class="av" style="--c:#6E9BFF">${esc(r.n[0]||'؟')}</div><div class="reqn"><b>${esc(r.n)}</b><small>${ago(r.t)}</small></div><button class="btn pri sm" data-ok="${esc(id)}">${ico('check')}قبول</button><button class="btn ghost sm" data-no="${esc(id)}">رفض</button></div>`).join('')}</div>`:''}
     ${sosN?`<div class="strip" style="border-color:#e2483d;background:color-mix(in srgb,#e2483d 16%,transparent)"><span class="ic" style="background:#e2483d">${ico('alert')}</span><span class="tx"><b style="font-size:18px">${esc(list.filter(m=>m.s).map(m=>m.n).join('، '))} يطلب مساعدة</b><small>اضغط «الربع» وشوف مكانه</small></span></div>`:''}
     ${D?`<button class="strip" id="tDest"><span class="ic">${ico('flag')}</span><span class="tx"><small>باقي للوجهة · ${esc(D.n)}</small><b>${myPos?fmtDh(hav(myPos,[D.la,D.ln])):'…'}</b><small>${myPos?bearing(myPos,[D.la,D.ln])+' · تقريباً '+fmtT(hav(myPos,[D.la,D.ln])*1.25/WALK)+' مشي':'جاري تحديد موقعك'}</small></span><span class="go">${ico('nav')}دلّني</span></button>`
        :`<button class="btn grn big" id="tSetDest">${ico('flag')}حدد وجهة الرحلة</button>`}
@@ -1616,7 +1724,8 @@ trip:{html(){const D=live.dest,n=live.members.size+1,st={on:'مباشر',wait:'�
     <div class="more v">
       <div class="mem"><div class="av" style="--c:${myColor}">${esc((myName()||'أ')[0])}</div><div><div class="n">${esc(myName())} (أنت)</div><div class="m">${!myPos?'جاري تحديد موقعك…':(live.sending?'موقعك ظاهر للربع':'مشاركة موقعك متوقفة')+esc(toD(myPos[0],myPos[1]))}</div></div><div></div></div>
       ${list.map(m=>{const d=myPos?fmtD(hav(myPos,[m.la,m.ln]))+' · '+bearing(myPos,[m.la,m.ln]):'';return`<div class="mem ${m.s?'sos':''}"><div class="av" style="--c:${m.c}">${esc(m.n[0]||'؟')}</div><div><div class="n">${esc(m.n)}${m.s?' · يطلب مساعدة':''}${memBadge(m)}</div><div class="m">${esc(d)}${d?' · ':''}${ago(m.t)}${esc(toD(m.la,m.ln))}</div></div>
-        <div class="acts"><button class="ib" data-f="${esc(m.id)}" aria-label="وريني مكانه">${ico('loc')}</button><button class="ib" data-g="${esc(m.id)}" aria-label="دلّني عليه">${ico('nav')}</button></div></div>`}).join('')}
+        <div class="acts"><button class="ib" data-f="${esc(m.id)}" aria-label="وريني مكانه">${ico('loc')}</button><button class="ib" data-g="${esc(m.id)}" aria-label="دلّني عليه">${ico('nav')}</button>${live.owner?`<button class="ib rmb${rmSure===m.id?' sure':''}" data-rm="${esc(m.id)}" aria-label="شيله من الرحلة">${rmSure===m.id?'متأكد؟':ico('x')}</button>`:''}</div></div>`}).join('')}
+      ${[...live.roster].filter(([id])=>id!==myId&&!live.members.has(id)).map(([id,r])=>`<div class="mem off"><div class="av" style="--c:#7d8aa3">${esc((r.n||'؟')[0])}</div><div><div class="n">${esc(r.n)}</div><div class="m">انضم، وما وصل موقعه للحين</div></div>${live.owner?`<div class="acts"><button class="ib rmb${rmSure===id?' sure':''}" data-rm="${esc(id)}" aria-label="شيله من الرحلة">${rmSure===id?'متأكد؟':ico('x')}</button></div>`:''}</div>`).join('')}
       ${list.length?'':'<div class="empty">ما انضم أحد للحين. اضغط «ادعُ أحد» وأرسل الرابط.</div>'}
       ${live.pois.size?`<div class="ttl3">نقاط الربع (${live.pois.size})</div>${[...live.pois.values()].sort((a,b)=>b.t-a.t).map(p=>`<div class="mem"><div class="av poiav">${POI_T[p.k][0]}</div><div><div class="n">${esc(p.n||POI_T[p.k][1])}</div><div class="m">${esc(POI_T[p.k][1])} · ${esc(p.by||'')} · ${ago(p.t)}${myPos?' · '+esc(fmtD(hav(myPos,[p.la,p.ln]))):''}</div></div><div class="acts"><button class="ib" data-pf="${esc(p.id)}" aria-label="وريني مكانها">${ico('loc')}</button><button class="ib" data-pg="${esc(p.id)}" aria-label="دلّني عليها">${ico('nav')}</button></div></div>`).join('')}`:''}
     </div></div>`},
@@ -1626,10 +1735,13 @@ trip:{html(){const D=live.dest,n=live.members.size+1,st={on:'مباشر',wait:'�
   const sure=(k,fn)=>{if(tripSure!==k){tripSure=k;tripEdit=false;render();clearTimeout(sure.t);sure.t=setTimeout(()=>{if(tripSure===k){tripSure='';render()}},6000);return}tripSure='';fn()};
   $('teEdit').onclick=()=>{tripEdit=!tripEdit;tripSure='';render();if(tripEdit)setTimeout(()=>$('teName')&&$('teName').focus(),50)};
   if($('teCancel'))$('teCancel').onclick=()=>sure('cancel',()=>endTrip(false));
-  if($('teLeave'))$('teLeave').onclick=()=>sure('leave',()=>{closeRoom();setView('home');toast('طلعت من الطلعة')});
+  if($('teLeave'))$('teLeave').onclick=()=>sure('leave',()=>leaveTrip());
+  document.querySelectorAll('[data-ok]').forEach(b=>b.onclick=()=>approveReq(b.dataset.ok));
+  document.querySelectorAll('[data-no]').forEach(b=>b.onclick=()=>rejectReq(b.dataset.no));
+  document.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{const id=b.dataset.rm;if(rmSure!==id){rmSure=id;render();clearTimeout(window.__rmT);window.__rmT=setTimeout(()=>{if(rmSure===id){rmSure='';render()}},5000);return}rmSure='';removeFromGroup(id)});
   $('teDel').onclick=()=>sure('del',()=>live.owner?endTrip(true):delMine());
   if(tripEdit){
-    $('teSave').onclick=()=>{const t=$('teName').value.trim().slice(0,50);if(!t)return toast('اكتب اسم للطلعة');live.title=t;pub('info',{title:t,by:live.by||myName(),from:myId,t:Date.now()});saveTrip();tripEdit=false;render();toast('عدّلت اسم الطلعة عند الجميع')};
+    $('teSave').onclick=async()=>{const n=$('teName');if(!n){tripEdit=false;return render()}const t=n.value.trim().slice(0,50);if(!t)return toast('اكتب اسم للطلعة');live.title=t;await pubL('info',{title:t,by:live.by||myName(),oid:myId,opub:live.opubJ,t:Date.now()});await grantAll();saveTrip();tripEdit=false;render();toast('عدّلت اسم الطلعة عند الجميع')};
     $('teClose').onclick=()=>{tripEdit=false;render()};
     $('teDest').onclick=()=>{tripEdit=false;render();startPick()};
     if($('teDestX'))$('teDestX').onclick=()=>{live.dest=null;placeDest(null);pub('dest',null);render();toast('ألغيت الوجهة')}}
@@ -2001,12 +2113,12 @@ ovApply();
 render();loadNames();
 if(track.on)startGeo();
 try{if(sessionStorage.getItem('rafiq.moved')){sessionStorage.removeItem('rafiq.moved');setTimeout(()=>toast('نقلت محفوظاتك من العنوان القديم ✅ أهلاً بك في rafiqalmishwar.com',6000),900)}}catch(e){}
-{const m=String(location.hash).match(/trip=([a-z0-9]{8,16})\.([A-Za-z0-9_-]{16,32})/),saved=LSj('rafiq.trip',null);
-  if(m){(async()=>{const already=saved&&saved.room===m[1]&&myName();
-      if(!await openRoom(m[1],m[2]))return;
-      if(already){live.title=saved.title||'';live.owner=!!saved.owner;acceptTrip()}
-      else{$('jName').value=myName();$('joinModal').hidden=false;updateJoinModal()}})()}
-  else if(saved&&myName()){(async()=>{if(await openRoom(saved.room,saved.key)){live.title=saved.title||'';live.owner=!!saved.owner;acceptTrip()}})()}
+{const m=String(location.hash).match(/[#&]g=([a-z0-9]{8,16})\.([A-Za-z0-9_-]{16,32})\.([A-Za-z0-9_-]{16})/),old=/trip=[a-z0-9]{8,16}\./.test(location.hash);let saved=LSj('rafiq.trip',null);
+  if(saved&&saved.v!==3){LS.del('rafiq.trip');saved=null}
+  if(old&&!m){setTimeout(()=>toast('هذا رابط رحلة من النسخة القديمة. اطلب من صاحب الرحلة يرسل رابط جديد',8000),900);try{history.replaceState(null,'',location.pathname)}catch(e){}}
+  else if(m){(async()=>{if(saved&&saved.room===m[1]){await resumeSaved(saved);return}
+      if(!await openRoom(m[1],m[2],m[3]))return;$('jName').value=myName();$('joinModal').hidden=false;updateJoinModal()})()}
+  else if(saved){(async()=>{await resumeSaved(saved)})()}
   else if(location.hash.includes('RM1:'))importCode(decodeURIComponent(location.hash));
   else{const d=LSj('rafiq.draft',null);if(d&&Array.isArray(d.p)&&d.p.length>1){pts=d.p.map(p=>[+p[0],+p[1]]).filter(p=>isFinite(p[0])&&isFinite(p[1]));mname=String(d.n||'').slice(0,60);mode=d.m==='line'?'line':d.m==='car'?'car':'walk';update()}}}
 setInterval(()=>{if(!$('joinModal').hidden)updateJoinModal()},2000);
@@ -2403,5 +2515,97 @@ body{font-size:15.5px;letter-spacing:0}
 .locfab .fab{border-radius:50%!important;border:1px solid rgba(255,255,255,.1)!important;background:rgba(15,22,48,.9)!important;color:#F2EEE6!important;box-shadow:0 4px 14px rgba(8,12,30,.3)!important}
 @media (min-width:900px){.leaflet-control-zoom{display:none}.locfab .fab{width:44px!important;height:44px!important}}
 </style>
+
+<style>
+.reqs{display:grid;gap:8px;padding:12px;border-radius:16px;background:rgba(110,155,255,.1);border:1px solid rgba(110,155,255,.35)}
+.reqh{font:700 15px Tajawal,sans-serif}.reqh b{display:inline-grid;place-items:center;min-width:22px;height:22px;border-radius:11px;background:#6E9BFF;color:#fff;font-size:12px;margin-inline-start:4px}
+.reqi{display:grid;grid-template-columns:auto 1fr auto auto;gap:8px;align-items:center}
+.reqn{display:grid;min-width:0}.reqn b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.reqn small{color:var(--mut);font-size:12px}
+.btn.sm{min-height:36px;padding:0 12px;font-size:13.5px}
+.rmb{color:#FF6B7D!important}.rmb.sure{background:#D7263D!important;color:#fff!important;width:auto!important;padding:0 10px;font:700 12px Tajawal,sans-serif}
+.mem.off{opacity:.75}
+.waitb{display:flex;gap:14px;align-items:flex-start;padding:16px;border-radius:16px;background:var(--night2,#18213F);border:1px solid var(--line)}
+.waitb p{margin:6px 0 0;color:var(--mut);font-size:14px;line-height:1.6}
+.spin{flex:none;width:28px;height:28px;border-radius:50%;border:3px solid rgba(242,181,68,.25);border-top-color:#F2B544;animation:spin 1s linear infinite;margin-top:2px}
+@keyframes spin{to{transform:rotate(360deg)}}
+</style>
+
+<style>
+/* ═══════════ مزيج قوقل ماب + لمسة رفيق ═══════════
+   أسطح بيضاء نظيفة وظلال خفيفة مثل قوقل ماب، والذهبي للأزرار الأساسية والمختار، والسدو خيط رفيع فوق اللوحة بس */
+.card,.top,.ovbar,.fabs,.locfab,.lay,.toast,.gbar,.mwx,.modal{--bg:#fff;--solid:#fff;--glass:rgba(255,255,255,.97);--ink:#1F1F1F;--mut:#5F6368;--line:#E3E5E8;--chip:#F1F3F4;--night:#fff;--night2:#F6F7F9;--night3:#ECEEF1;--acc:#C98A1E;--acc2:#E9A93A;--grn:#188038;color:var(--ink)}
+:root{--gold:#E9A93A;--goldT:#FDF3DF;--gshadow:0 1px 2px rgba(60,64,67,.3),0 1px 3px 1px rgba(60,64,67,.15);--gshadow2:0 2px 6px 2px rgba(60,64,67,.15),0 1px 2px rgba(60,64,67,.3)}
+/* اللوحة */
+.card{background:#fff!important;box-shadow:0 -1px 3px rgba(60,64,67,.2),0 -4px 18px rgba(60,64,67,.12)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+.card::before{height:4px!important;opacity:.85}
+.grab span{background:#DADCE0!important}
+.hgreet{color:#B07714!important}.ttl,.ttl2{color:#1F1F1F}
+/* البحث: كبسولة بيضاء مثل قوقل */
+.search{background:#fff!important;border:0!important;box-shadow:var(--gshadow2)!important}
+.search::after{display:none!important}
+.search input{color:#1F1F1F!important}.search input::placeholder{color:#70757A!important}
+.search>button:not(.mic){color:#5F6368!important}.search .mic{color:#B07714!important}
+.res{background:#fff!important;color:#1F1F1F!important;border:0!important;box-shadow:var(--gshadow2)!important}
+.res button{color:#1F1F1F}.res small{color:#5F6368}
+.aich .ansh{background:#fff!important;box-shadow:0 -14px 0 #fff,0 6px 10px -6px rgba(60,64,67,.25)!important;color:#1F1F1F}
+.aia{background:#F6F7F9!important;color:#1F1F1F}.aiu{background:var(--gold)!important;color:#1F1406!important}
+.ansl button,.askx button{background:#fff!important;border:1px solid #DADCE0!important;color:#1F1F1F!important}
+/* شرائح الطبقات: بيضاء، والمختارة ذهبية فاتحة */
+.ovc{background:#fff!important;color:#3C4043!important;border:1px solid #fff!important;box-shadow:var(--gshadow)!important}
+.ovc.on{background:var(--goldT)!important;color:#7A4E00!important;border-color:#F0C46A!important}
+.ovc.add{background:#D7263D!important;color:#fff!important;border-color:#D7263D!important}
+.ovc.tm{background:#E8F0FE!important;color:#1A56C4!important}
+.ovlg{background:#fff!important;border:0!important;box-shadow:var(--gshadow)!important}.ovlg small{color:#5F6368!important}
+/* أزرار الخريطة: بيضاء مدوّرة */
+.fabs{background:#fff!important;border:0!important;box-shadow:var(--gshadow2)!important}
+.fabs .fab{color:#5F6368!important;border-color:#F1F3F4!important;background:transparent!important}
+.locfab .fab{background:#fff!important;color:#B07714!important;border:0!important;box-shadow:var(--gshadow2)!important}
+.mwx{background:#fff!important;color:#1F1F1F!important;border:0!important;box-shadow:var(--gshadow)!important}
+.msos{box-shadow:var(--gshadow2)!important}
+.leaflet-control-zoom a{background:#fff!important;color:#5F6368!important;border-color:#F1F3F4!important}
+.lay{background:#fff!important;color:#1F1F1F!important;box-shadow:var(--gshadow2)!important;border:0!important}
+.tile{background:#fff!important;color:#1F1F1F!important;border:1px solid #E3E5E8!important}.tile[aria-pressed=true]{border-color:var(--gold)!important;box-shadow:0 0 0 3px rgba(233,169,58,.25)!important}
+#toast,.toast{background:#323232!important;color:#fff!important;border:0!important;box-shadow:var(--gshadow2)!important}
+/* محتوى اللوحة */
+.qa{background:#fff!important;border:1px solid #E3E5E8!important;color:#1F1F1F!important}
+.qa .qi{background:color-mix(in srgb,var(--t) 14%,#fff)!important;color:color-mix(in srgb,var(--t) 80%,#000)!important}
+.t-red{--t:#D7263D}
+.wxchip{background:#fff!important;border:1px solid #E3E5E8!important;color:#1F1F1F!important}
+.shb{background:var(--goldT)!important;border-color:#F0C46A!important;color:#8A5A00!important}
+.btn{background:#fff;border:1px solid #DADCE0;color:#1F1F1F}
+.btn.pri,.btn.grn{background:var(--gold)!important;color:#1F1406!important;box-shadow:none!important}
+.btn.ghost{background:transparent;border-color:#DADCE0}
+.btn.danger,.tb.danger,.rmb{color:#C5221F!important}
+.ib{background:#F1F3F4;color:#3C4043;border:0}.ib.sm{background:#F1F3F4}
+.in{background:#fff!important;color:#1F1F1F!important;border:1px solid #DADCE0!important}.in::placeholder{color:#80868B}
+.in:focus{border-color:var(--gold)!important;box-shadow:0 0 0 3px rgba(233,169,58,.22)!important}
+.modes,.rbox{background:#F1F3F4!important}.modes button{color:#3C4043}
+.modes button[aria-pressed=true],.seg button[aria-pressed=true]{background:#fff!important;color:#1F1F1F!important;box-shadow:var(--gshadow)!important}
+.tb{background:#fff!important;border:1px solid #E3E5E8!important;color:#1F1F1F!important}.tb.more1{color:#B07714!important}
+.tedit .tb.warn{color:#B06000!important}.tedit .tb.on{color:#B07714!important;border-color:var(--gold)!important}
+.item,.rc,.empty,.clean,.lastr{background:#fff!important;border:1px solid #E3E5E8!important}
+.rc.on{border-color:var(--gold)!important;box-shadow:0 0 0 3px rgba(233,169,58,.2)!important}.rc.on .rcn{background:var(--gold)!important;color:#1F1406}
+.rrec{background:#E6F4EA!important;border-color:#CEEAD6!important;color:#0D652D!important}
+.rtags em{background:#E6F4EA!important;color:#137333!important}
+.mtime{background:#E6F4EA!important;color:#137333!important}
+.wxb{background:linear-gradient(160deg,#EEF4FF,#F8FAFF)!important;border:1px solid #DCE6FA!important;color:#1F1F1F}
+.wxr span,.wxt li{background:#fff!important}
+.btn.drvgo{background:#1A73E8!important;border:0!important;color:#fff!important}
+.reqs{background:#E8F0FE;border-color:#C6DAFC}.waitb,.tform{background:#F6F7F9!important}
+.mcard.inst{background:#fff!important;color:#1F1F1F!important;border:0!important;--ink:#1F1F1F;--mut:#5F6368}
+.insth p,.insts{color:#5F6368!important}.instl li{background:#F6F7F9!important;border-color:#E3E5E8!important;color:#1F1F1F}
+.instb .btn.ghost{color:#3C4043!important;border-color:#DADCE0!important}
+.hinst #hInst{background:var(--goldT)!important;color:#1F1F1F!important;border-color:#F0C46A!important}.hinst #hInst b{color:#8A5A00!important}.hinst #hInst small{color:#5F6368!important}
+.mem .n{color:#1F1F1F}.mem .m{color:#5F6368}
+.status{color:#5F6368}
+.galr span,.chk{color:#3C4043}
+.tnote{color:#5F6368}
+/* الجوال: شريط الاختصارات الأبيض */
+@media (max-width:899px){
+  body[data-view="home"] #card:not(.open) .q4 .qa{background:#fff!important;border:1px solid #DADCE0!important;box-shadow:none!important}
+  .search .brand{box-shadow:none!important}
+}
+</style>
+<style>.hhead .wxchip small{display:none}.hhead .hright{gap:5px!important}@media (min-width:900px){.hhead .ttl{font-size:20px!important}.hhead .wxchip{padding:0 8px!important}}</style>
 </body>
 </html>
