@@ -1600,6 +1600,12 @@ $('jNo').onclick=()=>{$('joinModal').hidden=true;closeRoom();setView('home')};
 let tripEdit=false,tripSure='',rmSure='';
 let view='home',prevView='home',menuOpen=false,lastRefresh=0,refreshT=null;
 const wiz={title:'',dest:null};
+// «مع الربع»: ضغطة وحدة تبدأ المشاركة. بدون اسم للرحلة وبدون وجهة (تقدر تحددها بعدين إذا تبي)
+let shareBusy=false;
+async function startShare(){if(live.joined&&live.owner)return setView('w3',true);if(shareBusy)return;
+  if(!myName())return setView('w0',true);
+  shareBusy=true;wiz.title='رحلة '+myName();wiz.dest=null;
+  try{if(await createTrip())setView('w3',true);else toast('ما قدرت أبدأ المشاركة، جرّب مرة ثانية')}finally{shareBusy=false}}
 function setView(v,open){if(document.body.classList.contains('asking')){$('res').hidden=true;askMode(false)}if(v!==view&&(v==='back'||v==='measure'||v==='saved'))prevView=(view==='back'||view==='measure'||view==='saved')?prevView:view;
   if(view==='measure'&&v!=='measure'){/* نخلي القياس ظاهر على الخريطة */}
   view=v;menuOpen=false;tripEdit=false;tripSure='';render();if(open!==undefined)card.classList.toggle('open',!!open)}
@@ -1635,7 +1641,7 @@ home:{html(){const saved=LSj('rafiq.trip',null);
   if($('hInst'))$('hInst').onclick=openInstall;if($('hInstX'))$('hInstX').onclick=()=>{LS.set('rafiq.instx','1');render()};
   if($('hForget'))$('hForget').onclick=e=>{const b=e.currentTarget;if(!b.dataset.sure){b.dataset.sure=1;b.classList.add('sure');toast('اضغط 🗑 مرة ثانية عشان تحذف الطلعة من جهازك');setTimeout(()=>{delete b.dataset.sure;b.classList.remove('sure')},5000);return}LS.del('rafiq.trip');render();toast('حذفت الطلعة من جهازك')};
   if($('hResume'))$('hResume').onclick=async()=>{const s=LSj('rafiq.trip',null);if(!s)return;if(!await resumeSaved(s)){LS.del('rafiq.trip');render();toast('ما قدرت أرجع للرحلة')}};
-  $('hNew').onclick=()=>{wiz.title='';wiz.dest=null;setView('w1',true)};
+  $('hNew').onclick=()=>startShare();
   $('hTrack').onclick=()=>{if(track.on){stopTrack();render()}else{startTrack();render()}};
   $('hMeasure').onclick=()=>setView('measure',false);
   $('hSaved').onclick=()=>setView('saved',true);$('hOff').onclick=()=>setView('offline',true);$('hSos').onclick=()=>{startGeo();setView('sos',true)};
@@ -1668,9 +1674,15 @@ w2:{html(){const D=wiz.dest;return`<div class="v">${steps(2)}
   $('wNext2').onclick=next;if($('wSkip'))$('wSkip').onclick=next;
   async function next(){const b=$('wNext2');b.disabled=true;b.textContent='لحظة…';if(await createTrip())setView('w3',true);else setView('w2')}}},
 
-w3:{html(){return`<div class="v">${steps(3)}
-    <h2 class="ttl">ادعُ الربع</h2>
-    <p class="sub">اختر الأشخاص من جوالك. أول ما يفتحون الرابط ويضغطون «موافق» يظهرون على الخريطة.</p>
+w0:{html(){return`<div class="v">
+    <h2 class="ttl">وش اسمك؟</h2><p class="sub">عشان يعرفك الربع على الخريطة.</p>
+    <input class="in lg" id="w0Name" maxlength="24" placeholder="اكتب اسمك" autocomplete="nickname">
+    <button class="btn pri big" id="w0Go">${ico('users')}ابدأ المشاركة</button><button class="btn ghost" id="w0X">رجوع</button></div>`},
+ bind(){setTimeout(()=>$('w0Name')&&$('w0Name').focus(),80);const go=()=>{const v=$('w0Name').value.trim();if(!v)return toast('اكتب اسمك');LS.set('rafiq.name',v.slice(0,24));startShare()};
+  $('w0Go').onclick=go;$('w0Name').onkeydown=e=>{if(e.key==='Enter')go()};$('w0X').onclick=()=>setView('home')}},
+w3:{html(){return`<div class="v">
+    <h2 class="ttl">موقعك صار مباشر ✅</h2>
+    <p class="sub">أرسل الرابط للي تبيهم. كل واحد يفتحه يطلب الانضمام، وأنت تقبل أو ترفض.</p>
     <button class="btn pri big" id="wShare">${ico('share')}أرسل الدعوة</button>
     <div class="grid2"><button class="btn" id="wWa">${ico('chat')}واتساب</button><button class="btn" id="wCopy">${ico('copy')}نسخ الرابط</button></div>
     <button class="btn grn big" id="wGo">${ico('check')}ابدأ الرحلة</button></div>`},
@@ -1713,7 +1725,7 @@ trip:{html(){const D=live.dest,n=live.members.size+1,st={on:'مباشر',wait:'�
     ${live.owner&&live.reqs.size?`<div class="reqs"><div class="reqh">🙋 طلبات الانضمام <b>${live.reqs.size}</b></div>${[...live.reqs].sort((a,b)=>a[1].t-b[1].t).map(([id,r])=>`<div class="reqi"><div class="av" style="--c:#6E9BFF">${esc(r.n[0]||'؟')}</div><div class="reqn"><b>${esc(r.n)}</b><small>${ago(r.t)}</small></div><button class="btn pri sm" data-ok="${esc(id)}">${ico('check')}قبول</button><button class="btn ghost sm" data-no="${esc(id)}">رفض</button></div>`).join('')}</div>`:''}
     ${sosN?`<div class="strip" style="border-color:#e2483d;background:color-mix(in srgb,#e2483d 16%,transparent)"><span class="ic" style="background:#e2483d">${ico('alert')}</span><span class="tx"><b style="font-size:18px">${esc(list.filter(m=>m.s).map(m=>m.n).join('، '))} يطلب مساعدة</b><small>اضغط «الربع» وشوف مكانه</small></span></div>`:''}
     ${D?`<button class="strip" id="tDest"><span class="ic">${ico('flag')}</span><span class="tx"><small>باقي للوجهة · ${esc(D.n)}</small><b>${myPos?fmtDh(hav(myPos,[D.la,D.ln])):'…'}</b><small>${myPos?bearing(myPos,[D.la,D.ln])+' · تقريباً '+fmtT(hav(myPos,[D.la,D.ln])*1.25/WALK)+' مشي':'جاري تحديد موقعك'}</small></span><span class="go">${ico('nav')}دلّني</span></button>`
-       :`<button class="btn grn big" id="tSetDest">${ico('flag')}حدد وجهة الرحلة</button>`}
+       :`<button class="btn ghost sm" id="tSetDest" style="justify-self:start">${ico('flag')}أضف وجهة (اختياري)</button>`}
     <div class="grid3">
       <button class="act ${card.classList.contains('open')?'on':''}" id="tPeople">${ico('users')}الربع (${n})</button>
       <button class="act" id="tInvite">${ico('share')}ادعُ أحد</button>
