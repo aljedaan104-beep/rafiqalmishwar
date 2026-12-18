@@ -495,7 +495,8 @@ const myName=()=>LS.get('rafiq.name','');
 // ================= البطاقة السفلية =================
 const card=$('card');
 new ResizeObserver(()=>document.documentElement.style.setProperty('--ch',(wide()||document.body.classList.contains('asking')?0:card.offsetHeight)+'px')).observe(card);
-$('grab').onclick=()=>card.classList.toggle('open');
+const isMob=()=>innerWidth<900;
+$('grab').onclick=()=>{if(isMob()&&view==='home')return card.classList.remove('open');card.classList.toggle('open')};
 $('mWx').onclick=()=>{if(view!=='home')setView('home');wxOpen()};
 $('mSos').onclick=()=>{startGeo();setView('sos',true)};
 
@@ -833,7 +834,7 @@ function wxHtml(w,where,ll){const now=Date.now(),x=wxAt(w,now);if(!x)return'';
 async function paintWx(){const el=$('wxBox');if(!el)return;const[ll,where]=wxSpot(),my=++wxTok,[w]=await wxGet([ll]);if(my!==wxTok)return;
   wxLast=w?wxHtml(w,where,ll):'';const x=w&&wxAt(w,Date.now());wxMini=x?`<i>${wxIc(x)}</i><b class="num">${Math.round(x.tmp)}°</b>${x.pp>=30?`<small>💧${x.pp}%</small>`:''}`:'';
   const e=$('wxBox');if(e){e.innerHTML=wxLast;e.hidden=!wxLast}const c=$('hWx');if(c&&wxMini){c.outerHTML=`<button class="wxchip" id="hWx" aria-label="الطقس">${wxMini}</button>`;$('hWx').onclick=wxOpen}{const m=$('mWx');if(m){m.innerHTML=wxMini||'';m.hidden=!wxMini}}}
-function wxOpen(){card.classList.add('open');setTimeout(()=>{const b=$('wxBox');b&&b.scrollIntoView({behavior:'smooth',block:'center'})},60)}
+function wxOpen(){if(isMob())return setView('wx',true);card.classList.add('open');setTimeout(()=>{const b=$('wxBox');b&&b.scrollIntoView({behavior:'smooth',block:'center'})},60)}
 // ---- الطقس والصلاة على امتداد الطريق (بطاقة المشوار) ----
 function jStops(r){const st=jc.stations;if(!st)return null;return[{n:st.a,f:0,s:'a',p:pts[0]},...st.list,{n:st.b,f:1,s:'b',p:pts[pts.length-1]}]}
 async function jWx(my){const s=jStops(jRoute());if(!s)return;const ws=await wxGet(s.map(x=>x.p));if(my!==jc.tok)return;jc.wx=ws;jPaint()}
@@ -1608,7 +1609,7 @@ async function startShare(){if(live.joined&&live.owner)return setView('w3',true)
   try{if(await createTrip())setView('w3',true);else toast('ما قدرت أبدأ المشاركة، جرّب مرة ثانية')}finally{shareBusy=false}}
 function setView(v,open){if(document.body.classList.contains('asking')){$('res').hidden=true;askMode(false)}if(v!==view&&(v==='back'||v==='measure'||v==='saved'))prevView=(view==='back'||view==='measure'||view==='saved')?prevView:view;
   if(view==='measure'&&v!=='measure'){/* نخلي القياس ظاهر على الخريطة */}
-  view=v;menuOpen=false;tripEdit=false;tripSure='';render();if(open!==undefined)card.classList.toggle('open',!!open)}
+  view=v;menuOpen=false;tripEdit=false;tripSure='';render();if(open!==undefined)card.classList.toggle('open',!!open);if(v==='home'&&isMob())card.classList.remove('open')}
 function goBack(){setView(live.joined?'trip':prevView==='trip'&&!live.joined?'home':prevView)}
 function refresh(soon){if(typing())return;if(!['home','trip','back'].includes(view))return;
   const now=Date.now();if(now-lastRefresh>1500){lastRefresh=now;render()}else{clearTimeout(refreshT);refreshT=setTimeout(()=>{lastRefresh=Date.now();if(!typing())render()},soon?300:1500)}}
@@ -1625,6 +1626,7 @@ home:{html(){const saved=LSj('rafiq.trip',null);
     <button class="cta" id="hNew"><span class="ctai">${ico('users')}</span><span class="ctat"><b>ابدأ رحلة مع الربع</b><small>ادعُ ربعك برابط وشوفوا مواقع بعض مباشرة</small></span><span class="ctaa" aria-hidden="true">‹</span></button>
     <div class="qgrid q4">
       <button class="qa t-red qpeek" id="hNewP"><span class="qi">${ico('users')}</span><b>مع الربع</b><small>رحلة جماعية</small></button>
+      <button class="qa t-amber qpeek" id="hShareP"><span class="qi">${ico('share')}</span><b>شارك التطبيق</b><small>للقروبات</small></button>
       <button class="qa t-teal" id="hMeasure"><span class="qi">${ico('ruler')}</span><b>طريق ومسافة</b><small>الوقت والزحمة وساهر</small></button>
       <button class="qa ${track.on?'t-red on':'t-green'}" id="hTrack"><span class="qi">${track.on?'<i class="stopsq"></i>':ico('home')}</span><b>${track.on?'أوقف التسجيل':'سجّل مساري'}</b><small>${track.on?'مسارك يتسجّل الحين':'عشان ترجع بأمان'}</small></button>
       <button class="qa t-amber" id="hSaved"><span class="qi">${ico('save')}</span><b>محفوظاتي</b><small>${nSaved?nSaved+' مسار محفوظ':'مساراتك المحفوظة'}</small></button>
@@ -1638,6 +1640,7 @@ home:{html(){const saved=LSj('rafiq.trip',null);
  bind(){
   $('hShare').onclick=shareApp;
   if($('hNewP'))$('hNewP').onclick=()=>$('hNew').click();
+  if($('hShareP'))$('hShareP').onclick=shareApp;
   if($('hInst'))$('hInst').onclick=openInstall;if($('hInstX'))$('hInstX').onclick=()=>{LS.set('rafiq.instx','1');render()};
   if($('hForget'))$('hForget').onclick=e=>{const b=e.currentTarget;if(!b.dataset.sure){b.dataset.sure=1;b.classList.add('sure');toast('اضغط 🗑 مرة ثانية عشان تحذف الطلعة من جهازك');setTimeout(()=>{delete b.dataset.sure;b.classList.remove('sure')},5000);return}LS.del('rafiq.trip');render();toast('حذفت الطلعة من جهازك')};
   if($('hResume'))$('hResume').onclick=async()=>{const s=LSj('rafiq.trip',null);if(!s)return;if(!await resumeSaved(s)){LS.del('rafiq.trip');render();toast('ما قدرت أرجع للرحلة')}};
@@ -1674,6 +1677,10 @@ w2:{html(){const D=wiz.dest;return`<div class="v">${steps(2)}
   $('wNext2').onclick=next;if($('wSkip'))$('wSkip').onclick=next;
   async function next(){const b=$('wNext2');b.disabled=true;b.textContent='لحظة…';if(await createTrip())setView('w3',true);else setView('w2')}}},
 
+wx:{html(){return`<div class="v">
+    <div class="thead"><div class="ttl2">الطقس</div><button class="ib" id="wxClose" aria-label="إغلاق">${ico('x')}</button></div>
+    <div class="wxb" id="wxBox"${wxLast?'':' hidden'}>${wxLast}</div>${wxLast?'':'<div class="empty">جاري تحميل الطقس…</div>'}</div>`},
+ bind(){$('wxClose').onclick=()=>setView('home')}},
 w0:{html(){return`<div class="v">
     <h2 class="ttl">وش اسمك؟</h2><p class="sub">عشان يعرفك الربع على الخريطة.</p>
     <input class="in lg" id="w0Name" maxlength="24" placeholder="اكتب اسمك" autocomplete="nickname">
@@ -2484,7 +2491,7 @@ body{font-size:15.5px;letter-spacing:0}
   #toast{top:calc(max(8px,env(safe-area-inset-top)) + var(--sb) + var(--chips) + 44px)!important;inset-inline-start:60px!important;inset-inline-end:10px!important;font-size:14px;padding:9px 12px}
   /* اللوحة: شريط صغير في الرئيسية، ينفتح بالسحب أو الضغط */
   .card{padding-inline:12px!important}
-  body[data-view="home"] #card:not(.open) .v.home>:not(.qgrid):not(.hres):not(.back){display:none!important}
+  body[data-view="home"] #card:not(.open) .v.home>:not(.qgrid):not(.hres):not(.back):not(.hinst){display:none!important}
   body[data-view="home"] #card:not(.open) .v.home{gap:8px!important}
   body[data-view="home"] #card:not(.open) .qgrid.q4{display:flex!important;gap:8px!important;overflow-x:auto;scrollbar-width:none;margin-inline:-12px;padding:0 12px 2px}
   body[data-view="home"] #card:not(.open) .qgrid.q4::-webkit-scrollbar{display:none}
@@ -2619,5 +2626,17 @@ body{font-size:15.5px;letter-spacing:0}
 }
 </style>
 <style>.hhead .wxchip small{display:none}.hhead .hright{gap:5px!important}@media (min-width:900px){.hhead .ttl{font-size:20px!important}.hhead .wxchip{padding:0 8px!important}}</style>
+
+<style>
+/* الجوال: الرئيسية شريط اختصارات بس، بدون لوحة مفتوحة وبدون أزرار فوق */
+@media (max-width:899px){
+  body[data-view="home"] #card .grab{display:none}
+  body[data-view="home"] #card{padding-top:10px!important}
+  body[data-view="home"] #card.open .v.home>:not(.qgrid):not(.hres):not(.back):not(.hinst){display:none!important}
+  body[data-view="home"] #card .hinst{display:grid!important}
+  body[data-view="home"] #card .qpeek{display:flex!important}
+  #hShareP{order:9}
+}
+</style>
 </body>
 </html>
