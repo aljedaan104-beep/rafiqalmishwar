@@ -2661,5 +2661,18 @@ body{font-size:15.5px;letter-spacing:0}
 }
 </style>
 <style>#hShareP{order:9}</style>
+<style>
+/* الشاشات العريضة: الاختصارات عمود ضيق تحت البحث عشان تكبر الخريطة */
+@media (min-width:900px){
+  body[data-view="home"] #card{width:auto!important;min-width:0!important;max-width:230px!important;padding:8px!important}
+  body[data-view="home"] #card .qgrid.q4{flex-direction:column!important;flex-wrap:nowrap!important;gap:6px!important}
+  body[data-view="home"] #card .q4 .qa{width:100%;justify-content:flex-start}
+  body[data-view="home"] #card .hinst{grid-template-columns:1fr auto!important;gap:4px!important}
+  body[data-view="home"] #card .hinst #hInst{padding:6px 10px!important;font-size:13px!important;border-radius:19px!important}
+  body[data-view="home"] #card .hinst #hInst small{display:none}
+  body[data-view="home"] #card .hinst .ib{width:30px;height:30px}
+  body[data-view="home"] #card .hres .btn{font-size:13px;min-height:38px}
+}
+</style>
 </body>
 </html>
