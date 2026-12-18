@@ -495,7 +495,7 @@ const myName=()=>LS.get('rafiq.name','');
 // ================= البطاقة السفلية =================
 const card=$('card');
 new ResizeObserver(()=>document.documentElement.style.setProperty('--ch',(wide()||document.body.classList.contains('asking')?0:card.offsetHeight)+'px')).observe(card);
-const isMob=()=>innerWidth<900;
+const isMob=()=>true; // الرئيسية صارت شريط اختصارات في كل الشاشات
 $('grab').onclick=()=>{if(isMob()&&view==='home')return card.classList.remove('open');card.classList.toggle('open')};
 $('mWx').onclick=()=>{if(view!=='home')setView('home');wxOpen()};
 $('mSos').onclick=()=>{startGeo();setView('sos',true)};
@@ -2638,5 +2638,28 @@ body{font-size:15.5px;letter-spacing:0}
   #hShareP{order:9}
 }
 </style>
+
+<style>
+/* الكمبيوتر: نفس فكرة الجوال، الرئيسية شريط اختصارات صغير تحت البحث، والطقس وSOS على الخريطة */
+@media (min-width:900px){
+  body[data-view="home"] #card .grab{display:none}
+  body[data-view="home"] #card{padding:12px!important}
+  body[data-view="home"] #card .v.home>:not(.qgrid):not(.hres):not(.back):not(.hinst){display:none!important}
+  body[data-view="home"] #card .v.home{gap:8px!important}
+  body[data-view="home"] #card .qgrid.q4{display:flex!important;flex-wrap:wrap;gap:8px!important}
+  body[data-view="home"] #card .q4 .qa{flex:none;display:flex!important;flex-direction:row;align-items:center;gap:6px!important;padding:0 12px 0 10px!important;height:38px;min-height:0!important;border-radius:19px!important;background:#fff!important;border:1px solid #DADCE0!important;box-shadow:none!important}
+  body[data-view="home"] #card .q4 .qa .qi{width:26px!important;height:26px!important;border-radius:50%!important}
+  body[data-view="home"] #card .q4 .qa .qi .i{width:15px;height:15px}
+  body[data-view="home"] #card .q4 .qa b{font-size:13px!important;white-space:nowrap}
+  body[data-view="home"] #card .q4 .qa small{display:none}
+  body[data-view="home"] #card .qpeek{display:flex!important}
+  body[data-view="home"] #card #cMore,body[data-view="home"] #card::before{display:none!important}
+  .mwx{display:flex;align-items:center;gap:4px;position:fixed;z-index:1050;top:64px;inset-inline-end:16px;height:36px;padding:0 12px;border-radius:18px;font:700 15px "Readex Pro",sans-serif;cursor:pointer}
+  .mwx[hidden]{display:none}.mwx small{display:none}.mwx i{font-style:normal}
+  .msos{display:grid;place-items:center;position:fixed;z-index:1050;bottom:24px;inset-inline-end:72px;width:44px;height:44px;border-radius:50%;border:2px solid #fff;background:#D7263D;color:#fff;font:800 11px "Readex Pro",sans-serif;cursor:pointer}
+  body:not([data-view="home"]) :is(.msos,.mwx){display:none}
+}
+</style>
+<style>#hShareP{order:9}</style>
 </body>
 </html>
