@@ -2674,5 +2674,20 @@ body{font-size:15.5px;letter-spacing:0}
   body[data-view="home"] #card .hres .btn{font-size:13px;min-height:38px}
 }
 </style>
+
+<style>
+/* الجوال: الاختصارات عمود ضيق تحت يمين بدل الشريط العريض، عشان تتسع الخريطة */
+@media (max-width:899px){
+  body[data-view="home"] #card{inset-inline-end:auto!important;inset-inline-start:10px!important;bottom:calc(10px + env(safe-area-inset-bottom))!important;width:auto!important;max-width:200px!important;border-radius:20px!important;padding:8px!important;box-shadow:0 2px 10px rgba(60,64,67,.25)!important}
+  body[data-view="home"] #card:not(.open) .qgrid.q4{flex-direction:column!important;overflow:visible!important;margin:0!important;padding:0!important;gap:6px!important}
+  body[data-view="home"] #card:not(.open) .q4 .qa{width:100%;justify-content:flex-start;height:38px}
+  body[data-view="home"] #card .hinst{grid-template-columns:1fr auto!important;gap:4px!important}
+  body[data-view="home"] #card .hinst #hInst{padding:6px 10px!important;font-size:13px!important;border-radius:19px!important}
+  body[data-view="home"] #card .hinst #hInst small{display:none}
+  body[data-view="home"] #card .hinst .ib{width:30px;height:30px}
+  body[data-view="home"] #card .hres .btn{font-size:13px;min-height:38px}
+  body[data-view="home"] .msos{bottom:calc(16px + env(safe-area-inset-bottom))!important}
+}
+</style>
 </body>
 </html>
