@@ -1576,7 +1576,7 @@ async function openRoom(room,keyStr,fp){
 async function ensureMyKey(saved){if(saved&&saved.priv&&saved.me){live.priv=await impPriv(saved.priv);live.meJ=saved.me;live.privJ=saved.priv;return}
   const kp=await newPair();const pj=await expJ(kp.privateKey),pb=await expJ(kp.publicKey);live.privJ=pj;live.priv=await impPriv(pj);live.meJ={x:pb.x,y:pb.y}}
 function acceptTrip(){live.joined=true;saveTrip();try{history.replaceState(null,'','#g='+live.room+'.'+live.keyStr+'.'+live.fp)}catch(e){}
-  startGeo();startTrack(true);maybeSend(true);setView('trip');
+  startGeo();maybeSend(true);setView('trip');
   const vis=[...live.members.values()].map(m=>[m.la,m.ln]);if(live.dest)vis.push([live.dest.la,live.dest.ln]);if(myPos)vis.push(myPos);
   if(vis.length>1)map.fitBounds(L.latLngBounds(vis).pad(.25))}
 // طلب الانضمام: يوصل لصاحب الرحلة، وننتظر موافقته
@@ -1612,7 +1612,7 @@ async function createTrip(){const room=rnd(10),key=b64u(crypto.getRandomValues(n
   pubL('info',{title:live.title,by:live.by,oid:myId,opub:live.meJ,t:Date.now()});
   if(wiz.dest){live.dest={...wiz.dest,by:myName(),from:myId,t:Date.now()};placeDest(live.dest);pub('dest',live.dest)}
   live.joined=true;saveTrip();try{history.replaceState(null,'','#g='+room+'.'+key+'.'+fp)}catch(e){}
-  startGeo();startTrack(true);return true}
+  startGeo();return true}
 // استكمال رحلة محفوظة بعد إعادة فتح التطبيق
 async function resumeSaved(s){if(!s||s.v!==3)return false;if(!await openRoom(s.room,s.key,s.fp))return false;
   live.title=s.title||'';live.owner=!!s.owner;await ensureMyKey(s);
