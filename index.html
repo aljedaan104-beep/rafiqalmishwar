@@ -613,6 +613,8 @@ $('fLoc').onclick=locate;
 
 // ================= تسجيل المسار للرجوع الآمن =================
 let track=LSj('rafiq.track',{on:false,pts:[]});if(!Array.isArray(track.pts))track={on:false,pts:[]};
+// زر «سجّل مساري» انشال: نوقف أي تسجيل شغّال من قبل مرة وحدة بس
+try{if(!localStorage.getItem('rafiq.trk0')){localStorage.setItem('rafiq.trk0','1');if(track.on){track.on=false;localStorage.setItem('rafiq.track',JSON.stringify(track))}}}catch(e){}
 let trackLine=null,startMk=null,trackSaveT=0;
 const homeIcon=()=>L.divIcon({className:'',html:'<div class="homemk"><span>البداية</span><b><svg viewBox="0 0 24 24"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/></svg></b></div>',iconSize:null,iconAnchor:[0,0]});
 function drawTrack(){const ll=track.pts.map(p=>[p[0],p[1]]);
@@ -1660,7 +1662,6 @@ home:{html(){const saved=LSj('rafiq.trip',null);
       <button class="qa t-red qpeek" id="hNewP"><span class="qi">${ico('users')}</span><b>مع الربع</b><small>رحلة جماعية</small></button>
       <button class="qa t-amber qpeek" id="hShareP"><span class="qi">${ico('share')}</span><b>شارك التطبيق</b><small>للقروبات</small></button>
       <button class="qa t-teal" id="hMeasure"><span class="qi">${ico('ruler')}</span><b>طريق ومسافة</b><small>الوقت والزحمة وساهر</small></button>
-      <button class="qa ${track.on?'t-red on':'t-green'}" id="hTrack"><span class="qi">${track.on?'<i class="stopsq"></i>':ico('home')}</span><b>${track.on?'أوقف التسجيل':'سجّل مساري'}</b><small>${track.on?'مسارك يتسجّل الحين':'عشان ترجع بأمان'}</small></button>
       <button class="qa t-amber" id="hSaved"><span class="qi">${ico('save')}</span><b>محفوظاتي</b><small>${nSaved?nSaved+' مسار محفوظ':'مساراتك المحفوظة'}</small></button>
       <button class="qa t-blue" id="hOff"><span class="qi">${ico('layers')}</span><b>خرائط بدون نت</b><small>${offAreas.length?offAreas.length+' منطقة محفوظة':'للبر بدون تغطية'}</small></button>
     </div>
@@ -1677,7 +1678,7 @@ home:{html(){const saved=LSj('rafiq.trip',null);
   if($('hForget'))$('hForget').onclick=e=>{const b=e.currentTarget;if(!b.dataset.sure){b.dataset.sure=1;b.classList.add('sure');toast('اضغط 🗑 مرة ثانية عشان تحذف الطلعة من جهازك');setTimeout(()=>{delete b.dataset.sure;b.classList.remove('sure')},5000);return}LS.del('rafiq.trip');render();toast('حذفت الطلعة من جهازك')};
   if($('hResume'))$('hResume').onclick=async()=>{const s=LSj('rafiq.trip',null);if(!s)return;if(!await resumeSaved(s)){LS.del('rafiq.trip');render();toast('ما قدرت أرجع للرحلة')}};
   $('hNew').onclick=()=>startShare();
-  $('hTrack').onclick=()=>{if(track.on){stopTrack();render()}else{startTrack();render()}};
+  if($('hTrack'))$('hTrack').onclick=()=>{if(track.on){stopTrack();render()}else{startTrack();render()}};
   $('hMeasure').onclick=()=>setView('measure',false);
   $('hSaved').onclick=()=>setView('saved',true);$('hOff').onclick=()=>setView('offline',true);$('hSos').onclick=()=>{startGeo();setView('sos',true)};
   if($('hBack'))$('hBack').onclick=()=>setView('back',true);
