@@ -1508,6 +1508,7 @@ async function onMsg(topic,payload){const parts=topic.split('/'),kind=parts[3],s
       if(isNew){toast('🙋 '+n+' يطلب الانضمام للرحلة',6000);try{navigator.vibrate&&navigator.vibrate([120,80,120])}catch(e){}}
       refresh(true);return}
     if(kind==='bye'){if(!live.owner||!id||!str)return;const d=await decL(str);if(live.roster.has(id)&&d.from===id){removeFromGroup(id,true)}return}
+    if(kind==='v'){if(!str||!id||id===myId||live.state!=='member')return;const d=await dec(str);if(d&&typeof d.d==='string'&&d.d.length<220000&&Math.abs(Date.now()-(+d.t||0))<180000)wtGot(id,d);return}
     // بيانات المجموعة: نحفظ آخر نسخة، ونفكها إذا عندنا المفتاح الصحيح
     if(kind==='m'||kind==='p'||kind==='dest'){live.raw.set(topic,str);return applyRaw(topic,str)}
   }catch(e){}}
@@ -1555,6 +1556,78 @@ async function removeFromGroup(id,left){const r=live.roster.get(id);if(!r||id===
   refresh(true);toast(left?(r.n+' طلع من الرحلة'):('شلت '+r.n+' من الرحلة، وما عاد يشوف شي'))}
 
 function setStatus(s){live.status=s;refresh(true)}
+
+// ================= اللاسلكي: محادثة صوتية جماعية لأعضاء الطلعة (اضغط مطولاً وتكلم) =================
+// المايك والسماعة مقفلين افتراضياً: ما أحد ينجبر يتكلم أو يسمع. الصوت مشفّر بمفتاح المجموعة، ويوصل للي فاتحين التطبيق الحين بس، وما ينحفظ في الخادم.
+const WT={mic:false,spk:false,ctx:null,rec:null,log:[],q:[],playing:null,unread:0,open:false,MAX:10,SR:8000};
+const wtOk=()=>live.joined&&live.state==='member'&&!!live.gk;
+function wtCtx(){try{if(!WT.ctx){const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;WT.ctx=new C()}if(WT.ctx.state!=='running')WT.ctx.resume().catch(()=>{});return WT.ctx}catch(e){return null}}
+function muEnc(x){const s=Math.max(-1,Math.min(1,x));const sg=s<0?0x80:0;let m=Math.min(32635,Math.abs(s)*32767)+132;let e=7;for(let k=0x4000;!(m&k)&&e>0;k>>=1)e--;const man=(m>>(e+3))&0x0F;return ~(sg|(e<<4)|man)&0xFF}
+function muDec(u){u=~u&0xFF;const sg=u&0x80,e=(u>>4)&7,man=u&0x0F;let m=((man<<3)+132)<<e;m-=132;return(sg?-m:m)/32768}
+const b64e=u=>{let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s)};
+const b64d=s=>{const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u};
+function beep(f,ms){const c=wtCtx();if(!c)return;try{const o=c.createOscillator(),g=c.createGain();o.frequency.value=f;g.gain.value=.06;o.connect(g);g.connect(c.destination);o.start();o.stop(c.currentTime+ms/1000)}catch(e){}}
+async function wtMic(on){if(!on){WT.mic=false;return wtPaint()}
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){toast('جهازك ما يدعم المايك من المتصفح');return}
+  try{const st=await navigator.mediaDevices.getUserMedia({audio:true});st.getTracks().forEach(t=>t.stop());WT.mic=true;wtCtx();toast('🎙 المايك مفتوح: اضغط الزر مطولاً وتكلم')}
+  catch(e){WT.mic=false;toast('ما سمح الجوال للمايك. فعّله من إعدادات المتصفح للموقع',4500)}wtPaint()}
+function wtSpk(on){WT.spk=on;if(on){wtCtx();beep(880,70);WT.unread=0;toast('🔊 السماعة شغالة: بتسمع الربع')}else{WT.q=[];if(WT.playing){try{WT.playing.stop()}catch(e){}WT.playing=null}}wtPaint()}
+async function wtStart(){if(WT.rec)return;if(!WT.mic)return toast('افتح المايك أول');if(!wtOk())return;
+  const r={buf:[],sr:0,stop:false,t0:Date.now()};WT.rec=r;wtPaint();
+  try{const c=wtCtx();r.st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+    if(r.stop){r.st.getTracks().forEach(t=>t.stop());WT.rec=null;return wtPaint()}
+    r.sr=c.sampleRate;r.src=c.createMediaStreamSource(r.st);r.pr=c.createScriptProcessor(4096,1,1);
+    r.pr.onaudioprocess=e=>{if(!r.stop)r.buf.push(new Float32Array(e.inputBuffer.getChannelData(0)))};r.src.connect(r.pr);r.pr.connect(c.destination);
+    beep(1200,60);try{navigator.vibrate&&navigator.vibrate(30)}catch(e){}
+    r.tm=setTimeout(()=>wtStop(),WT.MAX*1000);r.iv=setInterval(wtPaint,250)}
+  catch(e){WT.rec=null;wtPaint();toast('تعذّر تشغيل المايك')}}
+async function wtStop(){const r=WT.rec;if(!r)return;r.stop=true;if(!r.pr){return}WT.rec=null;clearTimeout(r.tm);clearInterval(r.iv);
+  try{r.src.disconnect();r.pr.disconnect()}catch(e){}r.st.getTracks().forEach(t=>t.stop());beep(700,60);
+  const n=r.buf.reduce((a,b)=>a+b.length,0);if(n<r.sr*.4){wtPaint();return toast('اضغط مطولاً وأنت تتكلم')}
+  const all=new Float32Array(n);let o=0;for(const b of r.buf){all.set(b,o);o+=b.length}
+  const ratio=r.sr/WT.SR,len=Math.min(Math.floor(n/ratio),WT.SR*WT.MAX),u=new Uint8Array(len);
+  for(let i=0;i<len;i++){const a=Math.floor(i*ratio),b=Math.min(n,Math.floor((i+1)*ratio));let sm=0;for(let j=a;j<b;j++)sm+=all[j];u[i]=muEnc(sm/Math.max(1,b-a))}
+  const msg={n:myName()||'رفيق',c:myColor,t:Date.now(),d:b64e(u)};
+  WT.log.unshift({id:myId,n:'أنا',t:msg.t,u,mine:true});WT.log.length=Math.min(WT.log.length,12);
+  try{if(!live.cli||!live.cli.connected)throw 0;live.cli.publish(base()+'/v/'+myId,await enc(msg),{retain:false,qos:0});toast('📻 وصلت رسالتك للربع')}catch(e){toast('ما انرسلت، تأكد من الإنترنت')}wtPaint()}
+function wtGot(id,d){let u;try{u=b64d(d.d)}catch(e){return}const it={id,n:String(d.n||'رفيق').slice(0,24),t:+d.t||Date.now(),u};
+  WT.log.unshift(it);WT.log.length=Math.min(WT.log.length,12);
+  if(WT.spk){WT.q.push(it);wtNext()}else if(!WT.open){WT.unread++;toast('📻 رسالة صوتية من '+it.n+' · السماعة مقفلة',3500)}wtPaint();if(view==='trip')refresh(true)}
+function wtPlay(it,done){const c=wtCtx();if(!c){done&&done();return}
+  const sr=c.sampleRate,ratio=sr/WT.SR,len=Math.floor(it.u.length*ratio),buf=c.createBuffer(1,len,sr),ch=buf.getChannelData(0);
+  for(let i=0;i<len;i++){const x=i/ratio,a=Math.floor(x),f=x-a,p=muDec(it.u[a]),q=a+1<it.u.length?muDec(it.u[a+1]):p;ch[i]=p+(q-p)*f}
+  const s=c.createBufferSource();s.buffer=buf;const g=c.createGain();g.gain.value=1.6;s.connect(g);g.connect(c.destination);
+  WT.playing=s;WT.now=it.n;wtPaint();s.onended=()=>{if(WT.playing===s){WT.playing=null;WT.now=''}wtPaint();done&&done()};beep(1000,50);setTimeout(()=>{try{s.start()}catch(e){}},90)}
+function wtNext(){if(WT.playing||!WT.q.length)return;wtPlay(WT.q.shift(),()=>setTimeout(wtNext,250))}
+function wtAgo(t){const m=Math.round((Date.now()-t)/6e4);return m<1?'الحين':'قبل '+m+' د'}
+function wtPaint(){const fab=$('wtFab'),P=$('wtP');if(!fab||!P)return;const ok=wtOk();fab.hidden=!ok;document.body.classList.toggle('hasWt',ok);
+  if(!ok){P.hidden=true;WT.open=false;return}
+  fab.classList.toggle('talk',!!(WT.playing||WT.rec));const bd=fab.querySelector('i');bd.textContent=WT.unread>9?'9+':WT.unread||'';bd.hidden=!WT.unread;
+  fab.classList.toggle('on',WT.mic||WT.spk);P.hidden=!WT.open;if(!WT.open)return;
+  $('wtMicB').setAttribute('aria-pressed',WT.mic);$('wtMicB').querySelector('b').textContent=WT.mic?'المايك مفتوح':'المايك مقفول';
+  $('wtSpkB').setAttribute('aria-pressed',WT.spk);$('wtSpkB').querySelector('b').textContent=WT.spk?'السماعة شغالة':'السماعة مقفلة';
+  const pt=$('wtPtt');pt.disabled=!WT.mic;pt.classList.toggle('rec',!!WT.rec);
+  const left=WT.rec?Math.max(0,WT.MAX-Math.floor((Date.now()-WT.rec.t0)/1000)):0;
+  pt.querySelector('b').textContent=!WT.mic?'افتح المايك عشان تتكلم':WT.rec?'أتكلم… فك الزر للإرسال ('+left+')':'اضغط مطولاً وتكلم';
+  $('wtSt').textContent=WT.playing?'🔊 '+WT.now+' يتكلم…':WT.spk?'تسمع الربع أول ما يتكلمون':'السماعة مقفلة: الرسائل تنحفظ هنا وتسمعها متى ما بغيت';
+  const L=$('wtL');L.innerHTML=WT.log.length?'':'<p class="fine">ما فيه رسائل للحين</p>';
+  WT.log.forEach((it,i)=>{const b=document.createElement('button');b.type='button';b.className='wti'+(it.mine?' mine':'');b.innerHTML='<span>▶</span><b></b><small></small>';
+    b.querySelector('b').textContent=it.n;b.querySelector('small').textContent=wtAgo(it.t)+' · '+Math.max(1,Math.round(it.u.length/WT.SR))+' ث';b.onclick=()=>{wtCtx();wtPlay(it)};L.appendChild(b)})}
+function wtUI(){if($('wtFab'))return;
+  const f=document.createElement('button');f.id='wtFab';f.className='wtfab';f.hidden=true;f.setAttribute('aria-label','اللاسلكي: محادثة صوتية مع الربع');
+  f.innerHTML='<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="7" width="12" height="15" rx="2.5"/><path d="M9 7 8 2"/><path d="M9.5 12h5M9.5 15h5"/><circle cx="12" cy="18.5" r=".6" fill="currentColor"/></svg><i hidden></i>';
+  f.onclick=()=>{WT.open=!WT.open;if(WT.open)WT.unread=0;wtPaint()};document.body.appendChild(f);
+  const P=document.createElement('div');P.id='wtP';P.className='wtp';P.hidden=true;P.setAttribute('role','dialog');P.setAttribute('aria-label','اللاسلكي');
+  P.innerHTML=`<div class="wth"><b>📻 اللاسلكي مع الربع</b><button class="ib sm" id="wtX" aria-label="إغلاق">${ico('x')}</button></div>
+  <div class="wtt"><button type="button" id="wtMicB" aria-pressed="false"><span>🎙</span><b></b></button><button type="button" id="wtSpkB" aria-pressed="false"><span>🔈</span><b></b></button></div>
+  <button type="button" class="wtptt" id="wtPtt"><span class="wtdot"></span><b></b></button>
+  <p class="wtst" id="wtSt"></p><div class="wtl" id="wtL"></div>
+  <p class="fine">ما أحد يسمعك إلا اللي فاتحين السماعة، ولا أحد ينجبر يتكلم. الصوت مشفّر، والرسالة لين ${WT.MAX} ثواني.</p>`;
+  document.body.appendChild(P);
+  $('wtX').onclick=()=>{WT.open=false;wtPaint()};$('wtMicB').onclick=()=>wtMic(!WT.mic);$('wtSpkB').onclick=()=>wtSpk(!WT.spk);
+  const pt=$('wtPtt');pt.addEventListener('pointerdown',e=>{e.preventDefault();try{pt.setPointerCapture(e.pointerId)}catch(_){}wtStart()});
+  ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>pt.addEventListener(ev,()=>wtStop()));pt.addEventListener('contextmenu',e=>e.preventDefault());
+  let was=false;setInterval(()=>{const ok=wtOk();if(ok!==was){was=ok;if(!ok){WT.mic=false;WT.spk=false;WT.log=[];WT.q=[];WT.unread=0;if(WT.rec)wtStop()}wtPaint()}},1000)}
 async function connect(){if(live.cli)return;setStatus('wait');
   try{if(!window.mqtt)await loadJS('https://cdn.jsdelivr.net/npm/mqtt@5.15.2/dist/mqtt.min.js')}catch(e){toast('تعذّر تحميل خدمة الرحلة، تأكد من الإنترنت');setStatus('off');setTimeout(()=>{if(live.room&&!live.cli)connect()},15000);return}
   const M=window.mqtt.connect?window.mqtt:window.mqtt.default;const room=live.room;
@@ -1747,7 +1820,7 @@ trip:{html(){const D=live.dest,n=live.members.size+1,st={on:'مباشر',wait:'�
   const sosN=list.filter(m=>m.s).length;
   return`<div class="v">
     <div class="thead"><div style="min-width:0"><div class="ttl2" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(live.title||'الرحلة')}</div><div class="status"><span class="dot ${live.status}"></span>${st} · ${n} في الرحلة${live.sending?'':' · موقعك متوقف'}</div></div>
-      <button class="ib" id="tMenu" aria-label="خيارات">${ico(menuOpen?'x':'dots')}</button></div>
+      <button class="ib twt" id="tWt" aria-label="اللاسلكي: كلّم الربع">📻${WT.unread?`<i>${WT.unread>9?'9+':WT.unread}</i>`:''}</button><button class="ib" id="tMenu" aria-label="خيارات">${ico(menuOpen?'x':'dots')}</button></div>
     ${menuOpen?`<div class="menu">
       <button class="btn ghost" id="mDest">${ico('flag')}${D?'غيّر الوجهة':'حدد الوجهة'}</button>
       ${D?`<button class="btn ghost" id="mDestX">${ico('x')}ألغِ الوجهة</button>`:''}
@@ -1816,7 +1889,7 @@ trip:{html(){const D=live.dest,n=live.members.size+1,st={on:'مباشر',wait:'�
   if($('tSetDest'))$('tSetDest').onclick=startPick;
   $('tPeople').onclick=()=>{card.classList.toggle('open');render()};
   $('tInvite').onclick=()=>shareText('رفيق المشوار',inviteMsg());
-  $('tBack').onclick=()=>setView('back',true);
+  $('tBack').onclick=()=>setView('back',true);if($('tWt'))$('tWt').onclick=()=>{WT.open=true;WT.unread=0;wtPaint()};
   $('tSos').onclick=()=>{if(live.sos){live.sos=false;maybeSend(true);render();toast('ألغيت طلب المساعدة');return}sosOn();setView('sos',true);toast('أرسلت طلب مساعدة لكل الربع')};
   $('tPoi').onclick=()=>setView('poi',true);
   $('cv').querySelectorAll('[data-pf]').forEach(b=>b.onclick=()=>{const p=live.pois.get(b.dataset.pf);if(p){map.setView([p.la,p.ln],Math.max(map.getZoom(),15));card.classList.remove('open');poiPop(p.id)}});
@@ -2037,6 +2110,7 @@ function useEsri(){const swap=(old,url)=>{const on=map.hasLayer(old),l=L.tileLay
   generic=swap(generic,OFF_URL.gen[0]);topo=swap(topo,OFF_URL.topo[0])}
 if(LS.get('rafiq.esri','')==='1')useEsri();
 window.addEventListener('offline',()=>toast('انقطع الإنترنت. موقعك والتسجيل والخرائط المحفوظة شغالة',5000));
+wtUI();
 window.addEventListener('online',()=>{toast('رجع الإنترنت');if(live.room&&!live.cli)connect()});
 
 // ================= ملف GPX =================
@@ -2805,6 +2879,35 @@ body{font-size:15.5px;letter-spacing:0}
 .res .qhi{display:flex!important;align-items:center;gap:10px;width:100%;text-align:start;border:0!important;background:none!important;padding:8px 6px!important;min-height:0!important;border-radius:10px;cursor:pointer;color:var(--ink)}
 .res .qhi:hover{background:#F1F3F4!important}.qhi span{opacity:.6}.qhi b{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media (max-width:899px){body[data-view="home"] .locfab{bottom:calc(18px + env(safe-area-inset-bottom))!important}}
+</style>
+
+<style>
+.wtfab{position:fixed;z-index:1060;left:16px;bottom:calc(18px + env(safe-area-inset-bottom));width:52px;height:52px;border-radius:50%;border:0;display:grid;place-items:center;background:#fff;color:#3C4043;box-shadow:0 2px 10px rgba(60,64,67,.3);cursor:pointer}
+.wtfab.on{background:#1A73E8;color:#fff}
+.wtfab.talk{animation:wtp 1s ease-in-out infinite}
+@keyframes wtp{0%,100%{box-shadow:0 0 0 0 rgba(26,115,232,.5),0 2px 10px rgba(60,64,67,.3)}50%{box-shadow:0 0 0 10px rgba(26,115,232,0),0 2px 10px rgba(60,64,67,.3)}}
+@media (prefers-reduced-motion:reduce){.wtfab.talk{animation:none;outline:3px solid #1A73E8}}
+.wtfab i{position:absolute;top:-2px;right:-2px;min-width:20px;height:20px;border-radius:10px;background:#D93025;color:#fff;font:700 11px/20px "Readex Pro",sans-serif;font-style:normal;padding:0 5px}
+body.hasWt[data-view="home"] .locfab{bottom:calc(84px + env(safe-area-inset-bottom))!important}
+body:not([data-view="home"]) .wtfab{bottom:calc(var(--ch,0px) + 14px)}
+@media (min-width:900px){body:not([data-view="home"]) .wtfab{bottom:24px}}
+body:has(#card.open) .wtfab{opacity:0;pointer-events:none}
+.wtp{position:fixed;z-index:3000;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom));width:min(380px,94vw);max-height:70vh;overflow:auto;background:#fff;border-radius:22px;box-shadow:0 6px 28px rgba(60,64,67,.35);padding:14px;display:grid;gap:10px;color:#1F1F1F}
+.wtp[hidden]{display:none}
+.wth{display:flex;align-items:center;justify-content:space-between;gap:8px}.wth b{font:700 16px "Readex Pro",sans-serif}
+.wtt{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.wtt button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;border-radius:14px;border:1.5px solid #DADCE0;background:#fff;font:700 14px "Readex Pro",sans-serif;color:#3C4043;cursor:pointer}
+.wtt button[aria-pressed="true"]{background:#E8F0FE;border-color:#1A73E8;color:#1A73E8}
+.wtptt{display:flex;align-items:center;justify-content:center;gap:10px;min-height:76px;border-radius:38px;border:0;background:#1A73E8;color:#fff;font:700 16px "Readex Pro",sans-serif;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none;cursor:pointer}
+.wtptt:disabled{background:#E8EAED;color:#80868B;cursor:not-allowed}
+.wtptt.rec{background:#D93025}
+.wtdot{width:14px;height:14px;border-radius:50%;background:currentColor;opacity:.85}.wtptt.rec .wtdot{animation:wtb .8s steps(2) infinite}
+@keyframes wtb{50%{opacity:.2}}
+.wtst{margin:0;font-size:13px;color:#5F6368;text-align:center}
+.wtl{display:grid;gap:4px}
+.wti{display:flex;align-items:center;gap:10px;width:100%;text-align:start;border:0;background:#F8F9FA;border-radius:12px;padding:8px 10px;cursor:pointer;color:#1F1F1F;font:inherit}
+.twt{position:relative;font-size:19px}.twt i{position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;border-radius:9px;background:#D93025;color:#fff;font:700 10px/18px "Readex Pro",sans-serif;font-style:normal;padding:0 4px}
+.wti span{color:#1A73E8}.wti b{font-weight:700}.wti small{margin-inline-start:auto;color:#5F6368;font-size:12px}.wti.mine b{color:#5F6368}
 </style>
 </body>
 </html>
