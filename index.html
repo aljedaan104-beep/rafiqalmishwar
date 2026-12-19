@@ -1331,12 +1331,15 @@ $('fSearch').onsubmit=async e=>{e.preventDefault();const q=$('q').value.trim();i
   R.innerHTML=all.length?all.map((x,i)=>`<button data-i="${i}">${esc(x.n)}<small>${esc(x.d||'')}</small></button>`).join(''):'<p>ما لقيت نتائج. جرّب اسم ثاني أو قرّب الخريطة على المنطقة.</p>';
   R.querySelectorAll('button').forEach(b=>b.onclick=()=>{const x=all[+b.dataset.i];showFound(x.lat,x.lng,x.n)})};
 $('q').addEventListener('input',()=>{if(!$('q').value){$('res').hidden=true;if(document.body.classList.contains('asking')){askLayer.clearLayers();askMode(false)}}});
-function askPanel(){const R=$('res');R.hidden=false;const h=qhGet();
-  R.innerHTML=(h.length?'<div class="qhh"><p class="askh">بحثت قبل</p><button type="button" class="qhx" id="qhX">مسح سجل البحث</button></div><div class="qhl">'+h.map(x=>'<button type="button" class="qhi"><span>🕘</span><b></b></button>').join('')+'</div>':'')
-    +'<p class="askh">اسأل أو ابحث، مثلاً:</p><div class="askx">'+ASK_EX.map(x=>`<button type="button">${x}</button>`).join('')+'</div>';
-  R.querySelectorAll('.qhi b').forEach((b,i)=>b.textContent=h[i]);
-  R.querySelectorAll('.askx button,.qhi').forEach(b=>b.onmousedown=e=>{e.preventDefault();$('q').value=b.querySelector('b')?b.querySelector('b').textContent:b.textContent;$('fSearch').requestSubmit()});
-  const x=$('qhX');if(x)x.onmousedown=e=>{e.preventDefault();qhClear();askPanel();toast('انمسح سجل البحث')}}
+function qhDel(q){try{localStorage.setItem(QH,JSON.stringify(qhGet().filter(x=>x!==q)))}catch(e){}}
+function askPanel(){const R=$('res');const h=qhGet();
+  if(!h.length){if(R.querySelector('.qhl')||R.querySelector('.qhh')){R.hidden=true;R.innerHTML='';askMode(false)}return}
+  R.hidden=false;
+  R.innerHTML='<div class="qhh"><p class="askh">عمليات البحث السابقة</p><button type="button" class="qhx" id="qhX">مسح الكل</button></div><div class="qhl">'+h.map(()=>'<div class="qhr"><button type="button" class="qhi"><span>🕘</span><b></b></button><button type="button" class="qhd" aria-label="حذف">✕</button></div>').join('')+'</div>';
+  R.querySelectorAll('.qhr').forEach((r,i)=>{const q=h[i];r.querySelector('b').textContent=q;r.querySelector('.qhd').setAttribute('aria-label','حذف «'+q+'» من السجل');
+    r.querySelector('.qhi').onmousedown=e=>{e.preventDefault();$('q').value=q;$('fSearch').requestSubmit()};
+    r.querySelector('.qhd').onmousedown=e=>{e.preventDefault();qhDel(q);askPanel()}});
+  $('qhX').onmousedown=e=>{e.preventDefault();qhClear();askPanel();toast('انمسح سجل البحث')}}
 $('q').addEventListener('focus',()=>{if($('q').value||ai.thread.length)return;askPanel()});
 
 const namesLayer=L.layerGroup().addTo(map);let namesTok=0,namesTimer=null,lastBox='',namesOn=LS.get('rafiq.names','1')!=='0';
@@ -2856,7 +2859,10 @@ body{font-size:15.5px;letter-spacing:0}
 <style>
 .qhh{display:flex;align-items:center;justify-content:space-between;gap:8px}.qhh .askh{margin:0!important}
 .res .qhx{width:auto!important;min-height:0!important;border:0!important;background:none!important;color:#1A73E8!important;font:700 13px "Readex Pro",sans-serif;padding:4px 6px!important;cursor:pointer}
-.qhl{display:grid;gap:2px;margin-bottom:6px}
+.qhl{display:grid;gap:2px}
+.qhr{display:flex;align-items:center;gap:4px}.res .qhr .qhi{flex:1;min-width:0;width:auto!important}
+.res .qhd{flex:none;width:36px!important;height:36px!important;min-height:0!important;padding:0!important;border:0!important;border-radius:50%!important;background:none!important;color:#5F6368!important;font-size:14px;cursor:pointer}
+.res .qhd:hover{background:#F1F3F4!important}
 .res .qhi{display:flex!important;align-items:center;gap:10px;width:100%;text-align:start;border:0!important;background:none!important;padding:8px 6px!important;min-height:0!important;border-radius:10px;cursor:pointer;color:var(--ink)}
 .res .qhi:hover{background:#F1F3F4!important}.qhi span{opacity:.6}.qhi b{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media (max-width:899px){body[data-view="home"] .locfab{bottom:calc(18px + env(safe-area-inset-bottom))!important}}
