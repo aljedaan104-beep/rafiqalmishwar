@@ -1724,7 +1724,7 @@ async function startShare(){if(live.joined&&live.owner)return setView('w3',true)
   if(!myName())return setView('w0',true);
   shareBusy=true;wiz.title='رحلة '+myName();wiz.dest=null;
   try{if(await createTrip())setView('w3',true);else toast('ما قدرت أبدأ المشاركة، جرّب مرة ثانية')}finally{shareBusy=false}}
-function setView(v,open){if(v==='sos')v='home';if(document.body.classList.contains('asking')){$('res').hidden=true;askMode(false)}if(v!==view&&(v==='back'||v==='measure'||v==='saved'))prevView=(view==='back'||view==='measure'||view==='saved')?prevView:view;
+function setView(v,open){if(v==='sos')v='home';if(view==='measure'&&v==='home'&&!drv.on&&pts.length)clearRoute();if(document.body.classList.contains('asking')){$('res').hidden=true;askMode(false)}if(v!==view&&(v==='back'||v==='measure'||v==='saved'))prevView=(view==='back'||view==='measure'||view==='saved')?prevView:view;
   if(view==='measure'&&v!=='measure'){/* نخلي القياس ظاهر على الخريطة */}
   view=v;menuOpen=false;tripEdit=false;tripSure='';render();if(open!==undefined)card.classList.toggle('open',!!open);if(v==='home'&&isMob())card.classList.remove('open')}
 function goBack(){setView(live.joined?'trip':prevView==='trip'&&!live.joined?'home':prevView)}
@@ -1745,6 +1745,7 @@ home:{html(){const saved=LSj('rafiq.trip',null);
       <button class="qa t-red qpeek" id="hNewP"><span class="qi">${ico('users')}</span><b>مع الربع</b><small>رحلة جماعية</small></button>
       <button class="qa t-amber qpeek" id="hShareP"><span class="qi">${ico('share')}</span><b>شارك التطبيق</b><small>للقروبات</small></button>
       <button class="qa t-teal" id="hMeasure"><span class="qi">${ico('ruler')}</span><b>طريق ومسافة</b><small>الوقت والزحمة وساهر</small></button>
+      <button class="qa t-amber" id="hClean"><span class="qi">🧹</span><b>مسح المحفوظات</b><small>الطرق والبحث والخرائط</small></button>
       <button class="qa t-blue" id="hOff"><span class="qi">${ico('layers')}</span><b>خرائط بدون نت</b><small>${offAreas.length?offAreas.length+' منطقة محفوظة':'للبر بدون تغطية'}</small></button>
     </div>
     ${track.pts.length>1?`<button class="strip back" id="hBack"><span class="ic">${ico('home')}</span><span class="tx"><small>${track.on?'<i class="recdot"></i>يتسجّل · ':''}الرجوع الآمن · مشيت ${esc(fmtD(trackLen()))}</small><b>${myPos?fmtDh(hav(myPos,track.pts[0])):'—'}</b><small>${myPos?'للبداية · '+bearing(myPos,track.pts[0]):'لنقطة البداية'}</small></span><span class="go">افتح</span></button>`:''}
@@ -1762,7 +1763,7 @@ home:{html(){const saved=LSj('rafiq.trip',null);
   $('hNew').onclick=()=>startShare();
   if($('hTrack'))$('hTrack').onclick=()=>{if(track.on){stopTrack();render()}else{startTrack();render()}};
   $('hMeasure').onclick=()=>setView('measure',false);
-  $('hOff').onclick=()=>setView('offline',true);if($('hSaved'))$('hSaved').onclick=()=>setView('saved',true);
+  $('hOff').onclick=()=>setView('offline',true);if($('hClean'))$('hClean').onclick=()=>{cleanOpen=true;setView('saved',true)};if($('hSaved'))$('hSaved').onclick=()=>setView('saved',true);
   if($('hBack'))$('hBack').onclick=()=>setView('back',true);
   if($('hHideTrack'))$('hHideTrack').onclick=()=>{map.removeLayer(shownTrack);shownTrack=null;render()};
   if($('hWx'))$('hWx').onclick=wxOpen;
@@ -1994,7 +1995,7 @@ poi:{html(){return`<div class="v">
   $('poMap').onclick=()=>{live.pickPoi=true;pickHintTx('اضغط على مكان '+POI_T[poiDraft.k][1]+' في الخريطة');$('pickHint').hidden=false;card.classList.remove('open')}}},
 
 saved:{html(){const a=loadR();return`<div class="v">
-    <div class="thead"><div class="ttl2">محفوظاتي</div><button class="ib" id="svClose" aria-label="إغلاق">${ico('x')}</button></div>
+    <div class="thead"><div class="ttl2">المحفوظات والمسح</div><button class="ib" id="svClose" aria-label="إغلاق">${ico('x')}</button></div>
     ${a.length?a.map(r=>`<div class="item"><div><b>${esc(r.name)}</b><div class="fine">${r.kind==='track'?'مسار مسجّل · ':''}${esc(fmtD(r.dist))} · ${esc(r.date)}</div></div>
       <div class="grid3"><button class="btn pri" data-a="open" data-id="${esc(r.id)}">عرض</button><button class="btn" data-a="gpx" data-id="${esc(r.id)}">⬇ GPX</button><button class="btn danger" data-a="del" data-id="${esc(r.id)}">حذف</button></div></div>`).join('')
     :'<div class="empty">ما عندك شي محفوظ للحين. احفظ مسارك من «الرجوع الآمن» أو من «قِس مسافة».</div>'}
@@ -2006,6 +2007,7 @@ saved:{html(){const a=loadR();return`<div class="v">
         <button class="btn" data-c="track"${track.pts.length?'':' disabled'}>👣 مساري المسجّل</button>
         <button class="btn" data-c="cams"${myCams().length?'':' disabled'}>📷 كاميراتي${myCams().length?' ('+myCams().length+')':''}</button>
         <button class="btn" data-c="off"${offAreas.length?'':' disabled'}>🗺️ الخرائط بدون نت${offAreas.length?' ('+offAreas.length+')':''}</button>
+        <button class="btn" data-c="qhist"${qhGet().length?'':' disabled'}>🕘 سجل البحث${qhGet().length?' ('+qhGet().length+')':''}</button>
         <button class="btn" data-c="names">🏷️ أسماء الأماكن المخزنة</button>
       </div>
       <button class="btn danger" data-c="all" style="width:100%;margin-top:8px">⚠️ امسح كل شي من هذا الجوال</button>
@@ -2019,6 +2021,7 @@ saved:{html(){const a=loadR();return`<div class="v">
     else if(c==='track'){track={on:false,pts:[]};saveTrack(true);drawTrack();toast('حذفت مسارك المسجّل')}
     else if(c==='cams'){LS.del('rafiq.mycams');if(drv.cams)drv.cams=drv.cams.filter(x=>!x.mine);ovNote.ptsk=null;paintPts();toast('حذفت الكاميرات اللي أضفتها')}
     else if(c==='off'){try{await caches.delete(TILES)}catch(e){}offAreas=[];LS.del('rafiq.offAreas');toast('حذفت الخرائط المحفوظة بدون نت')}
+    else if(c==='qhist'){qhClear();toast('مسحت سجل البحث')}
     else if(c==='names'){LS.del('rafiq.names');toast('مسحت أسماء الأماكن المخزنة، وبتنزل من جديد')}
     else if(c==='all'){if(live.room)closeRoom();try{const ks=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith('rafiq.'))ks.push(k)}ks.forEach(k=>localStorage.removeItem(k));for(const k of await caches.keys())await caches.delete(k)}catch(e){}track={on:false,pts:[]};
       toast('مسحت كل شي، وبتنفتح الصفحة من جديد');setTimeout(()=>location.replace(location.pathname),1200);return}
@@ -2235,7 +2238,7 @@ try{if(sessionStorage.getItem('rafiq.moved')){sessionStorage.removeItem('rafiq.m
       if(!await openRoom(m[1],m[2],m[3]))return;$('jName').value=myName();$('joinModal').hidden=false;updateJoinModal()})()}
   else if(saved){(async()=>{await resumeSaved(saved)})()}
   else if(location.hash.includes('RM1:'))importCode(decodeURIComponent(location.hash));
-  else{const d=LSj('rafiq.draft',null);if(d&&Array.isArray(d.p)&&d.p.length>1){pts=d.p.map(p=>[+p[0],+p[1]]).filter(p=>isFinite(p[0])&&isFinite(p[1]));mname=String(d.n||'').slice(0,60);mode=d.m==='line'?'line':d.m==='car'?'car':'walk';update()}}}
+  else{LS.del('rafiq.draft')}}// ما نرجّع آخر طريق عند فتح التطبيق، عشان ما تظل نقطة قديمة على الخريطة
 setInterval(()=>{if(!$('joinModal').hidden)updateJoinModal()},2000);
 }
 </script>
