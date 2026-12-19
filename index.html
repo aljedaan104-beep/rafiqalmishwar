@@ -1746,8 +1746,6 @@ trip:{html(){const D=live.dest,n=live.members.size+1,st={on:'مباشر',wait:'�
       <button class="btn ghost" id="mSend">${ico('loc')}${live.sending?'أوقف مشاركة موقعي':'شغّل مشاركة موقعي'}</button>
       <label class="chk" style="padding:0 14px"><input type="checkbox" id="mWake" ${live.keepAwake?'checked':''}> خلّ الشاشة شغالة</label>
       <button class="btn ghost" id="mMeasure">${ico('ruler')}قِس مسافة</button>
-      <div class="galr"><span>نبّهني إذا ابتعد أحد أكثر من</span><div class="seg">${[[0,'لا'],[1000,'1 كم'],[3000,'3 كم'],[10000,'10 كم']].map(([v,l])=>`<button data-gf="${v}" aria-pressed="${gal.far===v}">${l}</button>`).join('')}</div></div>
-      <div class="galr"><span>أو وقف أكثر من</span><div class="seg">${[[0,'لا'],[10,'10 د'],[15,'15 د'],[30,'30 د']].map(([v,l])=>`<button data-gs="${v}" aria-pressed="${gal.stop===v}">${l}</button>`).join('')}</div></div>
       <button class="btn ghost" id="mGpx">⬇ صدّر الرحلة GPX (مساري والنقاط)</button>
 </div>`:''}
     <div class="tedit" role="group" aria-label="تحرير الطلعة">
@@ -2065,7 +2063,7 @@ function addPoi(ll){const id=rnd(8),d={k:poiDraft.k,n:poiDraft.n.trim().slice(0,
 function pickHintTx(t){const h=$('pickHint');if(h)h.lastChild.textContent=t}
 
 // ================= تنبيهات الربع: الابتعاد والتوقف وانقطاع الإرسال =================
-let gal=LSj('rafiq.galert',{far:3000,stop:15});if(!gal||typeof gal!=='object')gal={far:3000,stop:15};
+const gal={far:0,stop:0};// خيارا «نبّهني إذا ابتعد / وقف» انشالوا بطلب المستخدم، فالتنبيهين متوقفة
 const me={anchor:null,mvT:Date.now(),far:false};
 function trackMove(o,p,t){if(!o.anchor||hav(o.anchor,p)>60){o.anchor=p.slice();o.mvT=t}}
 function galert(msg){toast(msg,8000);buzz([250,100,250]);if(drv.on)say(msg)}
