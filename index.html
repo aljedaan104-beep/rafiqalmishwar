@@ -1135,7 +1135,7 @@ function dirFill(box,lat,lng,name){const my=++dirTok;measHide(true);box.innerHTM
     const go=()=>{mHid=null;askLayer.clearLayers();const R=$('res');R.hidden=true;askMode(false);routeTo(myPos,[lat,lng],'الطريق إلى '+name,sel)};
     const g=document.createElement('button');g.className='btn drvgo';g.textContent='ابدأ المسار';g.onclick=go;box.appendChild(g);
     paint();const Rb=$('res').getBoundingClientRect(),top=$('res').hidden?80:Rb.bottom+16;map.fitBounds(L.latLngBounds(rs.flatMap(r=>r.geo)),{paddingTopLeft:[30,wide()?80:top],paddingBottomRight:[wide()?innerWidth-Rb.left+20:30,40],maxZoom:15})})}
-function placeSheet(lat,lng,name){const R=$('res');R.hidden=false;
+function placeSheet(lat,lng,name){const R=$('res');window.unMin&&unMin(R);R.hidden=false;
   R.innerHTML=`<div class="ans"><div class="ansh"><b>📍 ${esc(name)}</b><button class="ib sm" id="ansX" aria-label="إغلاق">${ico('x')}</button></div><div class="pdir" id="pDir"></div></div>`;askMode(true);
   $('ansX').onclick=()=>{dirTok++;measHide(false);R.hidden=true;askLayer.clearLayers();askMode(false);if(findMark){map.removeLayer(findMark);findMark=null}};
   $('q').blur();card.classList.remove('open');dirFill($('pDir'),lat,lng,name)}
@@ -1292,7 +1292,7 @@ function mdLite(t){return esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/
 function aiPaint(){const R=$('res');R.hidden=false;askMode(true);
   R.innerHTML=`<div class="ans aich"><div class="ansh"><b>✨ رفيق</b><button class="ib sm" id="ansX" aria-label="إغلاق المحادثة">${ico('x')}</button></div>`+ai.thread.map(m=>m.r==='u'?`<div class="aiu">${esc(m.t)}</div>`:m.r==='s'?`<div class="ais">${esc(m.t)}</div>`:`<div class="aia">${mdLite(m.t)}</div>`).join('')+(ai.busy?'<div class="ais typing"><i></i><i></i><i></i></div>':'')+(!ai.busy&&ai.place?'<div class="pdir" id="pDir"></div>':'')+`</div>`;
   $('ansX').onclick=()=>{dirTok++;measHide(false);R.hidden=true;askLayer.clearLayers();askMode(false);ai.conv=[];ai.thread=[];ai.place=null};if(!ai.busy&&ai.place&&$('pDir'))dirFill($('pDir'),ai.place.lat,ai.place.lng,ai.place.n);R.scrollTop=R.scrollHeight}
-async function aiAsk(q){if(ai.busy)return;ai.busy=true;ai.place=null;dirTok++;askLayer.clearLayers();ai.thread.push({r:'u',t:q});ai.conv.push({role:'user',content:q});$('q').value='';$('q').placeholder='اسأل رفيق سؤال ثاني…';aiPaint();
+async function aiAsk(q){if(ai.busy)return;window.unMin&&unMin($('res'));ai.busy=true;ai.place=null;dirTok++;askLayer.clearLayers();ai.thread.push({r:'u',t:q});ai.conv.push({role:'user',content:q});$('q').value='';$('q').placeholder='اسأل رفيق سؤال ثاني…';aiPaint();
   try{for(let step=0;step<8;step++){const r=await fetch(AI_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:ai.conv,tools:aiDefs()})});
       if(r.status===429)throw new Error('rate');if(!r.ok){let m='';try{const t=await r.text();try{const j=JSON.parse(t);m=(j.error&&(j.error.message||j.error.type))||j.error||t}catch(e){m=t}}catch(e){}throw new Error('HTTP '+r.status+(m?': '+String(m).slice(0,140):''))}const j=await r.json();ai.conv.push({role:'assistant',content:j.content});
       for(const b of j.content)if(b.type==='server_tool_use')ai.thread.push({r:'s',t:'🔎 '+TOOL_AR.web_search+'…'});
@@ -2743,6 +2743,53 @@ body{font-size:15.5px;letter-spacing:0}
 .pdl .pdt{font:700 17px/1.3 "Readex Pro",sans-serif;color:#188038}.pdl button.on .pdt{color:#1A73E8}
 .pdl .pdk{font-size:14px;color:var(--mut)}.pdl small{grid-column:1/-1;font-size:12px;color:var(--mut)}
 .res .pdir .btn.drvgo{min-height:42px!important;border:0!important;border-radius:22px!important;color:#fff!important;background:#1A73E8!important;text-align:center;min-height:44px;font-size:15px}
+</style>
+
+<script>
+/* ================= زر التصغير لكل نافذة منبثقة: تنطوي لحبة صغيرة تحت، وضغطة ترجعها ================= */
+(function(){
+  const VT={w0:'مشاركة الموقع',w3:'مشاركة الموقع',trip:'الرحلة',wait:'طلب انضمام'};
+  const dock=document.createElement('div');dock.id='minDock';document.body.appendChild(dock);
+  const pills=new Map();
+  const SVG='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 12h12"/></svg>';
+  const UP='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg>';
+  function titleOf(el){if(el.id==='card'){const t=el.querySelector('.ttl2');return(t&&t.textContent.trim())||VT[document.body.dataset.view]||'النافذة'}
+    if(el.id==='res'){const t=el.querySelector('.ansh b');return t?t.textContent.trim():'النتائج'}
+    const h=el.querySelector('h3');return h?h.textContent.trim():'النافذة'}
+  function minimize(el){el.classList.add('mzd');const t=titleOf(el);let p=pills.get(el);
+    if(!p){p=document.createElement('button');p.type='button';p.className='mzpill';p.onclick=()=>restore(el);pills.set(el,p);dock.appendChild(p)}
+    p.innerHTML=UP+'<span></span>';p.querySelector('span').textContent=t;p.setAttribute('aria-label','رجّع '+t);document.body.classList.add('hasmin')}
+  function restore(el){el.classList.remove('mzd');const p=pills.get(el);if(p){p.remove();pills.delete(el)}if(!pills.size)document.body.classList.remove('hasmin')}
+  window.unMin=restore;
+  function btn(el){const b=document.createElement('button');b.type='button';b.className='ib minb';b.setAttribute('aria-label','تصغير');b.title='تصغير';b.innerHTML=SVG;
+    b.onclick=e=>{e.preventDefault();e.stopPropagation();minimize(el)};return b}
+  function ensure(el){if(el.hidden||el.querySelector('.minb'))return;
+    if(el.id==='card'){if(document.body.dataset.view==='home')return;const h=el.querySelector('#cv .thead');
+      if(h){const x=h.querySelector(':scope>.ib:last-of-type');x?h.insertBefore(btn(el),x):h.appendChild(btn(el))}
+      else{const b=btn(el);b.classList.add('abs');el.querySelector('#cv').prepend(b)}return}
+    if(el.id==='res'){const h=el.querySelector('.ansh');if(!h)return;const x=h.querySelector('#ansX');x?h.insertBefore(btn(el),x):h.appendChild(btn(el));return}
+    const m=el.querySelector('.mcard');if(m){const b=btn(el);b.classList.add('abs');m.prepend(b)}}
+  const els=[document.getElementById('card'),document.getElementById('res'),document.getElementById('instModal'),document.getElementById('joinModal')].filter(Boolean);
+  let lastView=document.body.dataset.view;
+  const mo=new MutationObserver(()=>{const v=document.body.dataset.view;
+    if(v!==lastView){lastView=v;const c=document.getElementById('card');if(c)restore(c)}
+    els.forEach(el=>{if(el.hidden&&pills.has(el))restore(el);ensure(el);if(pills.has(el)){const sp=pills.get(el).querySelector('span');if(sp)sp.textContent=titleOf(el)}})});
+  els.forEach(el=>mo.observe(el,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden']}));
+  mo.observe(document.body,{attributes:true,attributeFilter:['data-view']});
+  els.forEach(ensure);
+})();
+</script>
+<style>
+.minb,.res .minb{flex:none;width:42px!important;height:42px!important;min-height:0!important;padding:0!important;display:grid!important;place-items:center;border:0!important;border-radius:13px!important;background:#F1F3F4!important;color:#3C4043!important;box-shadow:none!important;cursor:pointer}
+.thead .minb{margin-inline-start:auto}.thead .minb+.ib{margin-inline-start:6px}
+.ansh .minb{margin-inline-start:auto}.ansh .minb+.ib{margin-inline-start:6px}
+.minb.abs{position:absolute;top:10px;left:10px;z-index:5;width:36px!important;height:36px!important}
+#cv{position:relative}.mcard{position:relative}
+#card.mzd,#res.mzd,.modal.mzd{display:none!important}
+#minDock{position:fixed;z-index:1200;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none}
+.mzpill{pointer-events:auto;display:inline-flex;align-items:center;gap:8px;max-width:72vw;border:0;border-radius:999px;padding:10px 16px 10px 14px;background:#fff;color:#1F1F1F;box-shadow:0 2px 10px rgba(60,64,67,.3),0 1px 3px rgba(60,64,67,.2);font:700 14px "Readex Pro",Tajawal,sans-serif;cursor:pointer}
+.mzpill span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mzpill svg{color:#1A73E8;flex:none}
 </style>
 </body>
 </html>
