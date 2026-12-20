@@ -1558,15 +1558,18 @@ $('fSearch').onsubmit=async e=>{e.preventDefault();const q=$('q').value.trim();i
   R.querySelectorAll('button').forEach(b=>b.onclick=()=>{const x=all[+b.dataset.i];showFound(x.lat,x.lng,x.n)})};
 $('q').addEventListener('input',()=>{if(!$('q').value){$('res').hidden=true;if(document.body.classList.contains('asking')){askLayer.clearLayers();askMode(false)}}});
 function qhDel(q){try{localStorage.setItem(QH,JSON.stringify(qhGet().filter(x=>x!==q)))}catch(e){}}
-function askPanel(){const R=$('res');const h=qhGet();
+function askPanel(){const R=$('res');const h=qhGet(),back=ai.thread.length?'<button type="button" class="qhx" id="qhBack" style="margin-bottom:6px">↩ ارجع لمحادثة رفيق</button>':'';
+  if(!h.length&&back){R.hidden=false;R.innerHTML=back+'<p class="fine">ما فيه عمليات بحث محفوظة.</p>';$('qhBack').onmousedown=e=>{e.preventDefault();aiPaint()};return}
   if(!h.length){if(R.querySelector('.qhl')||R.querySelector('.qhh')){R.hidden=true;R.innerHTML='';askMode(false)}return}
   R.hidden=false;
-  R.innerHTML='<div class="qhh"><p class="askh">عمليات البحث السابقة</p><button type="button" class="qhx" id="qhX">مسح الكل</button></div><div class="qhl">'+h.map(()=>'<div class="qhr"><button type="button" class="qhi"><span>🕘</span><b></b></button><button type="button" class="qhd" aria-label="حذف">✕</button></div>').join('')+'</div>';
+  R.innerHTML=back+'<div class="qhh"><p class="askh">عمليات البحث السابقة</p><button type="button" class="qhx" id="qhX">مسح الكل</button></div><div class="qhl">'+h.map(()=>'<div class="qhr"><button type="button" class="qhi"><span>🕘</span><b></b></button><button type="button" class="qhd" aria-label="حذف">✕</button></div>').join('')+'</div>';
   R.querySelectorAll('.qhr').forEach((r,i)=>{const q=h[i];r.querySelector('b').textContent=q;r.querySelector('.qhd').setAttribute('aria-label','حذف «'+q+'» من السجل');
     r.querySelector('.qhi').onmousedown=e=>{e.preventDefault();$('q').value=q;$('fSearch').requestSubmit()};
     r.querySelector('.qhd').onmousedown=e=>{e.preventDefault();qhDel(q);askPanel()}});
-  $('qhX').onmousedown=e=>{e.preventDefault();qhClear();askPanel();toast('انمسح سجل البحث')}}
-$('q').addEventListener('focus',()=>{if($('q').value||ai.thread.length)return;askPanel()});
+  $('qhX').onmousedown=e=>{e.preventDefault();qhClear();askPanel();toast('انمسح سجل البحث')};if($('qhBack'))$('qhBack').onmousedown=e=>{e.preventDefault();aiPaint()}}
+$('q').addEventListener('focus',()=>{if($('q').value)return;const R=$('res');
+  // إذا فيه محادثة ظاهرة نخليها، وإلا نعرض سجل البحث (حتى لو المحادثة مصغّرة أو مقفلة)
+  if(ai.thread.length&&!R.hidden&&!R.classList.contains('mzd'))return;if(window.unMin)unMin(R);askPanel()});
 
 const namesLayer=L.layerGroup().addTo(map);let namesTok=0,namesTimer=null,lastBox='',namesOn=LS.get('rafiq.names','1')!=='0';
 $('nmOn').checked=namesOn;
@@ -3108,10 +3111,10 @@ body{font-size:15.5px;letter-spacing:0}
   function titleOf(el){if(el.id==='card'){const t=el.querySelector('.ttl2');return(t&&t.textContent.trim())||VT[document.body.dataset.view]||'النافذة'}
     if(el.id==='res'){const t=el.querySelector('.ansh b');return t?t.textContent.trim():'النتائج'}
     const h=el.querySelector('h3');return h?h.textContent.trim():'النافذة'}
-  function minimize(el){el.classList.add('mzd');const t=titleOf(el);let p=pills.get(el);
+  function minimize(el){el.classList.add('mzd');if(el.id==='res'&&typeof askMode==='function')askMode(false);const t=titleOf(el);let p=pills.get(el);
     if(!p){p=document.createElement('button');p.type='button';p.className='mzpill';p.onclick=()=>restore(el);pills.set(el,p);dock.appendChild(p)}
     p.innerHTML=UP+'<span></span>';p.querySelector('span').textContent=t;p.setAttribute('aria-label','رجّع '+t);document.body.classList.add('hasmin')}
-  function restore(el){el.classList.remove('mzd');const p=pills.get(el);if(p){p.remove();pills.delete(el)}if(!pills.size)document.body.classList.remove('hasmin')}
+  function restore(el){const was=el.classList.contains('mzd');el.classList.remove('mzd');if(was&&el.id==='res'&&!el.hidden&&typeof askMode==='function')askMode(true);const p=pills.get(el);if(p){p.remove();pills.delete(el)}if(!pills.size)document.body.classList.remove('hasmin')}
   window.unMin=restore;window.minEl=minimize;
   function btn(el){const b=document.createElement('button');b.type='button';b.className='ib minb';b.setAttribute('aria-label','تصغير');b.title='تصغير';b.innerHTML=SVG;
     b.onclick=e=>{e.preventDefault();e.stopPropagation();minimize(el)};return b}
