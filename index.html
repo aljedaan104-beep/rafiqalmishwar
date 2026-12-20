@@ -1338,8 +1338,18 @@ function aiPaint(){if(ai.draw){// رسم المسار من الوصف: نشتغ�
   const R=$('res');R.hidden=false;askMode(true);
   R.innerHTML=`<div class="ans aich"><div class="ansh"><b>✨ رفيق</b><button class="ib sm" id="ansX" aria-label="إغلاق المحادثة">${ico('x')}</button></div>`+ai.thread.map(m=>m.r==='u'?`<div class="aiu">${esc(m.t)}</div>`:m.r==='s'?`<div class="ais">${esc(m.t)}</div>`:`<div class="aia">${mdLite(m.t)}</div>`).join('')+(ai.busy?'<div class="ais typing"><i></i><i></i><i></i></div>':'')+(!ai.busy&&ai.place?'<div class="pdir" id="pDir"></div>':'')+`</div>`;
   $('ansX').onclick=()=>{dirTok++;measHide(false);R.hidden=true;askLayer.clearLayers();askMode(false);ai.conv=[];ai.thread=[];ai.place=null};if(!ai.busy&&ai.place&&$('pDir'))dirFill($('pDir'),ai.place.lat,ai.place.lng,ai.place.n);R.scrollTop=R.scrollHeight}
-async function aiAsk(q){if(ai.busy)return;window.unMin&&unMin($('res'));ai.busy=true;ai.place=null;dirTok++;askLayer.clearLayers();ai.thread.push({r:'u',t:q});ai.conv.push({role:'user',content:q});$('q').value='';$('q').placeholder='اسأل رفيق سؤال ثاني…';aiPaint();
-  try{for(let step=0;step<8;step++){const r=await fetch(AI_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:ai.conv,tools:aiDefs()})});
+function aiErrText(e){const m=String(e&&e.message||e);
+  if(m==='rate'||/^HTTP (429|529)/.test(m))return 'رفيق عليه ضغط الحين، جرّب بعد دقيقة.';
+  if(m==='net')return 'ما وصلت لرفيق، تأكد من الإنترنت وجرّب مرة ثانية.';
+  if(/credit|balance|billing/i.test(m))return 'رفيق متوقف مؤقتاً (رصيد الخدمة). بلّغ صاحب التطبيق.';
+  if(/^HTTP 5/.test(m))return 'خادم رفيق تعطّل لحظياً، جرّب مرة ثانية.';
+  return 'ما قدرت أكمل هالطلب ('+m.slice(0,80)+'). جرّب تكتبه بشكل أبسط.'}
+async function aiAsk(q){if(ai.busy)return;window.unMin&&unMin($('res'));ai.busy=true;ai.place=null;dirTok++;askLayer.clearLayers();ai.thread.push({r:'u',t:q});
+  const base=ai.conv.length;ai.conv.push({role:'user',content:q});$('q').value='';$('q').placeholder='اسأل رفيق سؤال ثاني…';aiPaint();let fresh=false,tries=0;
+  // طلب واحد مع إعادة محاولة تلقائية للأعطال المؤقتة (الشبكة، الخادم مشغول)
+  const call=async()=>{for(;;){let r;try{r=await fetch(AI_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:ai.conv,tools:aiDefs()})})}catch(e){if(tries++<2){await new Promise(z=>setTimeout(z,1500*tries));continue}throw new Error('net')}
+      if((r.status===429||r.status===529||r.status>=500)&&tries++<2){await new Promise(z=>setTimeout(z,2000*tries));continue}return r}};
+  try{for(let step=0;step<8;step++){const r=await call();
       if(r.status===429)throw new Error('rate');if(!r.ok){let m='';try{const t=await r.text();try{const j=JSON.parse(t);m=(j.error&&(j.error.message||j.error.type))||j.error||t}catch(e){m=t}}catch(e){}throw new Error('HTTP '+r.status+(m?': '+String(m).slice(0,140):''))}const j=await r.json();ai.conv.push({role:'assistant',content:j.content});
       for(const b of j.content)if(b.type==='server_tool_use')ai.thread.push({r:'s',t:'🔎 '+TOOL_AR.web_search+'…'});
       const uses=j.content.filter(b=>b.type==='tool_use');
@@ -1349,7 +1359,13 @@ async function aiAsk(q){if(ai.busy)return;window.unMin&&unMin($('res'));ai.busy=
         try{out=T?await T.run(u.input||{}):{error:'أداة غير معروفة'}}catch(e){out={error:String(e.message||e).slice(0,200)}}
         results.push({type:'tool_result',tool_use_id:u.id,content:JSON.stringify(out).slice(0,12000)})}
       ai.conv.push({role:'user',content:results})}
-  }catch(e){ai.conv.pop();if(e.message!=='rate'&&ai.thread.filter(m=>m.r==='u').length===1){ai.thread=[];ai.busy=false;$('res').hidden=true;askMode(false);console.warn('AI',e);toast('رفيق ما اشتغل ('+String(e.message||e).slice(0,120)+')، جاوبتك بالبحث العادي',7000);if(await smartAsk(q))return;$('q').value=q;$('fSearch').dataset.noai='1';$('fSearch').requestSubmit();return}ai.thread.push({r:'a',t:e.message==='rate'?'كثرت الأسئلة بسرعة، انتظر دقيقة وجرّب.':'تعذّر الوصول للمساعد الحين. جرّب بعد شوي.'})}
+  }catch(e){
+    // نرجّع المحادثة لحالتها قبل هالسؤال عشان ما تنكسر الأسئلة اللي بعده (كان يبقى طلب أداة بدون نتيجة فتفشل كل الأسئلة)
+    ai.conv.length=base;
+    // سؤال متابعة فشل بسبب المحادثة نفسها (400): نعيده مرة وحدة كبداية محادثة جديدة
+    if(/^HTTP 400/.test(e.message)&&base>0&&!aiAsk.retrying){ai.conv=[];ai.thread=ai.thread.filter(m=>m.r!=='s');ai.thread.pop();ai.busy=false;aiAsk.retrying=true;try{await aiAsk(q)}finally{aiAsk.retrying=false}return}
+    console.warn('AI',e);
+    if(e.message!=='rate'&&ai.thread.filter(m=>m.r==='u').length===1){ai.thread=[];ai.busy=false;$('res').hidden=true;askMode(false);console.warn('AI',e);toast('رفيق ما اشتغل ('+String(e.message||e).slice(0,120)+')، جاوبتك بالبحث العادي',7000);if(await smartAsk(q))return;$('q').value=q;$('fSearch').dataset.noai='1';$('fSearch').requestSubmit();return}ai.thread.push({r:'a',t:aiErrText(e)})}
   // نخلي المحادثة قصيرة عشان التكلفة
   ai.thread=ai.thread.filter((m,i,a)=>m.r!=='s'||i>a.length-6);if(ai.conv.length>24){let k=ai.conv.length-16;while(k<ai.conv.length&&!(ai.conv[k].role==='user'&&typeof ai.conv[k].content==='string'))k++;ai.conv=ai.conv.slice(k)}
   ai.busy=false;aiPaint()}
