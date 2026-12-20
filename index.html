@@ -1688,8 +1688,8 @@ const saveTrip=()=>{if(!live.room)return;const o={v:3,room:live.room,key:live.ke
 async function pub(topic,obj){if(obj!==null&&!live.gk)return;if(!live.cli||!live.cli.connected){live.pend[topic]=obj;return}
   live.cli.publish(base()+'/'+topic,obj===null?'':await enc(obj),{retain:true,qos:0})}
 async function pubL(topic,obj){if(!live.cli||!live.cli.connected){live.pend['L:'+topic]=obj;return}
-  live.cli.publish(base()+'/'+topic,obj===null?'':await encL(obj),{retain:true,qos:0})}
-async function pubRaw(topic,str){if(!live.cli||!live.cli.connected){live.pend['R:'+topic]=str;return}live.cli.publish(base()+'/'+topic,str,{retain:true,qos:0})}
+  live.cli.publish(base()+'/'+topic,obj===null?'':await encL(obj),{retain:true,qos:1})}
+async function pubRaw(topic,str){if(!live.cli||!live.cli.connected){live.pend['R:'+topic]=str;return}live.cli.publish(base()+'/'+topic,str,{retain:true,qos:1})}
 async function flushPend(){const p=live.pend;live.pend={};for(const t in p){if(t.startsWith('L:'))await pubL(t.slice(2),p[t]);else if(t.startsWith('R:'))await pubRaw(t.slice(2),p[t]);else await pub(t,p[t])}}
 
 // وجهة الرحلة
@@ -1757,7 +1757,7 @@ async function applyRaw(topic,str){const parts=topic.split('/'),kind=parts[3],id
 const poiData=p=>({k:p.k,n:p.n,la:p.la,ln:p.ln,by:p.by,from:p.from,t:p.t});
 async function reapplyAll(){for(const [t,v] of live.raw)await applyRaw(t,v)}
 // رسالة صاحب المجموعة لي وحدي: قبول (مع مفتاح المجموعة) أو رفض أو طرد أو إنهاء
-async function onGrant(str){let d;try{d=await aesD(await pairKey(live.priv,live.opub),str)}catch(e){return}
+async function onGrant(str){let d;try{d=await aesD(await pairKey(live.priv,live.opub),str)}catch(e){try{errLog('trip','grant decrypt failed')}catch(_){}return}
   if(!d||!d.st)return;
   if(d.st==='ok'){const newEp=+d.ep;if(!d.gk||!newEp)return;const wasPending=live.state==='pending',first=live.state!=='member',epChanged=newEp!==live.ep;
     live.gk=await impAes(d.gk);live.gkStr=d.gk;live.ep=newEp;
@@ -1871,12 +1871,22 @@ async function connect(){if(live.cli)return;setStatus('wait');
       const tm=setTimeout(fail,10000);
       cli.on('connect',()=>{if(live.room!==room){try{cli.end(true)}catch(e){}return}
         if(!done){done=true;clearTimeout(tm);live.cli=cli;res(true)}
-        setStatus('on');cli.subscribe(base()+'/#',{qos:0});flushPend();maybeSend(true)});
+        setStatus('on');cli.subscribe(base()+'/#',{qos:1});flushPend();maybeSend(true);heal()});
       cli.on('message',onMsg);cli.on('reconnect',()=>{if(live.cli===cli)setStatus('wait')});cli.on('offline',()=>{if(live.cli===cli)setStatus('off')});
       cli.on('error',()=>{if(!done)fail()})});
     if(ok)return;if(live.room!==room)return}
   setStatus('off');toast('ما قدرت أتصل بخدمة الرحلة، بحاول مرة ثانية بعد شوي');setTimeout(()=>{if(live.room===room&&!live.cli)connect()},15000)}
 
+// إصلاح ذاتي: كل ما رجع الاتصال (خصوصاً بعد ما يرجع الجوال من الواتساب وسوكت الاتصال ميت)
+// صاحب الرحلة يعيد نشر معلومات الرحلة والموافقات، واللي طلبه معلّق يعيد إرسال طلبه. كلها رسائل محفوظة فما يصير تكرار
+let healT=0;
+async function heal(){if(!live.room||Date.now()-healT<3000)return;healT=Date.now();
+  try{if(live.owner&&live.ownPrivKey){await pubL('info',{title:live.title,by:live.by||myName(),oid:myId,opub:live.meJ,t:Date.now()});if(live.roster.size>1)await grantAll()}
+    else if(live.state==='pending'&&live.meJ){await pubL('req/'+myId,{n:myName(),pub:live.meJ,t:Date.now()})}}catch(e){try{errLog('trip','heal: '+(e&&e.message||e))}catch(_){}}}
+// لما يرجع التطبيق للواجهة بعد غياب: نعيد الاتصال على طول بدل ما ننتظر انتهاء مهلة السوكت الميت
+let hiddenAt=0;
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){hiddenAt=Date.now();return}
+  if(!live.room||!live.cli)return;if(Date.now()-hiddenAt>8000){try{setStatus('wait');live.cli.reconnect()}catch(e){}}else heal()});
 async function maybeSend(force){
   if(!live.joined||live.state!=='member'||!live.cli||!live.cli.connected||!myPos||!live.gk||!live.sending)return;
   const now=Date.now(),moved=live.lastSentPos?hav(live.lastSentPos,myPos):Infinity;
@@ -2046,8 +2056,11 @@ w3:{html(){return`<div class="v">
 wait:{html(){return`<div class="v">
     <div class="thead"><div class="ttl2">${esc(live.title||'طلب انضمام')}</div></div>
     <div class="waitb"><div class="spin" aria-hidden="true"></div><div><b>طلبك وصل لـ${esc(live.by||'صاحب الرحلة')}</b><p>أول ما يوافق، بتشوف مواقع الربع على الخريطة ويشوفون موقعك. خلّ التطبيق مفتوح أو ارجع له بعدين.</p></div></div>
+    <div id="wSlow" hidden class="fuv warn">طوّلت الموافقة؟ يمكن الاتصال انقطع. اضغط «أعد إرسال الطلب»، أو اطلب من ${esc(live.by||'صاحب الرحلة')} يفتح التطبيق.</div>
+    <button class="btn" id="wResend" hidden>↻ أعد إرسال الطلب</button>
     <button class="btn ghost" id="wCancel">${ico('x')}ألغِ الطلب</button></div>`},
- bind(){$('wCancel').onclick=cancelJoin}},
+ bind(){$('wCancel').onclick=cancelJoin;clearTimeout(window.__wT);window.__wT=setTimeout(()=>{if(view==='wait'&&$('wSlow')){$('wSlow').hidden=false;$('wResend').hidden=false}},45000);
+   $('wResend').onclick=()=>{healT=0;try{live.cli&&live.cli.reconnect()}catch(e){}setTimeout(heal,1500);toast('أعدت إرسال طلبك')}}},
 trip:{html(){const D=live.dest,n=live.members.size+1,st={on:'مباشر',wait:'جاري الاتصال…',off:'غير متصل'}[live.status];
   const toD=(la,ln)=>D?' · للوجهة '+fmtD(hav([la,ln],[D.la,D.ln])):'';
   const list=[...live.members.values()].sort((a,b)=>(b.s-a.s)||(myPos?hav(myPos,[a.la,a.ln])-hav(myPos,[b.la,b.ln]):0));
