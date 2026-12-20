@@ -1731,7 +1731,11 @@ async function onMsg(topic,payload){const parts=topic.split('/'),kind=parts[3],s
       live.title=String(d.title||'').slice(0,50);live.by=String(d.by||'').slice(0,24);if(live.state!=='none')saveTrip();
       if(live.grantRaw){const g=live.grantRaw;live.grantRaw=null;await onGrant(g)}
       updateJoinModal();refresh(true);return}
-    if(kind==='g'){if(id!==myId)return;if(!str)return;if(!live.opub||!live.priv){live.grantRaw=str;return}return onGrant(str)}
+    if(kind==='g'){if(id!==myId)return;if(!str)return;let g=str;
+      // الموافقة فيها مفتاح صاحب الرحلة العام: نتحقق منه ببصمة الرابط، فما نحتاج رسالة «info» عشان نفك الموافقة
+      if(g[0]==='O'){const bar=g.indexOf('|'),xy=g.slice(1,bar).split('.');g=g.slice(bar+1);
+        if(!live.opub&&xy.length===2){const oj={x:xy[0],y:xy[1]};if(await fpOf(oj)===live.fp){live.opubJ=oj;live.opub=await impPub(oj)}}}
+      if(!live.opub||!live.priv){live.grantRaw=g;return}return onGrant(g)}
     if(kind==='req'){if(!live.owner||!id||id===myId)return;
       if(!str){live.reqs.delete(id);refresh(true);return}
       const d=await decL(str);if(!d.pub||!d.pub.x)return;const n=String(d.n||'رفيق').slice(0,24);
@@ -1762,7 +1766,7 @@ async function onGrant(str){let d;try{d=await aesD(await pairKey(live.priv,live.
   if(d.st==='ok'){const newEp=+d.ep;if(!d.gk||!newEp)return;const wasPending=live.state==='pending',first=live.state!=='member',epChanged=newEp!==live.ep;
     live.gk=await impAes(d.gk);live.gkStr=d.gk;live.ep=newEp;
     live.roster=new Map((d.roster||[]).filter(r=>r&&r.id).map(r=>[String(r.id),{n:String(r.n||'رفيق').slice(0,24)}]));
-    if(d.title)live.title=String(d.title).slice(0,50);
+    if(d.title)live.title=String(d.title).slice(0,50);if(d.by&&!live.by)live.by=String(d.by).slice(0,24);
     for(const id of [...live.members.keys()])if(!live.roster.has(id))removeMember(id);
     live.state='member';saveTrip();await reapplyAll();
     if(first){$('joinModal').hidden=true;acceptTrip();if(wasPending){toast('✅ '+(live.by||'صاحب الرحلة')+' وافق على انضمامك، الحين تشوف الربع ويشوفونك',6000);try{navigator.vibrate&&navigator.vibrate(200)}catch(e){}}}
@@ -1773,7 +1777,8 @@ async function onGrant(str){let d;try{d=await aesD(await pairKey(live.priv,live.
   closeRoom(true);$('joinModal').hidden=true;setView('home')}
 // ---- أدوات صاحب المجموعة ----
 async function sendGrant(id,body){const r=live.roster.get(id)||live.reqs.get(id)||body.to;const pubJ=(r&&r.pub)||(body.to&&body.to.pub);if(!pubJ)return;
-  const k=await pairKey(live.ownPrivKey,await impPub(pubJ));const b={...body};delete b.to;await pubRaw('g/'+id,await aesE(k,{...b,t:Date.now()}))}
+  const k=await pairKey(live.ownPrivKey,await impPub(pubJ));const b={...body};delete b.to;const oj=live.opubJ||live.meJ;
+  await pubRaw('g/'+id,'O'+oj.x+'.'+oj.y+'|'+await aesE(k,{...b,title:live.title,by:live.by||myName(),t:Date.now()}))}
 const rosterList=()=>[...live.roster].map(([id,m])=>({id,n:m.n}));
 async function grantAll(){for(const id of live.roster.keys())if(id!==myId)await sendGrant(id,{st:'ok',gk:live.gkStr,ep:live.ep,roster:rosterList(),title:live.title})}
 async function approveReq(id){const r=live.reqs.get(id);if(!r)return;live.roster.set(id,{n:r.n,pub:r.pub});live.reqs.delete(id);saveTrip();
@@ -1880,6 +1885,7 @@ async function connect(){if(live.cli)return;setStatus('wait');
 // إصلاح ذاتي: كل ما رجع الاتصال (خصوصاً بعد ما يرجع الجوال من الواتساب وسوكت الاتصال ميت)
 // صاحب الرحلة يعيد نشر معلومات الرحلة والموافقات، واللي طلبه معلّق يعيد إرسال طلبه. كلها رسائل محفوظة فما يصير تكرار
 let healT=0;
+setInterval(()=>{if(!live.room||!live.cli||!live.cli.connected)return;if(live.owner){const missing=[...live.roster.keys()].some(id=>id!==myId&&!live.members.has(id));if(missing||Date.now()-healT>300000){healT=0;heal()}}else if(live.state==='pending'&&Date.now()-healT>60000){healT=0;heal()}},45000);
 async function heal(){if(!live.room||Date.now()-healT<3000)return;healT=Date.now();
   try{if(live.owner&&live.ownPrivKey){await pubL('info',{title:live.title,by:live.by||myName(),oid:myId,opub:live.meJ,t:Date.now()});if(live.roster.size>1)await grantAll()}
     else if(live.state==='pending'&&live.meJ){await pubL('req/'+myId,{n:myName(),pub:live.meJ,t:Date.now()})}}catch(e){try{errLog('trip','heal: '+(e&&e.message||e))}catch(_){}}}
