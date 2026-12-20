@@ -467,6 +467,7 @@ details summary{cursor:pointer;color:var(--mut);font-weight:700;min-height:40px;
   <div class="dvfoot"><button id="dvAdd" class="dvb">📷 أضف كاميرا هنا</button><span>البيانات من OpenStreetMap وقد لا تشمل كل الكاميرات. ثبّت الجوال على حامل ولا تلمسه وأنت تسوق.</span></div>
   <button id="dvMin" class="dvmin" aria-label="صغّر لوحة القيادة"><span>صغّر اللوحة</span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg></button>
 </div>
+<button id="dvVoice" class="dvvoice" aria-label="أمر صوتي" hidden><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
 <div id="toast" class="glass" role="status"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -1111,11 +1112,11 @@ function startDrive(){if(drv.on)return;drv.on=true;drv.warned={};drv.hist=[];drv
   try{drv.ac=drv.ac||new(window.AudioContext||window.webkitAudioContext)();drv.ac.resume()}catch(e){}
   drvEl().hidden=false;document.body.classList.add('driving');startGeo();driveWake();{const pref=LS.get('rafiq.night','');setNight(pref?pref==='on':isDark(myPos||[map.getCenter().lat,map.getCenter().lng],Date.now()))}
   if(myPos){map.setView(myPos,16);needWays(myPos);needCams(myPos)}
-  beep('cam');say('تم تشغيل وضع القيادة. بنبهك قبل كاميرات ساهر وعند تجاوز السرعة');hupApply();paint()}
-function stopDrive(){drv.on=false;drvEl().hidden=true;document.body.classList.remove('driving');hupApply();setNight(false);try{speechSynthesis.cancel()}catch(e){}
+  beep('cam');say('تم تشغيل وضع القيادة. بنبهك قبل كاميرات ساهر وعند تجاوز السرعة');$('dvVoice').hidden=false;hupApply();paint()}
+function stopDrive(){drv.on=false;drvEl().hidden=true;$('dvVoice').hidden=true;document.body.classList.remove('driving');hupApply();setNight(false);try{speechSynthesis.cancel()}catch(e){}
   if(drv.wake){drv.wake.release().catch(()=>{});drv.wake=null}}
 map.on('dragstart',()=>{if(drv.on)drv.follow=Date.now()+10000});
-$('dvEnd').onclick=stopDrive;{const D=$('drive');drv.mini=LS.get('rafiq.dvmini','0')==='1';D.classList.toggle('dvmini',drv.mini);
+$('dvEnd').onclick=stopDrive;$('dvVoice').onclick=voiceOnce;{const D=$('drive');drv.mini=LS.get('rafiq.dvmini','0')==='1';D.classList.toggle('dvmini',drv.mini);
   const setMini=m=>{drv.mini=m;D.classList.toggle('dvmini',m);LS.set('rafiq.dvmini',m?'1':'0')};
   $('dvMin').onclick=e=>{e.stopPropagation();setMini(true)};
   D.addEventListener('click',e=>{if(drv.mini){e.preventDefault();e.stopPropagation();setMini(false)}},true)}$('dvHup').onclick=()=>{drv.hup=!drv.hup;LS.set('rafiq.hup',drv.hup?'1':'0');hupApply();toast(drv.hup?'🧭 الخريطة تدور مع اتجاه سيرك':'⬆ الشمال فوق دائماً')};$('fDrive').onclick=()=>drv.on?stopDrive():startDrive();
@@ -1287,6 +1288,7 @@ const AI_TOOLS=[
     rs.forEach((r,i)=>L.polyline(r.geo,{color:i?'#7d8aa3':'#2a6cf0',weight:i?6:7,opacity:.85}).bindTooltip('طريق '+(i+1),{sticky:true}).addTo(askLayer));askFit(L.latLngBounds(rs[0].geo).pad(.05));
     ai.lastRoute=[[A.lat,A.lng],[B.lat,B.lng],A.n,B.n];const price=FUEL[jc.fuel];
     return{from:A.n,to:B.n,routes:rs.map((r,i)=>{const L0=r.dist/1000*jc.cons/100;return{n:i+1,km:r1(r.dist/1000),minutes:Math.round((r.dur||0)/60),traffic_delay_min:Math.round((r.delay||0)/60),avg_kmh:Math.round(r.dist/1000/((r.dur||1)/3600)),fuel_l:r1(L0),fuel_sar:Math.round(L0*price),arrive:clock(Date.now()+(r.dur||0)*1000)}}),fuel:{type:jc.fuel,cons_l_100km:jc.cons,price_sar:price}}}},
+ {name:'app_action',description:'ينفّذ أمر في التطبيق نفسه بطلب المستخدم (صوتياً أو كتابةً): تشغيل/إنهاء القيادة، الصوت، الوضع الليلي، اتجاه الخريطة، موقعي، التكبير، مشاركة الموقع، اللاسلكي، الطقس، الطبقات (مطر/سحب/زحمة/كاميرات/رمال)، نوع الخريطة، الشاشات. استخدمه بدل الشرح إذا المستخدم طلب ينفّذ شي.',input_schema:{type:'object',properties:{action:{type:'string',enum:["drive_start", "panel_small", "mute", "night_on", "heading_up", "my_location", "share_location", "speaker_on", "weather", "clear_saved", "rain_on", "traffic_on", "sand_on", "map_satellite", "route_offroad", "share_app", "drive_end", "panel_big", "unmute", "night_off", "north_up", "zoom_in", "zoom_out", "walkie", "speaker_off", "route_screen", "offline_maps", "clear_search", "rain_off", "clouds_on", "clouds_off", "traffic_off", "cams_on", "cams_off", "sand_off", "map_normal", "close"]}},required:['action']},run:async a=>({ok:runAction(a.action)})},
  {name:'set_route_points',description:'يرسم مسار في شاشة «طريق ومسافة» من نقاط مرتبة: البداية، ونقاط المرور، والوصول. استخدمه لما يطلب المستخدم رسم مسار حسب وصف. حدّد إحداثيات كل مكان بـ find_place أولاً، ولا تخمّن إحداثيات. mode: bar للطرق البرية، line للخط المستقيم بين النقاط، car للمعبّد.',
   input_schema:{type:'object',properties:{points:{type:'array',minItems:2,maxItems:25,items:{type:'object',properties:{lat:{type:'number'},lng:{type:'number'},name:{type:'string'}},required:['lat','lng']}},mode:{type:'string',enum:['bar','line','car']}},required:['points']},
   run:async a=>{const P=(Array.isArray(a.points)?a.points:[]).map(p=>[+p.lat,+p.lng]).filter(p=>isFinite(p[0])&&isFinite(p[1])&&p[0]>10&&p[0]<35&&p[1]>30&&p[1]<62);
@@ -1359,8 +1361,58 @@ async function aiAsk(q){if(ai.busy)return;window.unMin&&unMin($('res'));ai.busy=
     rec.onstart=()=>{mic.classList.add('on');q.value='';q.placeholder='تكلّم الحين… 🎙️';buzz(30)};
     rec.onresult=e=>{said=[...e.results].map(r=>r[0].transcript).join(' ');q.value=said};
     rec.onerror=e=>{toast(e.error==='not-allowed'||e.error==='service-not-allowed'?'اسمح للمتصفح يستخدم المايكروفون من إعدادات الموقع':e.error==='no-speech'?'ما سمعت شي، جرّب مرة ثانية':'تعذّر التعرف على الصوت')};
-    rec.onend=()=>{mic.classList.remove('on');q.placeholder=ph;rec=null;if(said.trim())$('fSearch').requestSubmit()};
+    rec.onend=()=>{mic.classList.remove('on');q.placeholder=ph;rec=null;if(said.trim()){if(voiceCmd(said)){q.value='';q.blur()}else $('fSearch').requestSubmit()}};
     try{rec.start()}catch(e){rec=null;toast('تعذّر تشغيل المايكروفون')}}}
+
+// ================= الأوامر الصوتية: أوامر سريعة تتنفذ على طول، والباقي يروح لرفيق الذكي =================
+function speak(t){if(!('speechSynthesis' in window)||(drv.on&&drv.mute))return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='ar-SA';const v=speechSynthesis.getVoices().find(v=>/^ar/i.test(v.lang));if(v)u.voice=v;speechSynthesis.speak(u)}catch(e){}}
+const normAr=t=>String(t||'').replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/[؟?!.,،]/g,' ').replace(/\s+/g,' ').trim();
+const ovOn=k=>{const b=document.querySelector('[data-ov="'+k+'"]');return b&&b.getAttribute('aria-pressed')==='true'};
+const ovSet=(k,on)=>{const b=document.querySelector('[data-ov="'+k+'"]');if(b&&ovOn(k)!==on)b.click()};
+const ACTIONS={
+  drive_start:['ابدأ القيادة',()=>startDrive()],drive_end:['أنهيت القيادة',()=>stopDrive()],
+  panel_small:['صغّرت لوحة القيادة',()=>{if(!drv.on)startDrive();if(!drv.mini)$('dvMin').click()}],panel_big:['كبّرت لوحة القيادة',()=>{if(drv.mini)$('drive').click()}],
+  mute:['كتمت الصوت',()=>{if(!drv.mute)$('dvMute').click()}],unmute:['شغّلت الصوت',()=>{if(drv.mute)$('dvMute').click()}],
+  night_on:['شغّلت الوضع الليلي',()=>{setNight(true);LS.set('rafiq.night','on')}],night_off:['طفيت الوضع الليلي',()=>{setNight(false);LS.set('rafiq.night','off')}],
+  heading_up:['الخريطة مع اتجاه سيرك',()=>{drv.hup=true;LS.set('rafiq.hup','1');hupApply()}],north_up:['الشمال فوق',()=>{drv.hup=false;LS.set('rafiq.hup','0');hupApply()}],
+  my_location:['هذا موقعك',()=>{drv.follow=0;locate()}],zoom_in:['',()=>map.zoomIn()],zoom_out:['',()=>map.zoomOut()],
+  share_location:['بدأت مشاركة موقعك',()=>startShare()],walkie:['فتحت اللاسلكي',()=>{if(!wtOk())return 'nogroup';WT.open=true;WT.unread=0;wtPaint()}],
+  speaker_on:['شغّلت سماعة اللاسلكي',()=>{if(!wtOk())return 'nogroup';wtSpk(true)}],speaker_off:['قفلت سماعة اللاسلكي',()=>{if(!wtOk())return 'nogroup';wtSpk(false)}],
+  weather:['هذا الطقس',()=>setView('wx',true)],route_screen:['فتحت طريق ومسافة',()=>setView('measure',true)],offline_maps:['فتحت الخرائط بدون نت',()=>setView('offline',true)],
+  clear_saved:['فتحت مسح المحفوظات',()=>{cleanOpen=true;setView('saved',true)}],clear_search:['مسحت سجل البحث',()=>qhClear()],
+  rain_on:['أظهرت المطر',()=>ovSet('rain',true)],rain_off:['أخفيت المطر',()=>ovSet('rain',false)],clouds_on:['أظهرت السحب',()=>ovSet('cloud',true)],clouds_off:['أخفيت السحب',()=>ovSet('cloud',false)],
+  traffic_on:['أظهرت الزحمة',()=>ovSet('traffic',true)],traffic_off:['أخفيت الزحمة',()=>ovSet('traffic',false)],cams_on:['أظهرت الكاميرات',()=>ovSet('cams',true)],cams_off:['أخفيت الكاميرات',()=>ovSet('cams',false)],
+  sand_on:['أظهرت الرمال',()=>ovSet('sand',true)],sand_off:['أخفيت الرمال',()=>ovSet('sand',false)],
+  map_satellite:['خريطة القمر الصناعي',()=>showBase('sat')],map_normal:['الخريطة العادية',()=>showBase(gKey?'goo':'vec')],
+  route_offroad:['وضع الطريق البري',()=>{setView('measure',true);setMode('bar')}],close:['',()=>{const R=$('res');if(!R.hidden){R.hidden=true;askMode(false)}else if(view!=='home')setView('home')}],
+  share_app:['',()=>shareApp()]};
+function runAction(k){const a=ACTIONS[k];if(!a)return false;let r;try{r=a[1]()}catch(e){toast('ما قدرت أنفذ الأمر');return true}
+  if(r==='nogroup'){toast('اللاسلكي لأعضاء الطلعة بس، ابدأ «مع الربع» أول');speak('اللاسلكي لأعضاء الطلعة بس');return true}
+  if(a[0]){toast('🎙 '+a[0]);speak(a[0])}return true}
+// كلمات لكل أمر (بعد التطبيع)
+const VCMD=[[/(ابدا|شغل|فعل)\s*(وضع\s*)?(القياده|السواقه)|^(يلا\s*)?(نمشي|نسوق)$/,'drive_start'],[/(انه|انهي|اوقف|وقف|طفي|سكر)\s*(وضع\s*)?(القياده|السواقه)|^وصلت$/,'drive_end'],
+  [/(صغر|نزل)\s*(اللوحه|الشاشه|لوحه القياده)/,'panel_small'],[/(كبر|رجع|افتح)\s*(اللوحه|الشاشه|لوحه القياده)/,'panel_big'],
+  [/(اكتم|سكت|اقفل|طفي)\s*(الصوت)|^(اسكت|كتم)$/,'mute'],[/(شغل|افتح|رجع)\s*(الصوت)/,'unmute'],
+  [/(شغل|فعل)?\s*(الوضع\s*)?الليلي|الوضع الداكن/,'night_on'],[/(طفي|الغ|اقفل)\s*(الوضع\s*)?الليلي|الوضع النهاري|نهاري/,'night_off'],
+  [/الشمال\s*فوق/,'north_up'],[/(اتجاه\s*السير|دور\s*الخريطه|الخريطه\s*مع\s*السير)/,'heading_up'],
+  [/^(موقعي|وين\s*انا|ارجع\s*لموقعي|اين\s*انا)$/,'my_location'],[/(كبر|قرب)\s*(الخريطه)?$|^قرب$|^زوم$/,'zoom_in'],[/(صغر|بعد)\s*(الخريطه)$|^بعد$/,'zoom_out'],
+  [/(شارك|ارسل)\s*موقعي|(ابدا|ابي)\s*(مشاركه|اشارك)|مع\s*الربع/,'share_location'],[/(افتح|شغل)?\s*اللاسلكي/,'walkie'],
+  [/(افتح|شغل)\s*السماعه/,'speaker_on'],[/(اقفل|سكر|طفي)\s*السماعه/,'speaker_off'],
+  [/^(الطقس|الجو|افتح\s*الطقس|كيف\s*الجو)$/,'weather'],[/(طريق\s*ومسافه|قيس\s*(المسافه)?)/,'route_screen'],[/(طريق|وضع)\s*بري|الطريق\s*البري/,'route_offroad'],
+  [/(خرايط|خرائط)\s*بدون\s*(نت|انترنت)/,'offline_maps'],[/(امسح|احذف)\s*(سجل)?\s*البحث/,'clear_search'],[/(امسح|احذف)\s*(كل\s*)?(المحفوظات|البيانات)/,'clear_saved'],
+  [/(اظهر|شغل|ورني|وريني)\s*(طبقه\s*)?المطر/,'rain_on'],[/(اخف|اخفي|طفي|شيل)\s*(طبقه\s*)?المطر/,'rain_off'],[/(اظهر|شغل|ورني|وريني)\s*السحب/,'clouds_on'],[/(اخف|اخفي|طفي|شيل)\s*السحب/,'clouds_off'],
+  [/(اظهر|شغل|ورني|وريني)\s*الزحمه/,'traffic_on'],[/(اخف|اخفي|طفي|شيل)\s*الزحمه/,'traffic_off'],[/(اظهر|شغل|ورني|وريني)\s*(الكاميرات|ساهر)/,'cams_on'],[/(اخف|اخفي|طفي|شيل)\s*(الكاميرات|ساهر)/,'cams_off'],
+  [/(اظهر|شغل|ورني|وريني)\s*الرمال/,'sand_on'],[/(اخف|اخفي|طفي|شيل)\s*الرمال/,'sand_off'],
+  [/(قمر\s*صناعي|الفضائيه|صور\s*فضائيه)/,'map_satellite'],[/(الخريطه\s*العاديه|رجع\s*الخريطه)/,'map_normal'],
+  [/^(اقفل|سكر|ارجع|رجوع|خلاص|الغ)$/,'close'],[/شارك\s*التطبيق/,'share_app']];
+function voiceCmd(t){const n=normAr(t);if(!n||n.length>60)return false;for(const[re,k]of VCMD)if(re.test(n))return runAction(k);return false}
+// زر مايك وقت القيادة (كبير وسهل)
+function voiceOnce(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return toast('جوالك ما يدعم الأوامر الصوتية في المتصفح');
+  const b=$('dvVoice');let said='';const r=new SR();r.lang='ar-SA';r.interimResults=false;r.maxAlternatives=1;
+  r.onstart=()=>{b&&b.classList.add('on');buzz(30)};r.onresult=e=>{said=e.results[0][0].transcript};
+  r.onerror=e=>toast(e.error==='not-allowed'||e.error==='service-not-allowed'?'اسمح للمتصفح يستخدم المايكروفون':e.error==='no-speech'?'ما سمعت شي':'تعذّر التعرف على الصوت');
+  r.onend=()=>{b&&b.classList.remove('on');if(!said.trim())return;toast('🎙 «'+said+'»',2500);if(!voiceCmd(said)){if(drv.on&&drv.mini===false){}aiAsk(said)}};
+  try{r.start()}catch(e){toast('تعذّر تشغيل المايكروفون')}}
 const QH='rafiq.qhist';const qhGet=()=>{try{const v=JSON.parse(localStorage.getItem(QH)||'[]');return Array.isArray(v)?v.filter(x=>typeof x==='string'):[]}catch(e){return[]}};
 function qhAdd(q){try{const l=[q,...qhGet().filter(x=>x!==q)].slice(0,8);localStorage.setItem(QH,JSON.stringify(l))}catch(e){}}
 function qhClear(){try{localStorage.removeItem(QH)}catch(e){}}
@@ -2990,5 +3042,6 @@ body.hup #hupAttr{display:block}
 #drive.dvmini .dvcam small{font-size:12px}
 #drive.dvmini .dvcam b{font-size:18px}
 </style>
+<style>.dvvoice{position:fixed;z-index:1070;left:50%;transform:translateX(-50%);bottom:calc(22px + env(safe-area-inset-bottom));width:64px;height:64px;border-radius:50%;border:0;display:grid;place-items:center;background:#1A73E8;color:#fff;box-shadow:0 4px 16px rgba(26,115,232,.45);cursor:pointer}.dvvoice[hidden]{display:none}.dvvoice.on{background:#D93025;animation:wtp 1s ease-in-out infinite}</style>
 </body>
 </html>
