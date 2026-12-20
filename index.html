@@ -252,7 +252,7 @@ body.playing #card,body.playing .fabs{opacity:0;pointer-events:none;transition:o
 .res p{margin:0;padding:12px 16px;color:var(--mut)}
 .pick{justify-self:center;display:flex;align-items:center;gap:8px;padding:8px 16px;border-radius:999px;background:var(--grn);color:#fff;font-weight:700;box-shadow:var(--sh)}
 </style>
-<div id="map" role="application" aria-label="الخريطة"></div>
+<div id="map" role="application" aria-label="الخريطة"></div><div id="hupAttr"></div>
 <div class="gview" id="gView" hidden><iframe id="gFrame" title="خرائط قوقل" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe><div class="gbar"><button class="btn" id="gBack">‹ رجوع لخريطة رفيق</button><div class="seg"><button data-gv="m" aria-pressed="true">خريطة</button><button data-gv="k">فضائي</button><button data-gv="p">تضاريس</button></div></div></div>
 <div class="ovbar" id="ovBar" role="toolbar" aria-label="طبقات فوق الخريطة"></div>
 <div class="top">
@@ -457,7 +457,7 @@ details summary{cursor:pointer;color:var(--mut);font-weight:700;min-height:40px;
 </style>
 <div id="jc" hidden><div class="jcard" role="dialog" aria-label="بطاقة المشوار"><button class="jx" id="jcX" aria-label="إغلاق">✕</button><div id="jcIn"></div></div></div>
 <div id="drive" hidden>
-  <div class="dvtop"><button id="dvEnd" class="dvb">✕ إنهاء</button><button id="dvMute" class="dvb">🔊 الصوت</button><button id="dvNight" class="dvb">🌙 ليلي</button><button id="dvMe" class="dvb">◎ موقعي</button></div>
+  <div class="dvtop"><button id="dvEnd" class="dvb">✕ إنهاء</button><button id="dvMute" class="dvb">🔊 الصوت</button><button id="dvNight" class="dvb">🌙 ليلي</button><button id="dvMe" class="dvb">◎ موقعي</button><button id="dvHup" class="dvb" aria-label="اتجاه الخريطة: مع السير أو الشمال فوق">🧭 السير</button></div>
   <div class="dvmain">
     <div class="dvspd"><b id="dvSpd">0</b><small>كم/س</small></div>
     <div class="dvlim"><div class="sign" id="dvLim"><b class="q">؟</b></div><small id="dvLimL">حد السرعة</small></div>
@@ -1082,7 +1082,7 @@ function drvPos(pos){const c=pos.coords,p=[c.latitude,c.longitude],now=pos.times
   const lim=drv.limit;drv.over=!!(lim&&drv.spd>lim+3);
   if(drv.over&&now-drv.overT>15000){drv.overT=now;beep('over');buzz([200,100,200]);say('انتبه، تجاوزت حد السرعة '+lim)}
   if(Date.now()>drv.follow)map.setView(p,Math.max(map.getZoom(),16),{animate:true});
-  paint()}
+  hupApply();paint()}
 function paint(){const el=drvEl();if(!el||!drv.on)return;
   const s=Math.round(drv.spd),lim=drv.limit,nc=drv.nc;
   el.classList.toggle('over',!!drv.over);
@@ -1097,15 +1097,24 @@ function paint(){const el=drvEl();if(!el||!drv.on)return;
   $('dvMute').innerHTML=drv.mute?'🔇 الصوت':'🔊 الصوت'}
 async function driveWake(){try{if(drv.on&&'wakeLock' in navigator&&document.visibilityState==='visible'&&!drv.wake){drv.wake=await navigator.wakeLock.request('screen');drv.wake.addEventListener('release',()=>drv.wake=null)}}catch(e){}}
 document.addEventListener('visibilitychange',driveWake);
+// ===== الخريطة باتجاه السير: ندوّر حاوية الخريطة عكس اتجاه السيارة (ونكبّرها عشان ما تبين الزوايا) =====
+drv.hup=LS.get('rafiq.hup','1')==='1';drv.rot=0;
+function hupSize(){const d=Math.ceil(Math.hypot(innerWidth,innerHeight))+4;document.documentElement.style.setProperty('--md',d+'px')}
+function hupApply(){const on=drv.on&&drv.hup;const was=document.body.classList.contains('hup');
+  if(on!==was){document.body.classList.toggle('hup',on);if(on){hupSize();map.dragging.disable();const at=document.querySelector('.leaflet-control-attribution');$('hupAttr').innerHTML=at?at.innerHTML:'© OpenStreetMap'}else{drv.rot=0;document.documentElement.style.setProperty('--mr','0deg');map.dragging.enable()}
+    const c=map.getCenter();map.invalidateSize({pan:false});map.setView(c,map.getZoom(),{animate:false})}
+  if(on&&drv.head!=null&&isFinite(drv.head)){let t=-drv.head,d=((t-drv.rot)%360+540)%360-180;if(Math.abs(d)>2){drv.rot+=d;document.documentElement.style.setProperty('--mr',drv.rot+'deg')}}
+  const b=$('dvHup');if(b)b.textContent=drv.hup?'🧭 السير':'⬆ الشمال'}
+addEventListener('resize',()=>{if(document.body.classList.contains('hup')){hupSize();const c=map.getCenter();map.invalidateSize({pan:false});map.setView(c,map.getZoom(),{animate:false})}});
 function startDrive(){if(drv.on)return;drv.on=true;drv.warned={};drv.hist=[];drv.spd=0;drv.follow=0;
   try{drv.ac=drv.ac||new(window.AudioContext||window.webkitAudioContext)();drv.ac.resume()}catch(e){}
   drvEl().hidden=false;document.body.classList.add('driving');startGeo();driveWake();{const pref=LS.get('rafiq.night','');setNight(pref?pref==='on':isDark(myPos||[map.getCenter().lat,map.getCenter().lng],Date.now()))}
   if(myPos){map.setView(myPos,16);needWays(myPos);needCams(myPos)}
-  beep('cam');say('تم تشغيل وضع القيادة. بنبهك قبل كاميرات ساهر وعند تجاوز السرعة');paint()}
-function stopDrive(){drv.on=false;drvEl().hidden=true;document.body.classList.remove('driving');setNight(false);try{speechSynthesis.cancel()}catch(e){}
+  beep('cam');say('تم تشغيل وضع القيادة. بنبهك قبل كاميرات ساهر وعند تجاوز السرعة');hupApply();paint()}
+function stopDrive(){drv.on=false;drvEl().hidden=true;document.body.classList.remove('driving');hupApply();setNight(false);try{speechSynthesis.cancel()}catch(e){}
   if(drv.wake){drv.wake.release().catch(()=>{});drv.wake=null}}
 map.on('dragstart',()=>{if(drv.on)drv.follow=Date.now()+10000});
-$('dvEnd').onclick=stopDrive;$('fDrive').onclick=()=>drv.on?stopDrive():startDrive();
+$('dvEnd').onclick=stopDrive;$('dvHup').onclick=()=>{drv.hup=!drv.hup;LS.set('rafiq.hup',drv.hup?'1':'0');hupApply();toast(drv.hup?'🧭 الخريطة تدور مع اتجاه سيرك':'⬆ الشمال فوق دائماً')};$('fDrive').onclick=()=>drv.on?stopDrive():startDrive();
 $('dvMute').onclick=()=>{drv.mute=!drv.mute;LS.set('rafiq.mute',drv.mute?'1':'0');if(drv.mute)try{speechSynthesis.cancel()}catch(e){};paint()};
 $('dvMe').onclick=()=>{drv.follow=0;if(myPos)map.setView(myPos,16)};
 $('dvNight').onclick=()=>{setNight(!drv.night);LS.set('rafiq.night',drv.night?'on':'off')};
@@ -2955,5 +2964,13 @@ body:has(#card.open) .wtfab{opacity:0;pointer-events:none}
 </style>
 <style>.barh{margin:0 0 6px;padding:8px 10px;border-radius:12px;background:#FBF3E8;color:#6B4423;font-size:12.5px;line-height:1.6}.modes{flex-wrap:nowrap!important;grid-template-columns:repeat(4,1fr)!important}.modes button{min-width:0;padding-inline:4px!important;font-size:13px!important;white-space:nowrap}.modes button i{font-size:15px}</style>
 <style>.rnote{display:grid;gap:6px;margin:8px 0}.rnote label{font:700 13px "Readex Pro",sans-serif;color:var(--mut)}.rnote textarea{min-height:56px;resize:vertical;font:14px/1.6 Tajawal,sans-serif;padding:8px 10px}.rnote .btn{min-height:38px;font-size:13.5px}</style>
+<style>
+body.hup #map{inset:auto;left:calc(50% - var(--md)/2);top:calc(50% - var(--md)/2);width:var(--md);height:var(--md);transform:rotate(var(--mr,0deg));transition:transform .8s ease-out;will-change:transform}
+@media (prefers-reduced-motion:reduce){body.hup #map{transition:none}}
+body.hup #map .leaflet-control-container{display:none}
+.dvtop{gap:6px!important}.dvtop .dvb{flex:1 1 0;min-width:0;padding-inline:6px!important;white-space:nowrap;font-size:13px!important}
+#hupAttr{display:none;position:fixed;z-index:5;left:4px;bottom:calc(2px + env(safe-area-inset-bottom));font-size:8px;color:#5f6368;background:rgba(255,255,255,.55);padding:0 4px;border-radius:4px;max-width:62vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:auto}
+body.hup #hupAttr{display:block}
+</style>
 </body>
 </html>
