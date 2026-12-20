@@ -1381,11 +1381,15 @@ const ASK_EX=['أزحم طريق بالرياض الحين','حدود حي ال�
 const AI_URL='https://rafiq.aljedaan104.workers.dev';
 const ai={conv:[],busy:false,thread:[]};
 const here=()=>myPos?{lat:myPos[0],lng:myPos[1],src:'موقع المستخدم'}:{lat:map.getCenter().lat,lng:map.getCenter().lng,src:'وسط الخريطة'};
+// يجيب موقع الجوال الحين إذا ما كان محدد (بدل ما نرجع لوسط الخريطة)
+function getFix(ms=15000){if(myPos)return Promise.resolve(myPos);if(!navigator.geolocation)return Promise.resolve(null);
+  return new Promise(ok=>{let done=false;const fin=v=>{if(!done){done=true;ok(v)}};setTimeout(()=>fin(myPos||null),ms+500);
+    try{navigator.geolocation.getCurrentPosition(q=>{setMyDot([q.coords.latitude,q.coords.longitude],q.coords.accuracy);fin(myPos)},e=>{if(e.code===1)toast('اسمح للمتصفح باستخدام موقعك من الإعدادات',5000);fin(null)},{enableHighAccuracy:true,maximumAge:10000,timeout:ms})}catch(e){fin(null)}})}
 async function placeLL(a){if(a&&isFinite(a.lat)&&isFinite(a.lng))return{lat:+a.lat,lng:+a.lng,n:a.place||''};if(a&&a.place&&!/^(موقعي|مكاني|هنا)$/.test(a.place.trim())){const g=await geo1(a.place);if(g)return g;throw new Error('ما لقيت المكان: '+a.place)}const h=here();return{lat:h.lat,lng:h.lng,n:h.src}}
 const r1=v=>Math.round(v*10)/10;
 const AI_TOOLS=[
  {name:'where_am_i',description:'موقع المستخدم الحالي (أو وسط الخريطة إذا الموقع مقفل) واسم المكان القريب، وهل هو في رحلة جماعية.',input_schema:{type:'object',properties:{}},
-  run:async()=>{const h=here();return{...h,near:nearName([h.lat,h.lng])||null,map_zoom:map.getZoom(),in_group_trip:!!live.joined}}},
+  run:async()=>{await getFix(12000);const h=here();return{...h,near:nearName([h.lat,h.lng])||null,map_zoom:map.getZoom(),in_group_trip:!!live.joined,...(myPos?{}:{note:'ما قدرت أحدد موقع الجوال (الموقع مقفل أو ما وصل)، هذا وسط الخريطة. لا تعتبره موقع المستخدم، وقل له يسمح بالموقع أو يضغط زر تحديد الموقع.'})}}},
  {name:'find_place',description:'يبحث عن مكان بالاسم في السعودية (مدينة، حي، معلم، جبل، وادي) ويرجع الإحداثيات.',input_schema:{type:'object',properties:{query:{type:'string'}},required:['query']},
   run:async a=>{const h=cityHit(a.query);if(h)return[{name:h.n+'، السعودية',lat:h.lat,lng:h.lng,type:'city'}];const c=map.getCenter();let j=[];try{j=await(await nomFetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&accept-language=ar&countrycodes=sa&q=${encodeURIComponent(a.query)}&viewbox=${c.lng-3},${c.lat+3},${c.lng+3},${c.lat-3}`)).json()}catch(e){}
     if(!j.length){const g=await geo1(a.query);return g?[{name:g.n,lat:+g.lat.toFixed(5),lng:+g.lng.toFixed(5),type:g.type}]:[]}
@@ -1463,7 +1467,7 @@ const TOOL_AR={where_am_i:'أحدد مكانك',find_place:'أدور المكا�
 function mdLite(t){return esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/^#{1,3}\s*(.+)$/gm,'<b>$1</b>').replace(/^\s*[-•]\s+(.+)$/gm,'<span class="li">• $1</span>').replace(/\n/g,'<br>').replace(/<\/span><br>/g,'</span>').replace(/(<br>){2,}/g,'<br>')}
 function aiPaint(){if(ai.draw){// رسم المسار من الوصف: نشتغل بالخلفية بدون لوحة الأسئلة، ونعطي النتيجة بتنبيه
     if(!ai.busy){ai.draw=false;const ok=ai.drewOK;ai.drewOK=false;const last=[...ai.thread].reverse().find(x=>x.r==='a');const b=$('rDraw');if(b)b.disabled=false;
-      if(ok){const R=$('res');R.hidden=true;askMode(false);ai.conv=[];ai.thread=[];if(view==='measure')render();
+      const goDrv=ai.drive;ai.drive=false;if(ok){const R=$('res');R.hidden=true;askMode(false);ai.conv=[];ai.thread=[];if(view==='measure')render();if(goDrv)setTimeout(()=>{try{startDrive();toast('🚗 شغّلت القيادة',3000)}catch(e){}},900);
         const t=last&&last.t?String(last.t).replace(/[*#_`]/g,'').replace(/\s+/g,' ').trim():'';toast('✨ '+(t?(t.length>200?t.slice(0,t.lastIndexOf(' ',200))+'…':t):'رسمت المسار'),7000);return}
       // ما انرسم: نفتح محادثة رفيق كاملة عشان تشوف الخيارات وترد عليه
       if(!last){toast('ما قدرت أرسم المسار، جرّب توضّح الوصف أكثر',6000);return}
@@ -2240,10 +2244,14 @@ measure:{html(){const d=cur.dist||cur.line,has=pts.length>1;return`<div class="v
         const m=said.match(/^(.*?)[\s،,.]*(?:يا رفيق\s*)?(ارسم(?:ه|ها)?(?: المسار| الطريق)?|ارسمه لي|ارسم لي)[\s.!؟]*$/);
         if(m){put(m[1].trim());if(rn.value.trim().length>=6)$('rDraw').click();else toast('قل وصف المسار أول، بعدين «ارسم»')}else toast('كتبت وصفك. اضغط «خلّ رفيق يرسم المسار» أو قل «ارسم»')};
       try{rec.start()}catch(e){rec=null;toast('تعذّر تشغيل المايكروفون')}}}
-    $('rDraw').onclick=()=>{const t=rn.value.trim();if(t.length<6)return toast('اكتب وصف المسار أول');if(!AI_URL)return toast('رفيق الذكي مو متاح الحين');
+    $('rDraw').onclick=async()=>{const t=rn.value.trim();if(t.length<6)return toast('اكتب وصف المسار أول');if(!AI_URL)return toast('رفيق الذكي مو متاح الحين');
       const a=endName('a'),b=endName('b');
-      if(ai.busy)return toast('رفيق مشغول، لحظة');ai.draw=true;$('rDraw').disabled=true;toast('✨ رفيق يرسم المسار من وصفك…',4000);
-      aiAsk('ارسم لي في «طريق ومسافة» مسار '+(a?'من «'+a+'» ':'')+(b?'إلى «'+b+'» ':'')+'حسب هذا الوصف: «'+t+'». حدّد كل نقطة بـ find_place، وإذا ما لقيت مكان صغير في البر أو طلبت «الهجر» أو «القرى» أو «الآبار» في منطقة، استخدم places_in_area على حدود المنطقة (الربع الخالي تقريباً: جنوب 17.5، غرب 44.5، شمال 23.5، شرق 55.5) واختر منها اللي يناسب الوصف ورتّبها بترتيب منطقي للسير. ولا تخمّن إحداثيات. وبعدها ارسمه بـ set_route_points بالترتيب (البداية، نقاط المرور، الوصول). إذا احتجت تسأل، اعرض الخيارات كاملة بأرقام'+(mode==='line'||mode==='bar'?' بوضع '+mode:'')+'. وقل لي باختصار وش رسمت.')}}}paintWx();bindEnd('a');bindEnd('b');$('fromMe').onclick=()=>{if(!myPos){startGeo();return toast('جاري تحديد موقعك، حاول بعد ثواني')}setEnd('a',myPos,'موقعي')};$('bJourney').onclick=jOpen;$('bPlay').onclick=playRoute;$('bTrfRe').onclick=()=>{update();toast('جاري تحديث الزحمة')};paintTrf();paintRoutes();$('ftSwap').onclick=()=>{if(pts.length<2)return;pts.reverse();const t=ends.a;ends.a=ends.b;ends.b=t;update();render()};$('mCar').onclick=()=>setMode('car');if($('mBar'))$('mBar').onclick=()=>setMode('bar');$('mWalk').onclick=()=>setMode('walk');$('bDrive').onclick=()=>{if(mode!=='car'&&pts.length>1)setMode('car');startDrive()};if($('bCmp'))$('bCmp').onclick=()=>{if(pts.length<2)return toast('حدد نقطة الوصول');cmpOpen(pts[pts.length-1],endName('b')||'نقطة الوصول')};$('mLine').onclick=()=>setMode('line');
+      if(ai.busy)return toast('رفيق مشغول، لحظة');
+      const wantMe=/(موقعي|مكاني|من هنا|من عندي|انا فيه|أنا فيه)/.test(t),wantDrv=/((شغ?ّ?ل|ابد[أا]|فعّ?ل)\s*(وضع\s*)?(ال)?(قياد|سواق))|(و?(يلا\s*)?(نسوق|سوق|نمشي)\s*$)/.test(t);
+      $('rDraw').disabled=true;let me=null;
+      if(wantMe){toast('📍 أحدد موقعك…',3000);me=await getFix(15000);if(!me){$('rDraw').disabled=false;return toast('ما قدرت أحدد موقعك. اسمح للمتصفح باستخدام الموقع، أو اضغط زر تحديد الموقع ثم جرّب مرة ثانية',7000)}}
+      ai.draw=true;ai.drive=wantDrv;toast('✨ رفيق يرسم المسار من وصفك…',4000);
+      aiAsk((me?'نقطة البداية هي موقعي الحالي بالضبط: '+me[0].toFixed(5)+', '+me[1].toFixed(5)+' (سمّها «موقعي»، ولا تستخدم وسط الخريطة). ':'')+(wantDrv?'القيادة بتشتغل تلقائياً بعد الرسم، لا تستخدم app_action. ':'')+'ارسم لي في «طريق ومسافة» مسار '+(a&&!me?'من «'+a+'» ':'')+(b?'إلى «'+b+'» ':'')+'حسب هذا الوصف: «'+t+'». حدّد كل نقطة بـ find_place، وإذا ما لقيت مكان صغير في البر أو طلبت «الهجر» أو «القرى» أو «الآبار» في منطقة، استخدم places_in_area على حدود المنطقة (الربع الخالي تقريباً: جنوب 17.5، غرب 44.5، شمال 23.5، شرق 55.5) واختر منها اللي يناسب الوصف ورتّبها بترتيب منطقي للسير. ولا تخمّن إحداثيات. وبعدها ارسمه بـ set_route_points بالترتيب (البداية، نقاط المرور، الوصول). إذا احتجت تسأل، اعرض الخيارات كاملة بأرقام'+(mode==='line'||mode==='bar'?' بوضع '+mode:'')+'. وقل لي باختصار وش رسمت.')}}}paintWx();bindEnd('a');bindEnd('b');$('fromMe').onclick=()=>{if(!myPos){startGeo();return toast('جاري تحديد موقعك، حاول بعد ثواني')}setEnd('a',myPos,'موقعي')};$('bJourney').onclick=jOpen;$('bPlay').onclick=playRoute;$('bTrfRe').onclick=()=>{update();toast('جاري تحديث الزحمة')};paintTrf();paintRoutes();$('ftSwap').onclick=()=>{if(pts.length<2)return;pts.reverse();const t=ends.a;ends.a=ends.b;ends.b=t;update();render()};$('mCar').onclick=()=>setMode('car');if($('mBar'))$('mBar').onclick=()=>setMode('bar');$('mWalk').onclick=()=>setMode('walk');$('bDrive').onclick=()=>{if(mode!=='car'&&pts.length>1)setMode('car');startDrive()};if($('bCmp'))$('bCmp').onclick=()=>{if(pts.length<2)return toast('حدد نقطة الوصول');cmpOpen(pts[pts.length-1],endName('b')||'نقطة الوصول')};$('mLine').onclick=()=>setMode('line');
   $('bUndo').onclick=()=>{pts.pop();update()};$('bRev').onclick=()=>{pts.reverse();update()};
   $('bClear').onclick=()=>{clearRoute();const n=$('mName');if(n)n.value=''};
   $('mName').oninput=e=>{mname=e.target.value;saveDraft()};
