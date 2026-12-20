@@ -630,7 +630,7 @@ function cmpPaint(){if(!cmp.on)return;const B=$('cmp');if(!B)return;
   if(cmp.line)cmp.line.setLatLngs([myPos,cmp.t]);else cmp.line=L.polyline([myPos,cmp.t],{color:'#1A73E8',weight:3,opacity:.8,dashArray:'2 8'}).addTo(map);
   if(d<25&&!cmp.arr){cmp.arr=true;try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}toast('🎯 وصلت «'+cmp.n+'»',5000);speak('وصلت')}else if(d>60)cmp.arr=false;
   B.classList.toggle('near',d<100)}
-function onPos(p){if(drv.on)drvPos(p);if(cmp.on)cmpPos(p);setMyDot([p.coords.latitude,p.coords.longitude],p.coords.accuracy);
+function onPos(p){window.mySpd=p.coords.speed>0?p.coords.speed:0;if(drv.on)drvPos(p);if(cmp.on)cmpPos(p);setMyDot([p.coords.latitude,p.coords.longitude],p.coords.accuracy);
   if(firstFix){firstFix=false;if(!live.dest&&!pts.length)map.setView(myPos,Math.max(map.getZoom(),14))}
   recordTrack();maybeSend();refresh()}
 function startGeo(){if(geoWatch!==null)return;if(!navigator.geolocation)return toast('المتصفح لا يدعم تحديد الموقع');
@@ -1616,16 +1616,20 @@ const destIcon=d=>L.divIcon({className:'',html:`<div class="flagmk"><span>${esc(
 function placeDest(d){if(!d){if(live.destMk){map.removeLayer(live.destMk);live.destMk=null}return}
   if(!live.destMk){live.destMk=L.marker([d.la,d.ln],{icon:destIcon(d),zIndexOffset:950}).addTo(map);live.destMk.on('click',()=>{if(live.dest&&myPos)routeTo(myPos,[live.dest.la,live.dest.ln],'الطريق إلى '+live.dest.n)})}
   else{live.destMk.setLatLng([d.la,d.ln]);live.destMk.setIcon(destIcon(d))}}
-function setDest(d){const nd={n:String(d.n||'الوجهة').slice(0,50),la:+(+d.la).toFixed(6),ln:+(+d.ln).toFixed(6),by:myName(),from:myId,t:Date.now()};
-  live.dest=nd;placeDest(nd);pub('dest',nd);setView('trip');toast('صارت «'+nd.n+'» وجهة الرحلة للجميع')}
-function startPick(){live.picking=true;pickHintTx('اضغط على مكان الوجهة في الخريطة');$('pickHint').hidden=false;card.classList.remove('open')}
+function setDest(d){const nd={n:String(d.n||'نقطة التجمّع').slice(0,50),la:+(+d.la).toFixed(6),ln:+(+d.ln).toFixed(6),by:myName(),from:myId,t:Date.now()};
+  live.dest=nd;placeDest(nd);pub('dest',nd);setView('trip');toast('صارت «'+nd.n+'» نقطة التجمّع للجميع')}
+function startPick(){live.picking=true;pickHintTx('اضغط على مكان التجمّع في الخريطة');$('pickHint').hidden=false;card.classList.remove('open')}
 function endPick(){live.picking=false;$('pickHint').hidden=true}
 
 // الأعضاء
 function memberIcon(m){const stale=Date.now()-m.t>180000;return L.divIcon({className:'',html:`<div class="mk ${stale?'stale':''} " style="--c:${m.c}"><b>${esc(m.n[0]||'؟')}</b><span>${esc(m.n)}</span></div>`,iconSize:null,iconAnchor:[0,0]})}
+const MEET_R=150;
+// الوقت المتوقع للوصول: بسرعته الحالية إذا يمشي، وإلا تقدير (سيارة للبعيد، مشي للقريب)
+function etaTo(ll,dst,v){const d=hav(ll,dst);if(d<MEET_R)return 'وصل';const road=d*1.3;if(v>2)return 'تقريباً '+fmtT(road/v);return 'تقريباً '+(d>2500?fmtT(road/(55/3.6))+' بالسيارة':fmtT(road/WALK)+' مشي')}
 function upsertMember(id,d){const la=+d.la,ln=+d.ln;if(!isFinite(la)||!isFinite(ln))return;
   const prev=live.members.get(id);
-  const m={id,n:String(d.n||'رفيق').slice(0,24),c:/^#[0-9a-f]{6}$/i.test(d.c)?d.c:'#888888',la,ln,a:+d.a||0,t:+d.t||Date.now(),s:!!d.s,mk:prev&&prev.mk,anchor:prev&&prev.anchor,mvT:prev?prev.mvT:(+d.t||Date.now()),far:prev&&prev.far,stopA:prev&&prev.stopA,lost:prev&&prev.lost};trackMove(m,[la,ln],m.t);
+  const m={id,n:String(d.n||'رفيق').slice(0,24),c:/^#[0-9a-f]{6}$/i.test(d.c)?d.c:'#888888',la,ln,a:+d.a||0,t:+d.t||Date.now(),s:!!d.s,mk:prev&&prev.mk,anchor:prev&&prev.anchor,mvT:prev?prev.mvT:(+d.t||Date.now()),far:prev&&prev.far,stopA:prev&&prev.stopA,lost:prev&&prev.lost,v:Math.max(0,+d.v||0),arr:prev&&prev.arr};trackMove(m,[la,ln],m.t);
+  if(live.dest){const inn=hav([la,ln],[live.dest.la,live.dest.ln])<MEET_R;if(inn&&prev&&!prev.arr&&prev.at!==live.dest.t){toast('✅ '+m.n+' وصل «'+live.dest.n+'»',5000);try{navigator.vibrate&&navigator.vibrate(80)}catch(e){}}m.arr=inn;m.at=inn?live.dest.t:(prev&&prev.at)}
   if(!m.mk){m.mk=L.marker([la,ln],{icon:memberIcon(m),zIndexOffset:800}).addTo(map);m.mk.on('click',()=>{const x=live.members.get(id);if(!x)return;
       const box=document.createElement('div');box.className='pop';box.innerHTML=`<b>${esc(x.n)}</b><br>${myPos?esc(fmtD(hav(myPos,[x.la,x.ln]))+' · '+bearing(myPos,[x.la,x.ln])):''}<br>${ago(x.t)}`;
       if(myPos){const g=document.createElement('button');g.textContent='دلّني عليه';g.onclick=()=>{map.closePopup();routeTo(myPos,[x.la,x.ln],'الطريق إلى '+x.n)};box.appendChild(g)}
@@ -1664,10 +1668,10 @@ async function applyRaw(topic,str){const parts=topic.split('/'),kind=parts[3],id
   try{
     if(kind==='m'){if(!id||id===myId)return;if(!str)return removeMember(id);if(!live.roster.has(id))return removeMember(id);upsertMember(id,await dec(str))}
     else if(kind==='p'){if(!id)return;if(!str)return removePoi(id);upsertPoi(id,await dec(str))}
-    else if(kind==='dest'){if(!str){if(live.dest){live.dest=null;placeDest(null);toast('انلغت وجهة الرحلة');refresh(true)}return}
+    else if(kind==='dest'){if(!str){if(live.dest){live.dest=null;placeDest(null);toast('انلغت نقطة التجمّع');refresh(true)}return}
       const d=await dec(str),la=+d.la,ln=+d.ln;if(!isFinite(la)||!isFinite(ln))return;const isNew=!live.dest||live.dest.t!==d.t;
-      live.dest={n:String(d.n||'الوجهة').slice(0,50),la,ln,by:String(d.by||'').slice(0,24),from:d.from,t:+d.t||0};placeDest(live.dest);
-      if(isNew&&d.from!==myId&&live.joined)toast((d.by||'أحد الربع')+' حدد الوجهة: '+live.dest.n,5000);refresh(true)}
+      live.dest={n:String(d.n||'نقطة التجمّع').slice(0,50),la,ln,by:String(d.by||'').slice(0,24),from:d.from,t:+d.t||0};placeDest(live.dest);
+      if(isNew&&d.from!==myId&&live.joined)toast((d.by||'أحد الربع')+' حدد نقطة التجمّع: '+live.dest.n,5000);refresh(true)}
   }catch(e){}}
 const poiData=p=>({k:p.k,n:p.n,la:p.la,ln:p.ln,by:p.by,from:p.from,t:p.t});
 async function reapplyAll(){for(const [t,v] of live.raw)await applyRaw(t,v)}
@@ -1797,7 +1801,7 @@ async function maybeSend(force){
   const now=Date.now(),moved=live.lastSentPos?hav(live.lastSentPos,myPos):Infinity;
   if(!force&&now-live.lastSent<20000&&moved<15)return;
   live.lastSent=now;live.lastSentPos=myPos.slice();
-  live.cli.publish(base()+'/m/'+myId,await enc({n:myName(),c:myColor,la:+myPos[0].toFixed(6),ln:+myPos[1].toFixed(6),a:Math.round(myAcc||0),t:now,s:false}),{retain:true,qos:0})}
+  live.cli.publish(base()+'/m/'+myId,await enc({n:myName(),c:myColor,la:+myPos[0].toFixed(6),ln:+myPos[1].toFixed(6),a:Math.round(myAcc||0),v:Math.round((window.mySpd||0)*10)/10,t:now,s:false}),{retain:true,qos:0})}
 async function wake(){try{if(live.keepAwake&&live.joined&&'wakeLock' in navigator&&document.visibilityState==='visible'){live.wake=await navigator.wakeLock.request('screen')}else if(live.wake){await live.wake.release();live.wake=null}}catch(e){}}
 
 async function openRoom(room,keyStr,fp){
@@ -1971,8 +1975,8 @@ trip:{html(){const D=live.dest,n=live.members.size+1,st={on:'مباشر',wait:'�
     <div class="thead"><div style="min-width:0"><div class="ttl2" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(live.title||'الرحلة')}</div><div class="status"><span class="dot ${live.status}"></span>${st} · ${n} في الرحلة${live.sending?'':' · موقعك متوقف'}</div></div>
       <button class="ib twt" id="tWt" aria-label="اللاسلكي: كلّم الربع">📻${WT.unread?`<i>${WT.unread>9?'9+':WT.unread}</i>`:''}</button><button class="ib" id="tMenu" aria-label="خيارات">${ico(menuOpen?'x':'dots')}</button></div>
     ${menuOpen?`<div class="menu">
-      <button class="btn ghost" id="mDest">${ico('flag')}${D?'غيّر الوجهة':'حدد الوجهة'}</button>
-      ${D?`<button class="btn ghost" id="mDestX">${ico('x')}ألغِ الوجهة</button>`:''}
+      <button class="btn ghost" id="mDest">${ico('flag')}${D?'غيّر نقطة التجمّع':'حدد نقطة التجمّع'}</button>
+      ${D?`<button class="btn ghost" id="mDestX">${ico('x')}ألغِ نقطة التجمّع</button>`:''}
       <button class="btn ghost" id="mSend">${ico('loc')}${live.sending?'أوقف مشاركة موقعي':'شغّل مشاركة موقعي'}</button>
       <label class="chk" style="padding:0 14px"><input type="checkbox" id="mWake" ${live.keepAwake?'checked':''}> خلّ الشاشة شغالة</label>
       <button class="btn ghost" id="mMeasure">${ico('ruler')}قِس مسافة</button>
@@ -1986,12 +1990,14 @@ trip:{html(){const D=live.dest,n=live.members.size+1,st={on:'مباشر',wait:'�
     ${tripSure?`<p class="tnote">${tripSure==='cancel'?'إلغاء الطلعة يوقفها عند كل الربع ويوصلهم تنبيه إنها انلغت.':tripSure==='leave'?'بتطلع من الطلعة ويختفي موقعك من خريطة الربع. تقدر ترجع لها بالرابط.':live.owner?'الحذف يلغي الطلعة عند الجميع ويمسح كل بياناتها: المواقع والوجهة والنقاط، والرابط ما يعود يشتغل.':'الحذف يطلّعك من الطلعة ويمسح النقاط اللي أضفتها أنت منها.'}</p>`:''}
     ${tripEdit?`<div class="tform">
       ${live.owner?`<label><span>اسم الطلعة</span><input class="in" id="teName" maxlength="50" value="${esc(live.title||'')}" placeholder="مثلاً: كشتة الثمامة"></label>`:`<p class="tnote" style="background:none;border:0;padding:0">الاسم يغيّره صاحب الرحلة. تقدر تحدد الوجهة أو تلغيها.</p>`}
-      <div class="grid2"><button class="btn" id="teDest">${ico('flag')}${D?'غيّر الوجهة':'حدد الوجهة'}</button>${D?`<button class="btn ghost" id="teDestX">${ico('x')}ألغِ الوجهة</button>`:'<span></span>'}</div>
+      <div class="grid2"><button class="btn" id="teDest">${ico('flag')}${D?'غيّر نقطة التجمّع':'حدد نقطة التجمّع'}</button>${D?`<button class="btn ghost" id="teDestX">${ico('x')}ألغِ نقطة التجمّع</button>`:'<span></span>'}</div>
       <div class="grid2"><button class="btn pri" id="teSave">${ico('check')}احفظ التعديل</button><button class="btn ghost" id="teClose">تراجع</button></div>
     </div>`:''}
     ${live.owner&&live.reqs.size?`<div class="reqs"><div class="reqh">🙋 طلبات الانضمام <b>${live.reqs.size}</b></div>${[...live.reqs].sort((a,b)=>a[1].t-b[1].t).map(([id,r])=>`<div class="reqi"><div class="av" style="--c:#6E9BFF">${esc(r.n[0]||'؟')}</div><div class="reqn"><b>${esc(r.n)}</b><small>${ago(r.t)}</small></div><button class="btn pri sm" data-ok="${esc(id)}">${ico('check')}قبول</button><button class="btn ghost sm" data-no="${esc(id)}">رفض</button></div>`).join('')}</div>`:''}
-    ${D?`<button class="strip" id="tDest"><span class="ic">${ico('flag')}</span><span class="tx"><small>باقي للوجهة · ${esc(D.n)}</small><b>${myPos?fmtDh(hav(myPos,[D.la,D.ln])):'…'}</b><small>${myPos?bearing(myPos,[D.la,D.ln])+' · تقريباً '+fmtT(hav(myPos,[D.la,D.ln])*1.25/WALK)+' مشي':'جاري تحديد موقعك'}</small></span><span class="go">${ico('nav')}دلّني</span></button>`
-       :`<button class="btn ghost sm" id="tSetDest" style="justify-self:start">${ico('flag')}أضف وجهة (اختياري)</button>`}
+    ${D?`<button class="strip" id="tDest"><span class="ic">${ico('flag')}</span><span class="tx"><small>باقي لنقطة التجمّع · ${esc(D.n)}</small><b>${myPos?fmtDh(hav(myPos,[D.la,D.ln])):'…'}</b><small>${myPos?bearing(myPos,[D.la,D.ln])+' · تقريباً '+fmtT(hav(myPos,[D.la,D.ln])*1.25/WALK)+' مشي':'جاري تحديد موقعك'}</small></span><span class="go">${ico('nav')}دلّني</span></button>
+      <div class="meet"><div class="meeth"><b>📍 مين وصل نقطة التجمّع</b><span>${[...live.members.values()].filter(m=>hav([m.la,m.ln],[D.la,D.ln])<MEET_R).length+(myPos&&hav(myPos,[D.la,D.ln])<MEET_R?1:0)} من ${n}</span><button class="btn ghost sm" id="tDestCmp" type="button">🧭 بوصلة</button></div>
+        ${[...(myPos?[{n:'أنا',la:myPos[0],ln:myPos[1],v:window.mySpd||0,me:1}]:[]),...live.members.values()].map(m=>({m,d:hav([m.la,m.ln],[D.la,D.ln])})).sort((a,b)=>a.d-b.d).map(({m,d})=>`<div class="meetr${d<MEET_R?' ok':''}"><span>${d<MEET_R?'✅':'🚗'}</span><b>${esc(m.n)}</b><small>${d<MEET_R?'وصل':fmtD(d)+' · '+etaTo([m.la,m.ln],[D.la,D.ln],m.v||0)}</small></div>`).join('')}</div>`
+       :`<button class="btn ghost sm" id="tSetDest" style="justify-self:start">${ico('flag')}حدد نقطة التجمّع (اختياري)</button>`}
     <div class="grid3">
       <button class="act ${card.classList.contains('open')?'on':''}" id="tPeople">${ico('users')}الربع (${n})</button>
       <button class="act" id="tInvite">${ico('share')}ادعُ أحد</button>
@@ -2021,10 +2027,10 @@ trip:{html(){const D=live.dest,n=live.members.size+1,st={on:'مباشر',wait:'�
     $('teSave').onclick=async()=>{const n=$('teName');if(!n){tripEdit=false;return render()}const t=n.value.trim().slice(0,50);if(!t)return toast('اكتب اسم للطلعة');live.title=t;await pubL('info',{title:t,by:live.by||myName(),oid:myId,opub:live.opubJ,t:Date.now()});await grantAll();saveTrip();tripEdit=false;render();toast('عدّلت اسم الطلعة عند الجميع')};
     $('teClose').onclick=()=>{tripEdit=false;render()};
     $('teDest').onclick=()=>{tripEdit=false;render();startPick()};
-    if($('teDestX'))$('teDestX').onclick=()=>{live.dest=null;placeDest(null);pub('dest',null);render();toast('ألغيت الوجهة')}}
+    if($('teDestX'))$('teDestX').onclick=()=>{live.dest=null;placeDest(null);pub('dest',null);render();toast('ألغيت نقطة التجمّع')}}
   if(menuOpen){
     $('mDest').onclick=()=>{menuOpen=false;render();startPick()};
-    if($('mDestX'))$('mDestX').onclick=()=>{live.dest=null;placeDest(null);pub('dest',null);menuOpen=false;render();toast('ألغيت الوجهة')};
+    if($('mDestX'))$('mDestX').onclick=()=>{live.dest=null;placeDest(null);pub('dest',null);menuOpen=false;render();toast('ألغيت نقطة التجمّع')};
     $('mSend').onclick=()=>{live.sending=!live.sending;if(live.sending)maybeSend(true);menuOpen=false;render();toast(live.sending?'رجعت مشاركة موقعك':'وقفت مشاركة موقعك، الربع يشوفون آخر مكان لك')};
     $('mWake').onchange=e=>{live.keepAwake=e.target.checked;wake()};
     $('mMeasure').onclick=()=>setView('measure',false);
@@ -2033,7 +2039,7 @@ trip:{html(){const D=live.dest,n=live.members.size+1,st={on:'مباشر',wait:'�
     $('mGpx').onclick=()=>{const w=[...live.pois.values()].map(p=>[p.la,p.ln,POI_T[p.k][1]+(p.n?' · '+p.n:''),p.by?'أضافها '+p.by:'']);if(live.dest)w.push([live.dest.la,live.dest.ln,'الوجهة: '+live.dest.n,'']);saveGpx(live.title||'رحلة',track.pts,w)};
 }
   if($('tDest'))$('tDest').onclick=()=>{const D=live.dest;if(!myPos)return map.setView([D.la,D.ln],14);routeTo(myPos,[D.la,D.ln],'الطريق إلى '+D.n)};
-  if($('tSetDest'))$('tSetDest').onclick=startPick;
+  if($('tSetDest'))$('tSetDest').onclick=startPick;if($('tDestCmp'))$('tDestCmp').onclick=()=>{const D=live.dest;if(D)cmpOpen([D.la,D.ln],D.n)};
   $('tPeople').onclick=()=>{card.classList.toggle('open');render()};
   $('tInvite').onclick=()=>shareText('رفيق المشوار',inviteMsg());
   $('tBack').onclick=()=>setView('back',true);if($('tWt'))$('tWt').onclick=()=>{WT.open=true;WT.unread=0;wtPaint()};
@@ -2199,7 +2205,7 @@ map.on('click',e=>{if(!$('lay').hidden){$('lay').hidden=true;return}$('res').hid
   if(view==='w2'){wiz.dest={n:nearName(ll)||'الوجهة',la:ll[0],ln:ll[1]};placeDest(wiz.dest);render();return}
   if(live.pickPoi){live.pickPoi=false;$('pickHint').hidden=true;addPoi(ll);return}
   if(live.pickCam){live.pickCam=false;$('pickHint').hidden=true;const c={id:'m'+Date.now(),p:[+ll[0].toFixed(6),+ll[1].toFixed(6)],max:null,dir:null,mine:true},a=myCams();a.push(c);LS.set('rafiq.mycams',JSON.stringify(a));if(drv.cams)drv.cams.push(c);ovNote.ptsk=null;paintPts();toast('📷 أضفت الكاميرا في جوالك، وبنبهك عندها وأنت تسوق');shareCam(c);return}
-  if(live.picking){endPick();setDest({n:nearName(ll)||'الوجهة',la:ll[0],ln:ll[1]});return}
+  if(live.picking){endPick();setDest({n:nearName(ll)||'نقطة التجمّع',la:ll[0],ln:ll[1]});return}
   if(view==='measure'){pts.push(ll);update();return}
   if(!wide()&&card.classList.contains('open'))card.classList.remove('open')});
 
@@ -3122,6 +3128,11 @@ body.cmpon[data-view="home"] .locfab{bottom:calc(150px + env(safe-area-inset-bot
 body.cmpon #minDock{bottom:calc(150px + env(safe-area-inset-bottom))}
 body.cmpon .wtfab,body.cmpon .dvvoice{bottom:calc(140px + env(safe-area-inset-bottom))}
 .btn.cmpgo{width:100%;margin-top:8px;min-height:42px;background:#E8F0FE;color:#1A73E8;border-color:#D2E3FC;font-weight:700}
+</style>
+<style>
+.meet{display:grid;gap:4px;padding:10px 12px;border-radius:16px;background:var(--chip,#F1F3F4)}
+.meeth{display:flex;align-items:center;gap:8px}.meeth b{font:700 14px "Readex Pro",sans-serif}.meeth span{color:#188038;font-weight:700;font-size:13px}.meeth .btn{margin-inline-start:auto;min-height:32px!important;padding:4px 10px!important}
+.meetr{display:grid;grid-template-columns:auto auto 1fr;align-items:center;gap:8px;font-size:13.5px}.meetr small{color:var(--mut);text-align:end}.meetr.ok small{color:#188038;font-weight:700}
 </style>
 </body>
 </html>
