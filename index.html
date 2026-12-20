@@ -219,6 +219,7 @@ body.playing #card,body.playing .fabs{opacity:0;pointer-events:none;transition:o
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></symbol>
   <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></symbol>
   <symbol id="i-loc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5"/><circle cx="12" cy="12" r="8"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3"/></symbol>
   <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3 21 8l-9 5-9-5 9-5Z"/><path d="m3 13 9 5 9-5"/></symbol>
@@ -2187,7 +2188,7 @@ measure:{html(){const d=cur.dist||cur.line,has=pts.length>1;return`<div class="v
       <div class="acr res glass" id="toRes" hidden></div>
     </div>
     <div class="rnote"><label for="rNote">📝 وصف المسار</label>
-      <textarea class="in" id="rNote" rows="2" maxlength="600" placeholder="اكتب الطريق اللي تبي تسلكه، مثلاً: من ذعبلوتن شمال لين شيبة، بعدين غرب مع طريق شيبة لين يبرين">${esc(mnote)}</textarea>
+      <div class="rnw"><textarea class="in" id="rNote" rows="2" maxlength="600" placeholder="اكتب أو اضغط المايك وقل الطريق اللي تبي تسلكه، مثلاً: من ذعبلوتن شمال لين شيبة، بعدين غرب مع طريق شيبة لين يبرين">${esc(mnote)}</textarea><button class="rmic" id="rMic" type="button" aria-label="قل وصف المسار بصوتك" title="قل وصف المسار بصوتك">${ico('mic')}</button></div>
       <button class="btn" id="rDraw" type="button">✨ خلّ رفيق يرسم المسار من الوصف</button></div>
     <div class="mhero${has?'':' empty0'}">
       <div class="mh1"><div class="n num" id="dist">${has?fmtDh(d):'—'}</div><div class="mtime"><b class="num" id="sWalk">${has?(mode==='car'?fmtT(cur.dur||d/13.9):mode==='bar'?(cur.dur?fmtT(cur.dur):'—'):fmtT(d/WALK)):'—'}</b><span id="sWalkL">${mode==='car'?'الوقت الحين':mode==='bar'?'وقت تقريبي':'وقت المشي'}</span></div></div>
@@ -2211,6 +2212,17 @@ measure:{html(){const d=cur.dist||cur.line,has=pts.length>1;return`<div class="v
   </div>`},
  bind(){S('hint',pts.length===0?'اضغط على الخريطة لنقطة البداية':pts.length===1?'الحين اضغط نقطة الوصول':'اسحب النقطة أو اضغطها لحذفها');
   $('msClose').onclick=goBack;fuPaint();{const rn=$('rNote');if(rn){rn.oninput=()=>{mnote=rn.value;LS.set('rafiq.mnote',mnote)};
+    {const mb=$('rMic'),SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null;
+     mb.onclick=()=>{if(!SR)return toast('متصفحك ما يدعم الكلام. جرّب Chrome أو Safari الحديث');if(rec){rec.stop();return}
+      const base=rn.value.trim();let said='';rec=new SR();rec.lang='ar-SA';rec.interimResults=true;rec.continuous=true;rec.maxAlternatives=1;
+      const put=t=>{rn.value=(base?base+' ':'')+t;mnote=rn.value;LS.set('rafiq.mnote',mnote)};
+      rec.onstart=()=>{mb.classList.add('on');buzz(30);toast('تكلّم الحين… وإذا خلصت اضغط المايك مرة ثانية. قل «ارسم» في الأخير وبيرسمه رفيق',4000)};
+      rec.onresult=e=>{said=[...e.results].map(r=>r[0].transcript).join(' ').replace(/\s+/g,' ').trim();put(said)};
+      rec.onerror=e=>{toast(e.error==='not-allowed'||e.error==='service-not-allowed'?'اسمح للمتصفح يستخدم المايكروفون من إعدادات الموقع':e.error==='no-speech'?'ما سمعت شي، جرّب مرة ثانية':'تعذّر التعرف على الصوت')};
+      rec.onend=()=>{mb.classList.remove('on');rec=null;if(!said)return;
+        const m=said.match(/^(.*?)[\s،,.]*(?:يا رفيق\s*)?(ارسم(?:ه|ها)?(?: المسار| الطريق)?|ارسمه لي|ارسم لي)[\s.!؟]*$/);
+        if(m){put(m[1].trim());if(rn.value.trim().length>=6)$('rDraw').click();else toast('قل وصف المسار أول، بعدين «ارسم»')}else toast('كتبت وصفك. اضغط «خلّ رفيق يرسم المسار» أو قل «ارسم»')};
+      try{rec.start()}catch(e){rec=null;toast('تعذّر تشغيل المايكروفون')}}}
     $('rDraw').onclick=()=>{const t=rn.value.trim();if(t.length<6)return toast('اكتب وصف المسار أول');if(!AI_URL)return toast('رفيق الذكي مو متاح الحين');
       const a=endName('a'),b=endName('b');
       if(ai.busy)return toast('رفيق مشغول، لحظة');ai.draw=true;$('rDraw').disabled=true;toast('✨ رفيق يرسم المسار من وصفك…',4000);
@@ -3275,6 +3287,14 @@ body.cmpon .wtfab,body.cmpon .dvvoice{bottom:calc(140px + env(safe-area-inset-bo
 <style>.errl{display:grid;gap:4px;font-size:12px;color:var(--mut);margin:6px 0;max-height:140px;overflow:auto}.errl b{color:var(--ink)}details.errs{margin-top:10px}</style>
 
 <style id="theme-leil">
+/* مايك وصف المسار */
+.rnw{position:relative}
+body .rnw #rNote{padding-left:58px!important;min-height:64px}
+.rmic{position:absolute;left:8px;top:8px;width:40px;height:40px;border-radius:50%;border:0;display:grid;place-items:center;background:#0F1630;color:#D9BC6A;cursor:pointer;box-shadow:0 2px 8px rgba(15,22,48,.25)}
+.rmic .i{width:19px;height:19px}
+.rmic.on{background:#D93025;color:#fff;animation:rmicp 1.2s ease-in-out infinite}
+@keyframes rmicp{50%{box-shadow:0 0 0 8px rgba(217,48,37,.18)}}
+@media (prefers-reduced-motion:reduce){.rmic.on{animation:none}}
 /* توقيع الشركة */
 .cpy{display:flex;align-items:center;justify-content:center;gap:10px;margin:16px 0 4px;padding:12px 10px 4px;border-top:1px solid #EADFCB;color:#6B6F7B;text-decoration:none}
 .cpy img{height:40px;width:auto;flex:none;padding:5px 7px;border-radius:10px;background:#0F1630}
