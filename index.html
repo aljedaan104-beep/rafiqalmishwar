@@ -2002,6 +2002,7 @@ home:{html(){const saved=LSj('rafiq.trip',null);
     ${shownTrack?`<button class="btn ghost" id="hHideTrack">${ico('x')}إخفاء المسار المعروض</button>`:''}
     ${pts.length>1?`<div class="lastr"><span>🛣️</span><div><small>آخر طريق</small><b>${esc((endName('a')||'نقطة البداية')+' ← '+(endName('b')||'الوجهة'))}</b></div><button class="ib sm" id="hRtOpen" aria-label="افتح الطريق">${ico('ruler')}</button><button class="ib sm danger" id="hRtClr" aria-label="امسح الطريق">${ico('x')}</button></div>`:''}
     <div class="more"><div class="wxb" id="wxBox"${wxLast?'':' hidden'}>${wxLast}</div></div>
+    <a class="cpy" href="https://fadaa4.com/" target="_blank" rel="noopener"><img src="fadaa4-mark.png" alt="شعار شركة الفضاء الرابع"><span>© ${new Date().getFullYear()} الحقوق محفوظة<b>لشركة الفضاء الرابع</b></span></a>
   </div>`},
  bind(){
   $('hShare').onclick=shareApp;
@@ -2879,7 +2880,7 @@ body{font-size:15.5px;letter-spacing:0}
   #toast{top:calc(max(8px,env(safe-area-inset-top)) + var(--sb) + var(--chips) + 44px)!important;inset-inline-start:60px!important;inset-inline-end:10px!important;font-size:14px;padding:9px 12px}
   /* اللوحة: شريط صغير في الرئيسية، ينفتح بالسحب أو الضغط */
   .card{padding-inline:12px!important}
-  body[data-view="home"] #card:not(.open) .v.home>:not(.qgrid):not(.hres):not(.back):not(.hinst){display:none!important}
+  body[data-view="home"] #card:not(.open) .v.home>:not(.qgrid):not(.hres):not(.back):not(.hinst):not(.cpy){display:none!important}
   body[data-view="home"] #card:not(.open) .v.home{gap:8px!important}
   body[data-view="home"] #card:not(.open) .qgrid.q4{display:flex!important;gap:8px!important;overflow-x:auto;scrollbar-width:none;margin-inline:-12px;padding:0 12px 2px}
   body[data-view="home"] #card:not(.open) .qgrid.q4::-webkit-scrollbar{display:none}
@@ -3020,7 +3021,7 @@ body{font-size:15.5px;letter-spacing:0}
 @media (max-width:899px){
   body[data-view="home"] #card .grab{display:none}
   body[data-view="home"] #card{padding-top:10px!important}
-  body[data-view="home"] #card.open .v.home>:not(.qgrid):not(.hres):not(.back):not(.hinst){display:none!important}
+  body[data-view="home"] #card.open .v.home>:not(.qgrid):not(.hres):not(.back):not(.hinst):not(.cpy){display:none!important}
   body[data-view="home"] #card .hinst{display:grid!important}
   body[data-view="home"] #card .qpeek{display:flex!important}
   #hShareP{order:9}
@@ -3032,7 +3033,7 @@ body{font-size:15.5px;letter-spacing:0}
 @media (min-width:900px){
   body[data-view="home"] #card .grab{display:none}
   body[data-view="home"] #card{padding:12px!important}
-  body[data-view="home"] #card .v.home>:not(.qgrid):not(.hres):not(.back):not(.hinst){display:none!important}
+  body[data-view="home"] #card .v.home>:not(.qgrid):not(.hres):not(.back):not(.hinst):not(.cpy){display:none!important}
   body[data-view="home"] #card .v.home{gap:8px!important}
   body[data-view="home"] #card .qgrid.q4{display:flex!important;flex-wrap:wrap;gap:8px!important}
   body[data-view="home"] #card .q4 .qa{flex:none;display:flex!important;flex-direction:row;align-items:center;gap:6px!important;padding:0 12px 0 10px!important;height:38px;min-height:0!important;border-radius:19px!important;background:#fff!important;border:1px solid #DADCE0!important;box-shadow:none!important}
@@ -3275,6 +3276,15 @@ body.cmpon .wtfab,body.cmpon .dvvoice{bottom:calc(140px + env(safe-area-inset-bo
 
 <style id="theme-leil">
 /* توقيع الشركة */
+.cpy{display:flex;align-items:center;justify-content:center;gap:10px;margin:16px 0 4px;padding:12px 10px 4px;border-top:1px solid #EADFCB;color:#6B6F7B;text-decoration:none}
+.cpy img{height:40px;width:auto;flex:none;padding:5px 7px;border-radius:10px;background:#0F1630}
+.cpy span{display:grid;font-size:11.5px;line-height:1.5}
+.cpy b{font-size:13px;color:#0F1630}
+body[data-view="home"] #card .cpy{margin:2px 0 0;padding:8px 4px 0;gap:8px}
+body[data-view="home"] #card .cpy img{height:36px;padding:4px 6px;border-radius:9px}
+body[data-view="home"] #card .cpy span{font-size:10.5px;line-height:1.35}
+body[data-view="home"] #card .cpy b{font-size:11.5px}
+@media (min-width:900px){body[data-view="home"] #card .cpy{width:100%;justify-content:flex-start}}
 .byf4{display:flex;align-items:center;gap:12px;margin-top:14px;padding:12px 14px;border-radius:16px;background:radial-gradient(120% 140% at 100% 0%,#1c2852,#0F1630 70%);color:#fff;text-decoration:none}
 .byf4 img{height:52px;width:auto;flex:none}
 .byf4 span{display:grid;font-size:12.5px;color:#A9B0C8;line-height:1.5}
