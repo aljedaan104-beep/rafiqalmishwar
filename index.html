@@ -707,7 +707,7 @@ async function update(){
     else toast('ما لقيت مسار مرسوم يوصل بين النقطتين، عرضت الخط المستقيم مع الاتجاه',5000)}
   cur={dist,line,dur};saveDraft();paintTrf();
   poly=L.polyline(geo,{color:mode==='walk'?'#0f9f86':mode==='bar'?'#8B5A2B':'#e8622a',weight:6,opacity:.9,lineCap:'round',dashArray:mode==='line'?'2 12':null}).addTo(map);
-  S('dist',fmtDh(dist));S('sWalk',mode==='bar'?(dur?fmtT(dur):'—'):fmtT(dist/WALK));{const bc=$('sBrg');if(bc){const on=(mode==='bar'||mode==='line')&&pts.length>1;bc.parentNode.hidden=!on;if(on)bc.textContent=brgTxt(pts[0],pts[pts.length-1])}}}
+  S('dist',fmtDh(dist));S('sWalk',mode==='bar'?(dur?fmtT(dur):'—'):fmtT(dist/WALK));fuPaint();{const bc=$('sBrg');if(bc){const on=(mode==='bar'||mode==='line')&&pts.length>1;bc.parentNode.hidden=!on;if(on)bc.textContent=brgTxt(pts[0],pts[pts.length-1])}}}
 function brgTxt(a,b){const r=Math.PI/180,f1=a[0]*r,f2=b[0]*r,dl=(b[1]-a[1])*r;let t=Math.atan2(Math.sin(dl)*Math.cos(f2),Math.cos(f1)*Math.sin(f2)-Math.sin(f1)*Math.cos(f2)*Math.cos(dl))/r;t=(t+360)%360;
   const n=['شمال','شمال شرق','شرق','جنوب شرق','جنوب','جنوب غرب','غرب','شمال غرب'][Math.round(t/45)%8];return Math.round(t)+'° '+n}
 // ===== الطريق البري: توجيه سيارة يفضّل الطرق الترابية والمسارات البرية (بيانات OpenStreetMap عبر خادم Valhalla المفتوح) =====
@@ -719,6 +719,44 @@ async function barRoute(p){const body={locations:p.map(x=>({lat:+x[0].toFixed(6)
       const t=j.trip;if(!t||!t.legs||!t.legs.length)continue;const geo=t.legs.flatMap(l=>dec6(l.shape||''));if(geo.length<2)continue;
       return{dist:(t.summary.length||0)*1000,dur:t.summary.time||0,geo}}catch(e){clearTimeout(tm)}}return null}
 const altLayer=L.layerGroup().addTo(map);
+// ================= حاسبة الوقود: هل يكفيك البنزين للمسار؟ ووين آخر محطة على طريقك =================
+const fu={open:false,how:LS.get('rafiq.fhow','km'),km:+LS.get('rafiq.frange','0')||0,g:+LS.get('rafiq.fgauge','0.5')||0.5,tank:+LS.get('rafiq.ftank','70')||70,st:null,stKey:'',busy:false};
+function routeGeo(){if(mode==='car'&&cur.routes&&cur.routes.length){const r=cur.routes[cur.sel||0];return r&&r.geo}if(poly){return poly.getLatLngs().map(p=>[p.lat,p.lng])}return pts}
+function fuRange(){return fu.how==='km'?fu.km:Math.round(fu.tank*fu.g/(jc.cons*(mode==='bar'?1.4:1))*100)}
+function fuNeed(){const d=(cur.dist||cur.line||0)/1000;return d}
+function fuPaint(){const B=$('fuelBox');if(!B)return;const show=(mode==='car'||mode==='bar')&&pts.length>1;B.hidden=!show;if(!show)return;
+  const need=fuNeed(),rng=fuRange(),f=mode==='bar'?1.4:1;
+  let v='';if(rng>0&&need>0){const left=rng-need;v=left>=need*0.2&&left>=30?`<div class="fuv ok">✅ يكفيك، ويبقى لك تقريباً ${Math.round(left)} كم</div>`:left>=0?`<div class="fuv warn">⚠️ على الحد: يبقى لك ${Math.round(left)} كم بس. اتزوّد قبل لا تطلع</div>`:`<div class="fuv bad">❌ ما يكفي: ناقصك تقريباً ${Math.round(-left)} كم. لازم تتزوّد في الطريق</div>`}
+  B.innerHTML=`<button class="fuh" id="fuT" type="button" aria-expanded="${fu.open}"><span>⛽ يكفي البنزين؟</span><small>${rng?'يمشي فيك '+rng+' كم · المسار '+Math.round(need)+' كم':'اضغط وحدد كم يمشي فيك'}</small><i>${fu.open?'▲':'▼'}</i></button>${v}
+   ${fu.open?`<div class="fub"><div class="seg"><button data-fh="km" aria-pressed="${fu.how==='km'}">أعرف كم يمشي</button><button data-fh="g" aria-pressed="${fu.how==='g'}">حسب العدّاد</button></div>
+     ${fu.how==='km'?`<label class="ful"><span>كم كيلو يمشي فيك الحين؟ (من شاشة السيارة)</span><input class="in" id="fuKm" type="number" inputmode="numeric" min="0" max="2000" value="${fu.km||''}" placeholder="مثلاً 420"></label>`
+      :`<div class="seg">${[[.25,'ربع'],[.5,'نص'],[.75,'ثلاث أرباع'],[1,'مليان']].map(([x,t])=>`<button data-fg="${x}" aria-pressed="${fu.g===x}">${t}</button>`).join('')}</div><label class="ful"><span>سعة الخزان (لتر)</span><input class="in" id="fuTank" type="number" inputmode="numeric" min="20" max="250" value="${fu.tank}"></label><p class="fine">الاستهلاك ${jc.cons} لتر/100 كم${mode==='bar'?' ×1.4 للرمل والترابي':''}. تغيّره من «الوقود» في بطاقة الطريق.</p>`}
+     <button class="btn" id="fuSt" type="button"${fu.busy?' disabled':''}>${fu.busy?'جاري البحث عن المحطات…':'⛽ وين المحطات على طريقي؟'}</button><div id="fuList">${fuListHtml(rng)}</div>
+     <p class="fine">تقدير تقريبي. في البر خذ احتياط ٢٠٪ على الأقل، والاستهلاك في الرمل أعلى بكثير.</p></div>`:''}`;
+  $('fuT').onclick=()=>{fu.open=!fu.open;fuPaint()};
+  B.querySelectorAll('[data-fh]').forEach(b=>b.onclick=()=>{fu.how=b.dataset.fh;LS.set('rafiq.fhow',fu.how);fuPaint()});
+  B.querySelectorAll('[data-fg]').forEach(b=>b.onclick=()=>{fu.g=+b.dataset.fg;LS.set('rafiq.fgauge',String(fu.g));fuPaint()});
+  const k=$('fuKm');if(k)k.onchange=()=>{fu.km=Math.max(0,Math.min(2000,+k.value||0));LS.set('rafiq.frange',String(fu.km));fuPaint()};
+  const t=$('fuTank');if(t)t.onchange=()=>{fu.tank=Math.max(20,Math.min(250,+t.value||70));LS.set('rafiq.ftank',String(fu.tank));fuPaint()};
+  const sb=$('fuSt');if(sb)sb.onclick=fuStations;
+  B.querySelectorAll('[data-fst]').forEach(b=>b.onclick=()=>{const x=fu.st[+b.dataset.fst];if(x){map.setView([x.la,x.ln],14);cmpOpen([x.la,x.ln],x.n)}})}
+function fuListHtml(rng){if(!fu.st)return'';const key=pts.map(p=>p.join()).join('|')+mode;if(fu.stKey!==key)return'';
+  if(!fu.st.length)return'<p class="fuv warn">⚠️ ما لقيت محطات مسجّلة قريبة من طريقك (لين ٣ كم). اتزوّد قبل ما تطلع.</p>';
+  const lim=rng?rng*0.8:Infinity;const reach=fu.st.filter(x=>x.at<=lim);const last=reach.length?reach[reach.length-1]:null;const end=fu.st[fu.st.length-1];
+  return (last?`<div class="fuv ok">⛽ آخر محطة توصلها بأمان: <b>${esc(last.n)}</b> عند كيلو ${Math.round(last.at)}</div>`:rng?'<div class="fuv bad">❌ ما فيه محطة توصلها ببنزينك الحالي، اتزوّد قبل ما تطلع</div>':'')
+   +`<div class="fus">${fu.st.slice(0,12).map((x,i)=>`<button type="button" data-fst="${i}"${last===x?' class="on"':''}><b>${esc(x.n)}</b><small>كيلو ${Math.round(x.at)} من المسار${x.off>300?' · تبعد عن الطريق '+fmtD(x.off):''}</small><span>🧭</span></button>`).join('')}</div>`
+   +(end&&end!==last?`<p class="fine">آخر محطة على كامل المسار: ${esc(end.n)} عند كيلو ${Math.round(end.at)}.</p>`:'')}
+async function fuStations(){const g=routeGeo();if(!g||g.length<2)return;fu.busy=true;fuPaint();
+  // نبسّط المسار لنقاط كل ~5 كم عشان الاستعلام يكون خفيف
+  const sp=[g[0]];let acc=0;for(let i=1;i<g.length;i++){acc+=hav(g[i-1],g[i]);if(acc>5000||i===g.length-1){sp.push(g[i]);acc=0}}
+  const line=sp.slice(0,200).map(p=>p[0].toFixed(5)+','+p[1].toFixed(5)).join(',');
+  const els=await overpass(`[out:json][timeout:25];node["amenity"="fuel"](around:3000,${line});out body 200;`);fu.busy=false;
+  if(!els){toast('ما قدرت أجيب المحطات الحين، جرّب بعد شوي');fuPaint();return}
+  const cum=[0];for(let i=1;i<g.length;i++)cum.push(cum[i-1]+hav(g[i-1],g[i]));
+  const step=Math.max(1,Math.floor(g.length/1500));
+  fu.st=els.map(e=>{let bi=0,bd=Infinity;for(let i=0;i<g.length;i+=step){const d=hav(g[i],[e.lat,e.lon]);if(d<bd){bd=d;bi=i}}const t=e.tags||{};return{n:t['name:ar']||t.name||t.brand||'محطة وقود',la:e.lat,ln:e.lon,at:cum[bi]/1000,off:bd}}).sort((a,b)=>a.at-b.at);
+  fu.stKey=pts.map(p=>p.join()).join('|')+mode;fuPaint()}
+
 // سهم «المزيد»: يظهر إذا فيه خيارات تحت ما تبين، ويصير «للأعلى» إذا وصلت آخر اللوحة
 {const c=$('card'),m=$('cMore'),t=m.querySelector('span');
   const upd=()=>{const over=c.scrollHeight-c.clientHeight>24;if(!over){m.hidden=true;return}m.hidden=false;const end=c.scrollTop+c.clientHeight>=c.scrollHeight-12;m.classList.toggle('up',end);t.textContent=end?'للأعلى':'المزيد'};
@@ -727,7 +765,7 @@ const altLayer=L.layerGroup().addTo(map);
 // اختيار طريق من الخريطة: يحدده ويفتح تفاصيله في اللوحة
 function pickRoute(j){if(j!==cur.sel)selRoute(j,tok);const r=cur.routes[j];toast('اخترت المسار '+(j+1)+' · '+fmtT(rStats(r).dur)+' · '+fmtD(r.dist));
   setTimeout(()=>{const el=document.querySelector('#rtList .rc[data-i="'+j+'"]');if(el)el.scrollIntoView({behavior:'smooth',block:'nearest'})},80)}
-async function selRoute(i,my){const r=cur.routes[i];if(!r)return;cur.sel=i;cur.dist=r.dist;cur.dur=r.dur;cur.trf=r.live?r:null;cur.trfBusy=false;saveDraft();
+async function selRoute(i,my){const r=cur.routes[i];if(!r)return;cur.sel=i;cur.dist=r.dist;cur.dur=r.dur;cur.trf=r.live?r:null;cur.trfBusy=false;saveDraft();setTimeout(fuPaint,0);
   if(poly){map.removeLayer(poly);poly=null}altLayer.clearLayers();
   // الطرق البديلة: خط رمادي، ومنطقة لمس عريضة حوله، ورقم ووقت على كل طريق، وأي ضغطة تختاره وتعرض تفاصيله
   const pick=j=>ev=>{L.DomEvent.stopPropagation(ev);pickRoute(j)};
@@ -2089,6 +2127,7 @@ measure:{html(){const d=cur.dist||cur.line,has=pts.length>1;return`<div class="v
       <div class="sub" id="hint"></div>
       <div class="mchips"><span>📐 <b class="num" id="sLine">${has?fmtD(cur.line):'—'}</b> خط مستقيم</span><span${(mode==='bar'||mode==='line')&&has?'':' hidden'}>🧭 الاتجاه <b class="num" id="sBrg">${has?brgTxt(pts[0],pts[pts.length-1]):'—'}</b></span><span${mode==='car'?' hidden':''}>📍 <b class="num" id="sPts">${pts.length}</b> نقاط</span><span${mode==='car'?'':' hidden'}>📷 <b class="num" id="sCam">${cur.cams!=null?cur.cams:'—'}</b> <i id="sCamL">كاميرات ساهر</i></span></div>
     </div>
+    <div class="fuelbox" id="fuelBox"${(mode==='car'||mode==='bar')&&has?'':' hidden'}></div>
     <div class="trf"${mode==='car'&&has?'':' hidden'} id="trfRow"><span id="trfTxt">🚦 الوقت المعروض بدون زحمة.</span><span class="trb"><button class="ib" id="bTrfRe" aria-label="حدّث الزحمة" title="حدّث الزحمة">↻</button><a class="btn" id="bTraffic" target="_blank" rel="noopener" href="${has?gmapsDrive():'#'}">Google</a></span></div>
     <div class="rts" id="rtList" hidden></div>
     <div class="grid2 jrow" id="jRow"${mode==='car'&&has?'':' hidden'}><button class="btn jgo" id="bJourney">✨ بطاقة المشوار</button><button class="btn" id="bPlay">▶ شاهد المشوار</button></div>
@@ -2104,7 +2143,7 @@ measure:{html(){const d=cur.dist||cur.line,has=pts.length>1;return`<div class="v
     <div class="more"><div class="wxb" id="wxBox"${wxLast?'':' hidden'}>${wxLast}</div></div>
   </div>`},
  bind(){S('hint',pts.length===0?'اضغط على الخريطة لنقطة البداية':pts.length===1?'الحين اضغط نقطة الوصول':'اسحب النقطة أو اضغطها لحذفها');
-  $('msClose').onclick=goBack;{const rn=$('rNote');if(rn){rn.oninput=()=>{mnote=rn.value;LS.set('rafiq.mnote',mnote)};
+  $('msClose').onclick=goBack;fuPaint();{const rn=$('rNote');if(rn){rn.oninput=()=>{mnote=rn.value;LS.set('rafiq.mnote',mnote)};
     $('rDraw').onclick=()=>{const t=rn.value.trim();if(t.length<6)return toast('اكتب وصف المسار أول');if(!AI_URL)return toast('رفيق الذكي مو متاح الحين');
       const a=endName('a'),b=endName('b');
       if(ai.busy)return toast('رفيق مشغول، لحظة');ai.draw=true;$('rDraw').disabled=true;toast('✨ رفيق يرسم المسار من وصفك…',4000);
@@ -3133,6 +3172,16 @@ body.cmpon .wtfab,body.cmpon .dvvoice{bottom:calc(140px + env(safe-area-inset-bo
 .meet{display:grid;gap:4px;padding:10px 12px;border-radius:16px;background:var(--chip,#F1F3F4)}
 .meeth{display:flex;align-items:center;gap:8px}.meeth b{font:700 14px "Readex Pro",sans-serif}.meeth span{color:#188038;font-weight:700;font-size:13px}.meeth .btn{margin-inline-start:auto;min-height:32px!important;padding:4px 10px!important}
 .meetr{display:grid;grid-template-columns:auto auto 1fr;align-items:center;gap:8px;font-size:13.5px}.meetr small{color:var(--mut);text-align:end}.meetr.ok small{color:#188038;font-weight:700}
+</style>
+<style>
+.fuelbox{display:grid;gap:6px;margin:8px 0;padding:8px 10px;border-radius:16px;background:#FFF8EC;border:1px solid #F5E1BC}
+.fuelbox[hidden]{display:none}
+.fuh{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px;width:100%;background:none;border:0;padding:2px;cursor:pointer;color:inherit;font:inherit;text-align:start}
+.fuh span{font:700 14.5px "Readex Pro",sans-serif}.fuh small{color:var(--mut);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fuh i{font-style:normal;color:var(--mut);font-size:11px}
+.fuv{padding:7px 10px;border-radius:12px;font-size:13.5px;font-weight:700;line-height:1.6}.fuv.ok{background:#E6F4EA;color:#137333}.fuv.warn{background:#FEF7E0;color:#8A5A00}.fuv.bad{background:#FCE8E6;color:#B3261E}
+.fub{display:grid;gap:8px}.ful{display:grid;gap:4px;font-size:13px;color:var(--mut)}
+.fus{display:grid;gap:4px}.fus button{display:grid;grid-template-columns:1fr auto;align-items:center;gap:0 8px;text-align:start;border:1px solid var(--line);background:#fff;border-radius:12px;padding:7px 10px;cursor:pointer;color:inherit;font:inherit}
+.fus button.on{border-color:#188038;background:#E6F4EA}.fus small{grid-column:1;color:var(--mut);font-size:12px}.fus span{grid-row:1/3;grid-column:2}
 </style>
 </body>
 </html>
