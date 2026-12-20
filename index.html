@@ -2663,14 +2663,12 @@ body{font-size:15.5px;letter-spacing:0}
 /* ---------- الجوال ---------- */
 @media (max-width:899px){
   :root{--sb:58px;--chips:42px}
-  body:not([data-view="home"]){--sb:0px}
   /* البحث: كبسولة فوق */
   .top{top:max(8px,env(safe-area-inset-top))!important;bottom:auto!important;inset-inline:10px!important;flex-direction:column!important;gap:6px!important;transition:opacity .2s}
   .search{height:50px!important;border-radius:25px!important;padding-inline:5px!important}
   .search .brand{width:40px!important;height:40px!important;border-radius:50%!important}
   .search::after{display:none}
   .top .res{max-height:min(62dvh,calc(100dvh - 140px))!important}
-  body:not([data-view="home"]) .top{display:none!important}
   body[data-view="home"]:has(#card.open) .top{opacity:1!important;pointer-events:auto!important}
   /* شرائح الطبقات تحت البحث */
   .ovbar{top:calc(max(8px,env(safe-area-inset-top)) + var(--sb))!important;inset-inline:8px!important;gap:6px!important;padding:0 0 4px!important}
@@ -3043,5 +3041,12 @@ body.hup #hupAttr{display:block}
 #drive.dvmini .dvcam b{font-size:18px}
 </style>
 <style>.dvvoice{position:fixed;z-index:1070;left:50%;transform:translateX(-50%);bottom:calc(22px + env(safe-area-inset-bottom));width:64px;height:64px;border-radius:50%;border:0;display:grid;place-items:center;background:#1A73E8;color:#fff;box-shadow:0 4px 16px rgba(26,115,232,.45);cursor:pointer}.dvvoice[hidden]{display:none}.dvvoice.on{background:#D93025;animation:wtp 1s ease-in-out infinite}</style>
+<style>
+/* البحث ثابت في كل حالات الخريطة (كل الشاشات، ومع اللوحة المفتوحة، ومع لوحة القيادة المصغّرة) */
+body:has(#card.open) .top{opacity:1!important;pointer-events:auto!important}
+body.driving:has(#drive.dvmini) .top{display:flex!important;top:calc(max(8px,env(safe-area-inset-top)) + 76px)!important}
+@media (min-width:900px){body.driving:has(#drive.dvmini) .top{top:90px!important}}
+body.driving:has(#drive.dvmini) .fabs{top:calc(max(8px,env(safe-area-inset-top)) + 142px)!important;bottom:auto!important}
+</style>
 </body>
 </html>
