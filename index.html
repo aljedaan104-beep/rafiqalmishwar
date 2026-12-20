@@ -630,7 +630,27 @@ function cmpPaint(){if(!cmp.on)return;const B=$('cmp');if(!B)return;
   if(cmp.line)cmp.line.setLatLngs([myPos,cmp.t]);else cmp.line=L.polyline([myPos,cmp.t],{color:'#1A73E8',weight:3,opacity:.8,dashArray:'2 8'}).addTo(map);
   if(d<25&&!cmp.arr){cmp.arr=true;try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}toast('🎯 وصلت «'+cmp.n+'»',5000);speak('وصلت')}else if(d>60)cmp.arr=false;
   B.classList.toggle('near',d<100)}
-function onPos(p){window.mySpd=p.coords.speed>0?p.coords.speed:0;if(drv.on)drvPos(p);if(cmp.on)cmpPos(p);setMyDot([p.coords.latitude,p.coords.longitude],p.coords.accuracy);
+// ================= تنبيهات الطلعة: قبل الغروب، وغبار/مطر/رياح قادمة على مكانك (أثناء الرحلة أو القيادة) =================
+const tal={on:LS.get('rafiq.talert','1')==='1',done:{},last:0};
+function talActive(){return tal.on&&(live.joined||drv.on||cmp.on)}
+function talFire(k,msg){if(tal.done[k])return;tal.done[k]=Date.now();const wait=Math.max(0,(tal.busyT||0)-Date.now());tal.busyT=Date.now()+wait+9500;setTimeout(()=>talShow(k,msg),wait)}
+function talShow(k,msg){toast(msg,9000);speak(msg.replace(/[^\u0600-\u06FF0-9\s،.]/g,''));try{navigator.vibrate&&navigator.vibrate([150,80,150])}catch(e){}
+  try{if('Notification' in window&&Notification.permission==='granted'&&document.visibilityState!=='visible')new Notification('رفيق المشوار',{body:msg,icon:'/icon-192.png',tag:k})}catch(e){}}
+async function talCheck(){if(!talActive()||!myPos)return;const now=Date.now();
+  // الغروب
+  try{const p=prayers(myPos[0],myPos[1],now),ss=p.maghrib,day=new Date(now).toDateString(),m=(ss-now)/6e4;
+    if(m>0&&m<=60&&m>15)talFire('ss60'+day,'🌅 باقي '+(m>50?'ساعة تقريباً':Math.round(m)+' دقيقة')+' على الغروب ('+clock(ss)+'). إذا أنت في البر جهّز للظلام أو ارجع للطريق');
+    else if(m>0&&m<=15)talFire('ss15'+day,'🌇 باقي '+Math.max(1,Math.round(m))+' دقيقة على الغروب. الظلام قريب')}catch(e){}
+  // الطقس: كل ٢٠ دقيقة نشوف الساعات الثلاث الجاية
+  if(now-tal.last<1200000)return;tal.last=now;
+  try{const[w]=await wxGet([myPos]);if(!w)return;
+    for(let h=0;h<=3;h++){const x=wxAt(w,now+h*3600000);if(!x)continue;const when=h===0?'الحين':h===1?'خلال ساعة':'خلال '+h+' ساعات',hk=new Date(x.t).getHours();
+      if(wxStorm(x)){talFire('storm'+hk,'🌪️ عاصفة ترابية متوقعة '+when+' عند مكانك. خفّف السرعة وشغّل الأنوار، ولا تدخل الرمل');break}
+      if(wxDusty(x)){talFire('dust'+hk,'🌫️ غبار متوقع '+when+' عند مكانك، والرؤية بتقل');break}
+      if((x.pp>=60&&x.pr>=1)||x.pr>=3){talFire('rain'+hk,'🌧️ مطر متوقع '+when+' عند مكانك. انتبه من الأودية والشعاب، لا تقطع وادي جاري');break}
+      if(x.gust>=55){talFire('wind'+hk,'💨 رياح قوية '+Math.round(x.gust)+' كم/س '+when+'. ثبّت الخيام والأغراض');break}}}catch(e){}}
+setInterval(talCheck,60000);
+function onPos(p){window.mySpd=p.coords.speed>0?p.coords.speed:0;if(talActive()&&!tal.first){tal.first=1;setTimeout(talCheck,3000)}if(drv.on)drvPos(p);if(cmp.on)cmpPos(p);setMyDot([p.coords.latitude,p.coords.longitude],p.coords.accuracy);
   if(firstFix){firstFix=false;if(!live.dest&&!pts.length)map.setView(myPos,Math.max(map.getZoom(),14))}
   recordTrack();maybeSend();refresh()}
 function startGeo(){if(geoWatch!==null)return;if(!navigator.geolocation)return toast('المتصفح لا يدعم تحديد الموقع');
@@ -2017,6 +2037,7 @@ trip:{html(){const D=live.dest,n=live.members.size+1,st={on:'مباشر',wait:'�
       ${D?`<button class="btn ghost" id="mDestX">${ico('x')}ألغِ نقطة التجمّع</button>`:''}
       <button class="btn ghost" id="mSend">${ico('loc')}${live.sending?'أوقف مشاركة موقعي':'شغّل مشاركة موقعي'}</button>
       <label class="chk" style="padding:0 14px"><input type="checkbox" id="mWake" ${live.keepAwake?'checked':''}> خلّ الشاشة شغالة</label>
+      <label class="chk" style="padding:0 14px"><input type="checkbox" id="mTal" ${tal.on?'checked':''}> نبّهني قبل الغروب والغبار والمطر</label>
       <button class="btn ghost" id="mMeasure">${ico('ruler')}قِس مسافة</button>
       <button class="btn ghost" id="mGpx">⬇ صدّر الرحلة GPX (مساري والنقاط)</button>
 </div>`:''}
@@ -2077,7 +2098,7 @@ trip:{html(){const D=live.dest,n=live.members.size+1,st={on:'مباشر',wait:'�
     $('mGpx').onclick=()=>{const w=[...live.pois.values()].map(p=>[p.la,p.ln,POI_T[p.k][1]+(p.n?' · '+p.n:''),p.by?'أضافها '+p.by:'']);if(live.dest)w.push([live.dest.la,live.dest.ln,'الوجهة: '+live.dest.n,'']);saveGpx(live.title||'رحلة',track.pts,w)};
 }
   if($('tDest'))$('tDest').onclick=()=>{const D=live.dest;if(!myPos)return map.setView([D.la,D.ln],14);routeTo(myPos,[D.la,D.ln],'الطريق إلى '+D.n)};
-  if($('tSetDest'))$('tSetDest').onclick=startPick;if($('tDestCmp'))$('tDestCmp').onclick=()=>{const D=live.dest;if(D)cmpOpen([D.la,D.ln],D.n)};
+  if($('tSetDest'))$('tSetDest').onclick=startPick;if($('mTal'))$('mTal').onchange=e=>{tal.on=e.target.checked;LS.set('rafiq.talert',tal.on?'1':'0');toast(tal.on?'🔔 بنبهك قبل الغروب وإذا جاك غبار أو مطر':'🔕 وقفت تنبيهات الطلعة');if(tal.on){tal.last=0;talCheck();try{if('Notification' in window&&Notification.permission==='default')Notification.requestPermission()}catch(_){}}};if($('tDestCmp'))$('tDestCmp').onclick=()=>{const D=live.dest;if(D)cmpOpen([D.la,D.ln],D.n)};
   $('tPeople').onclick=()=>{card.classList.toggle('open');render()};
   $('tInvite').onclick=()=>shareText('رفيق المشوار',inviteMsg());
   $('tBack').onclick=()=>setView('back',true);if($('tWt'))$('tWt').onclick=()=>{WT.open=true;WT.unread=0;wtPaint()};
