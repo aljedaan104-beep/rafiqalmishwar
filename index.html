@@ -579,7 +579,7 @@ async function glLibs(){if(!window.maplibregl){loadCSS('https://cdn.jsdelivr.net
   if(!L.maplibreGL)await loadJS('https://cdn.jsdelivr.net/npm/@maplibre/maplibre-gl-leaflet@0.1.3/leaflet-maplibre-gl.js')}
 const vec=L.layerGroup();
 vec.on('add',async()=>{try{await glLibs();if(!map.hasLayer(vec))return;
-  if(!vec.gl){vec.gl=L.maplibreGL({style:'https://tiles.openfreemap.org/styles/liberty',padding:.4,attribution:'<a href="https://openfreemap.org" target="_blank">OpenFreeMap</a> &copy; OpenMapTiles &copy; OpenStreetMap'});
+  if(!vec.gl){vec.gl=L.maplibreGL({style:'https://tiles.openfreemap.org/styles/liberty',padding:.4,attribution:'الخريطة: <a href="https://openfreemap.org" target="_blank">OpenFreeMap</a> &copy; OpenMapTiles · بيانات &copy; OpenStreetMap'});
     const ar=()=>{const m=vec.gl.getMaplibreMap();for(const l of m.getStyle().layers||[]){const t=l.layout&&l.layout['text-field'];if(t&&/name/.test(JSON.stringify(t))&&!/name:ar/.test(JSON.stringify(t)))try{m.setLayoutProperty(l.id,'text-field',['coalesce',['get','name:ar'],['get','name']])}catch(e){}}};
     vec.gl.on('add',()=>{const m=vec.gl.getMaplibreMap();const go=()=>{ar();mapPal()};if(m.isStyleLoaded())go();m.once('load',go)})}
   vec.addLayer(vec.gl)}catch(e){if(map.hasLayer(vec)){toast('تعذّر تحميل الخريطة الحديثة، شغّلت الخريطة العامة');showBase('gen')}}});
@@ -3340,5 +3340,13 @@ body .pdl button.on .pdt{color:#0F1630!important}
 body .ansh{background:#FFFCF7!important}
 body .qhx,body .res .qhx{color:#C98A1E!important}
 </style>
+
+<script>
+/* تعريب سطر حقوق الخريطة: أسماء المزودين تبقى (شرط الترخيص)، والكلمات حولها بالعربي */
+(function(){const R=[[/Data from/g,'بيانات'],[/Traffic/g,'الزحمة:'],[/Imagery/g,'صور فضائية:'],[/Hillshade/g,'تضاريس:'],[/Leaflet/g,'Leaflet'],[/\|/g,'·']];
+  function fix(el){const w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);let n;while(n=w.nextNode()){let t=n.nodeValue,o=t;for(const[a,b]of R)t=t.replace(a,b);if(t!==o)n.nodeValue=t}}
+  function hook(){document.querySelectorAll('.leaflet-control-attribution,.maplibregl-ctrl-attrib-inner').forEach(el=>{if(el.__ar)return;el.__ar=1;el.setAttribute('dir','auto');fix(el);new MutationObserver(()=>fix(el)).observe(el,{childList:true,subtree:true,characterData:true})})}
+  setInterval(hook,1500);addEventListener('load',hook)})();
+</script>
 </body>
 </html>
