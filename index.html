@@ -676,7 +676,7 @@ async function talCheck(){if(!talActive()||!myPos)return;const now=Date.now();
 setInterval(talCheck,60000);
 function onPos(p){window.mySpd=p.coords.speed>0?p.coords.speed:0;if(talActive()&&!tal.first){tal.first=1;setTimeout(talCheck,3000)}if(drv.on)drvPos(p);else mvPos(p);if(cmp.on)cmpPos(p);setMyDot([p.coords.latitude,p.coords.longitude],p.coords.accuracy);
   if(firstFix){firstFix=false;if(!live.dest&&!pts.length)map.setView(myPos,Math.max(map.getZoom(),14))}
-  recordTrack();maybeSend();refresh()}
+  autoTrackCheck();recordTrack();if(bt.on)btPos();maybeSend();refresh()}
 function startGeo(){if(geoWatch!==null)return;if(!navigator.geolocation)return toast('المتصفح لا يدعم تحديد الموقع');
   geoWatch=navigator.geolocation.watchPosition(onPos,e=>{if(e.code===1)toast('اسمح للمتصفح باستخدام موقعك من الإعدادات',5000)},{enableHighAccuracy:true,maximumAge:3000,timeout:30000})}
 function stopGeoIfIdle(){if(geoWatch!==null&&!live.joined&&!track.on){navigator.geolocation.clearWatch(geoWatch);geoWatch=null}}
@@ -712,6 +712,27 @@ function clearRoute(){pts=[];mname='';mnote='';LS.del('rafiq.mnote');ends={a:nul
 function stopTrack(){track.on=false;saveTrack(true);stopGeoIfIdle();toast('وقف تسجيل المسار، والمسار المسجل محفوظ')}
 function clearTrack(){track={on:track.on,pts:[]};saveTrack(true);drawTrack();if(track.on&&myPos)recordTrack()}
 const trackLen=()=>lineLen(track.pts);
+// ===== أثر الرجوع التلقائي: يبدأ لحاله لما تمشي بالسيارة في طلعة جماعية أو مسار بري أو بدون نت. محفوظ في جوالك بس =====
+const autoTrk=()=>LS.get('rafiq.autotrk','1')==='1';
+function autoTrackCheck(){if(track.on||!autoTrk()||!myPos)return;const moving=drv.on||(typeof mv!=='undefined'&&mv.on);
+  if(!moving||!(live.joined||mode==='bar'||!navigator.onLine))return;
+  const L0=track.pts[track.pts.length-1];if(L0&&Date.now()-(L0[2]||0)>6*3600e3)track.pts=[];
+  startTrack(true);toast('👣 بدأ حفظ أثرك تلقائياً عشان ترجع على نفس طريقك. توقفه من «الرجوع الآمن»',5500)}
+// ===== ارجع على أثري: البوصلة تأشر على نقطة قدامك على نفس الخط اللي جيت منه، وتتقدم معك لين البداية (بدون نت) =====
+const bt={on:false,i:0};
+function btTarget(){const P=track.pts;if(!myPos||P.length<2)return null;let bi=bt.i,bd=Infinity;
+  for(let k=0,hi=Math.min(P.length-1,bt.i+60);k<=hi;k++){const d=hav(myPos,P[k]);if(d<bd){bd=d;bi=k}}bt.i=bi;
+  let acc=0,j=bi;while(j>0&&acc<120){acc+=hav(P[j],P[j-1]);j--}
+  let rest=0;for(let k=bi;k>0;k--)rest+=hav(P[k],P[k-1]);return{t:P[j],j,off:bd,rest:rest+bd}}
+const btName=r=>'أثرك · باقي '+fmtD(r.rest)+(r.off>80?' · بعدت عن الأثر '+fmtD(r.off):'');
+function btStart(){if(track.pts.length<2)return toast('ما فيه أثر محفوظ للحين. الأثر ينحفظ لما تمشي');bt.on=true;bt.i=track.pts.length-1;startGeo();
+  const go=n=>{if(!bt.on)return;const r=btTarget();if(!r){if(n<10){if(n===0)toast('📍 أحدد موقعك…');setTimeout(()=>go(n+1),1500)}else{bt.on=false;toast('ما قدرت أحدد موقعك')}return}
+    cmpOpen([r.t[0],r.t[1]],btName(r));if(trackLine)trackLine.setStyle({color:'#0F1630',dashArray:null,weight:7,opacity:.85});
+    toast('↩ ارجع على نفس أثرك: اتبع السهم والخط الكحلي، ويشتغل بدون نت',5500)};go(0)}
+function btStop(){bt.on=false;if(trackLine)trackLine.setStyle({color:'#ff7a3d',dashArray:'1 10',weight:6,opacity:.9})}
+function btPos(){if(!cmp.on){btStop();return}const r=btTarget();if(!r)return;
+  if(hav(myPos,track.pts[0])<40){btStop();cmpClose();beep('near');toast('🏁 وصلت نقطة البداية، الحمدلله على السلامة',6000);return}
+  cmp.t=[r.t[0],r.t[1]];cmp.n=btName(r);if(cmp.mk)cmp.mk.setLatLng(cmp.t);cmpPaint()}
 window.addEventListener('pagehide',()=>saveTrack(true));
 drawTrack();
 
@@ -1422,7 +1443,7 @@ const AI_TOOLS=[
     rs.forEach((r,i)=>L.polyline(r.geo,{color:i?'#7d8aa3':'#2a6cf0',weight:i?6:7,opacity:.85}).bindTooltip('طريق '+(i+1),{sticky:true}).addTo(askLayer));askFit(L.latLngBounds(rs[0].geo).pad(.05));
     ai.lastRoute=[[A.lat,A.lng],[B.lat,B.lng],A.n,B.n];const price=FUEL[jc.fuel];
     return{from:A.n,to:B.n,routes:rs.map((r,i)=>{const L0=r.dist/1000*jc.cons/100;return{n:i+1,km:r1(r.dist/1000),minutes:Math.round((r.dur||0)/60),traffic_delay_min:Math.round((r.delay||0)/60),avg_kmh:Math.round(r.dist/1000/((r.dur||1)/3600)),fuel_l:r1(L0),fuel_sar:Math.round(L0*price),arrive:clock(Date.now()+(r.dur||0)*1000)}}),fuel:{type:jc.fuel,cons_l_100km:jc.cons,price_sar:price}}}},
- {name:'app_action',description:'ينفّذ أمر في التطبيق نفسه بطلب المستخدم (صوتياً أو كتابةً): تشغيل/إنهاء القيادة، الصوت، الوضع الليلي، اتجاه الخريطة، موقعي، التكبير، مشاركة الموقع، اللاسلكي، الطقس، الطبقات (مطر/سحب/زحمة/كاميرات/رمال)، نوع الخريطة، الشاشات. استخدمه بدل الشرح إذا المستخدم طلب ينفّذ شي.',input_schema:{type:'object',properties:{action:{type:'string',enum:["drive_start", "panel_small", "mute", "night_on", "heading_up", "my_location", "share_location", "speaker_on", "weather", "clear_saved", "rain_on", "traffic_on", "sand_on", "map_satellite", "route_offroad", "share_app", "drive_end", "panel_big", "unmute", "night_off", "north_up", "zoom_in", "zoom_out", "walkie", "speaker_off", "route_screen", "offline_maps", "clear_search", "rain_off", "clouds_on", "clouds_off", "traffic_off", "cams_on", "cams_off", "sand_off", "map_normal", "close"]}},required:['action']},run:async a=>({ok:runAction(a.action)})},
+ {name:'app_action',description:'ينفّذ أمر في التطبيق نفسه بطلب المستخدم (صوتياً أو كتابةً): الرجوع على نفس الأثر (back_track)، تشغيل/إنهاء القيادة، الصوت، الوضع الليلي، اتجاه الخريطة، موقعي، التكبير، مشاركة الموقع، اللاسلكي، الطقس، الطبقات (مطر/سحب/زحمة/كاميرات/رمال)، نوع الخريطة، الشاشات. استخدمه بدل الشرح إذا المستخدم طلب ينفّذ شي.',input_schema:{type:'object',properties:{action:{type:'string',enum:["back_track", "drive_start", "panel_small", "mute", "night_on", "heading_up", "my_location", "share_location", "speaker_on", "weather", "clear_saved", "rain_on", "traffic_on", "sand_on", "map_satellite", "route_offroad", "share_app", "drive_end", "panel_big", "unmute", "night_off", "north_up", "zoom_in", "zoom_out", "walkie", "speaker_off", "route_screen", "offline_maps", "clear_search", "rain_off", "clouds_on", "clouds_off", "traffic_off", "cams_on", "cams_off", "sand_off", "map_normal", "close"]}},required:['action']},run:async a=>({ok:runAction(a.action)})},
  {name:'places_in_area',description:'يجيب أسماء الهجر والقرى والتجمعات والآبار والمعالم المسماة داخل مربع على الخريطة (من خريطة OpenStreetMap). استخدمه لما يطلب المستخدم «الهجر» أو «القرى» أو «الآبار» في منطقة مثل الربع الخالي، أو لما find_place ما يلقى مكان صغير في البر. أعط حدود المربع بالدرجات، وأقصى حجم 8 درجات في كل اتجاه.',
   input_schema:{type:'object',properties:{south:{type:'number'},west:{type:'number'},north:{type:'number'},east:{type:'number'},kind:{type:'string',enum:['settlements','wells','all']}},required:['south','west','north','east']},
   run:async a=>{let S=+a.south,W=+a.west,N=+a.north,E=+a.east;if(![S,W,N,E].every(isFinite))return{ok:false,error:'حدود غير صالحة'};if(S>N)[S,N]=[N,S];if(W>E)[W,E]=[E,W];
@@ -1541,6 +1562,7 @@ const ACTIONS={
   panel_small:['صغّرت لوحة القيادة',()=>{if(!drv.on)startDrive();if(!drv.mini)$('dvMin').click()}],panel_big:['كبّرت لوحة القيادة',()=>{if(drv.mini)$('drive').click()}],
   mute:['كتمت الصوت',()=>{if(!drv.mute)$('dvMute').click()}],unmute:['شغّلت الصوت',()=>{if(drv.mute)$('dvMute').click()}],
   night_on:['شغّلت الوضع الليلي',()=>{setNight(true);LS.set('rafiq.night','on')}],night_off:['طفيت الوضع الليلي',()=>{setNight(false);LS.set('rafiq.night','off')}],
+  back_track:['أرجعك على نفس أثرك',()=>btStart()],
   heading_up:['الخريطة مع اتجاه سيرك',()=>{drv.hup=true;LS.set('rafiq.hup','1');hupApply()}],north_up:['الشمال فوق',()=>{drv.hup=false;LS.set('rafiq.hup','0');hupApply()}],
   my_location:['هذا موقعك',()=>{drv.follow=0;locate()}],zoom_in:['',()=>map.zoomIn()],zoom_out:['',()=>map.zoomOut()],
   share_location:['بدأت مشاركة موقعك',()=>startShare()],walkie:['فتحت اللاسلكي',()=>{if(!wtOk())return 'nogroup';WT.open=true;WT.unread=0;wtPaint()}],
@@ -1558,6 +1580,7 @@ function runAction(k){const a=ACTIONS[k];if(!a)return false;let r;try{r=a[1]()}c
   if(a[0]){toast('🎙 '+a[0]);speak(a[0])}return true}
 // كلمات لكل أمر (بعد التطبيع)
 const VCMD=[[/(ابدا|شغل|فعل)\s*(وضع\s*)?(القياده|السواقه)|^(يلا\s*)?(نمشي|نسوق)$/,'drive_start'],[/(انه|انهي|اوقف|وقف|طفي|سكر)\s*(وضع\s*)?(القياده|السواقه)|^وصلت$/,'drive_end'],
+  [/(ارجعني|رجعني|رجعنا|ارجعنا|ودني|دلني)\s*(على|ع)?\s*(نفس)?\s*(اثري|الاثر|طريقي|طريقنا|اثرنا)|(ارجع|نرجع)\s*(على|ع)\s*(نفس)?\s*(الاثر|اثري|الطريق اللي جينا منه)/,'back_track'],
   [/(صغر|نزل)\s*(اللوحه|الشاشه|لوحه القياده)/,'panel_small'],[/(كبر|رجع|افتح)\s*(اللوحه|الشاشه|لوحه القياده)/,'panel_big'],
   [/(اكتم|سكت|اقفل|طفي)\s*(الصوت)|^(اسكت|كتم)$/,'mute'],[/(شغل|افتح|رجع)\s*(الصوت)/,'unmute'],
   [/(شغل|فعل)?\s*(الوضع\s*)?الليلي|الوضع الداكن/,'night_on'],[/(طفي|الغ|اقفل)\s*(الوضع\s*)?الليلي|الوضع النهاري|نهاري/,'night_off'],
@@ -2213,15 +2236,20 @@ back:{html(){const has=track.pts.length>1,st=track.pts[0];
     <div class="thead"><div class="ttl2">الرجوع الآمن</div><button class="ib" id="bkClose" aria-label="إغلاق">${ico('x')}</button></div>
     ${has?`<button class="strip back" id="bkFocus"><span class="ic">${ico('home')}</span><span class="tx"><small>المسافة لنقطة البداية</small><b>${myPos?fmtDh(hav(myPos,st)):'…'}</b><small>${myPos?bearing(myPos,st)+' · ':''}مشيت ${esc(fmtD(trackLen()))}</small></span></button>
       <p class="sub">ارجع على <b style="color:var(--acc)">الخط البرتقالي المنقّط</b>، هو نفس الطريق اللي مشيته. التسجيل يشتغل حتى بدون إنترنت ما دامت الصفحة مفتوحة.</p>
-      <div class="grid2"><button class="btn" id="bkShow">${ico('fit')}وريني المسار</button><button class="btn pri" id="bkRoute">${ico('nav')}دلّني للبداية</button></div>
+      <button class="btn pri big" id="bkTrace">↩ ارجعني على نفس أثري</button>
+      <div class="grid2"><button class="btn" id="bkShow">${ico('fit')}وريني المسار</button><button class="btn" id="bkRoute">${ico('nav')}أقصر طريق للبداية</button></div>
       <div class="grid2"><button class="btn" id="bkSave">${ico('save')}احفظ المسار</button><button class="btn" id="bkToggle">${ico(track.on?'x':'rec')}${track.on?'أوقف التسجيل':'كمّل التسجيل'}</button></div>
       <button class="btn" id="bkGpx">⬇ صدّر المسار GPX</button>
+      <label class="tgl"><input type="checkbox" id="bkAuto"${autoTrk()?' checked':''}> يبدأ حفظ الأثر تلقائياً في الطلعات والبر</label>
       <button class="btn ghost danger" id="bkClear">${ico('trash')}امسح المسار وابدأ من هنا</button>`
     :`<div class="empty">${track.on?'التسجيل شغّال. أول ما تمشي بيظهر خط برتقالي منقّط بطريقك، وتقدر ترجع عليه بأمان.':'شغّل التسجيل قبل ما تمشي، وبيحفظ طريقك عشان ترجع عليه بأمان حتى لو ما فيه شبكة.'}</div>
-      ${track.on?'':`<button class="btn pri big" id="bkStart">${ico('rec')}ابدأ تسجيل مساري</button>`}`}
+      ${track.on?'':`<button class="btn pri big" id="bkStart">${ico('rec')}ابدأ تسجيل مساري</button>`}
+      <label class="tgl"><input type="checkbox" id="bkAuto"${autoTrk()?' checked':''}> يبدأ حفظ الأثر تلقائياً في الطلعات والبر</label>`}
   </div>`},
  bind(){$('bkClose').onclick=goBack;
   if($('bkStart'))$('bkStart').onclick=()=>{startTrack();render()};
+  if($('bkTrace'))$('bkTrace').onclick=()=>btStart();
+  if($('bkAuto'))$('bkAuto').onchange=e=>{LS.set('rafiq.autotrk',e.target.checked?'1':'0');toast(e.target.checked?'👣 الأثر بيتحفظ تلقائياً في الطلعات والبر':'الأثر ما يتحفظ إلا إذا شغلته بنفسك')};
   if($('bkFocus'))$('bkFocus').onclick=()=>map.setView(track.pts[0],Math.max(map.getZoom(),15));
   if($('bkShow'))$('bkShow').onclick=()=>{const v=track.pts.map(p=>[p[0],p[1]]);if(myPos)v.push(myPos);map.fitBounds(L.latLngBounds(v).pad(.2));card.classList.remove('open')};
   if($('bkRoute'))$('bkRoute').onclick=()=>{if(!myPos)return toast('جاري تحديد موقعك');routeTo(myPos,[track.pts[0][0],track.pts[0][1]],'الرجوع للبداية')};
@@ -3363,6 +3391,9 @@ body .rnw #rNote{padding-left:58px!important;min-height:64px}
 @media(max-width:899px){body .ovbar{pointer-events:auto!important;overflow-x:auto!important;overflow-y:hidden!important;-webkit-overflow-scrolling:touch;touch-action:pan-x;overscroll-behavior-x:contain;scroll-snap-type:x proximity;flex-wrap:nowrap!important;padding-inline-end:48px!important}
   body .ovbar>*{scroll-snap-align:start}
   body .ovbar::-webkit-scrollbar{display:none}}
+/* مفتاح تشغيل */
+.tgl{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:14px;color:var(--mut,#6B6F7B);cursor:pointer}
+.tgl input{width:20px;height:20px;accent-color:#0F1630;flex:none}
 /* توقيع الشركة */
 .cpy{display:flex;align-items:center;justify-content:center;gap:10px;margin:16px 0 4px;padding:12px 10px 4px;border-top:1px solid #EADFCB;color:#6B6F7B;text-decoration:none}
 .cpy img{height:40px;width:auto;flex:none;padding:5px 7px;border-radius:10px;background:#0F1630}
