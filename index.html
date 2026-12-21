@@ -1722,7 +1722,7 @@ const myColor=COLORS[[...myId].reduce((s,c)=>s+c.charCodeAt(0),0)%COLORS.length]
    مفتاح الانتظار يكفي بس لطلب الانضمام وقراءة اسم الرحلة. المواقع والوجهة والنقاط مشفّرة بـ«مفتاح المجموعة»
    اللي يرسله صاحب المجموعة لكل عضو يوافق عليه، مشفّراً له وحده (ECDH). ولما يطرد أحد، يتغيّر مفتاح المجموعة للباقين. */
 const live={room:null,keyStr:null,lk:null,gk:null,gkStr:null,ep:0,fp:'',opub:null,opubJ:null,oid:'',me:null,meJ:null,priv:null,
-  state:'none',roster:new Map(),reqs:new Map(),rej:new Set(),raw:new Map(),grantRaw:null,
+  state:'none',roster:new Map(),reqs:new Map(),rej:new Set(),inv:new Map(),ic:'',raw:new Map(),grantRaw:null,
   cli:null,status:'off',members:new Map(),joined:false,owner:false,title:'',by:'',sending:true,sos:false,lastSent:0,lastSentPos:null,dest:null,destMk:null,picking:false,wake:null,keepAwake:false,pend:{},pois:new Map(),pickPoi:false};
 const base=()=>'rafiq/v3/'+live.room;
 async function aesE(k,o){const iv=crypto.getRandomValues(new Uint8Array(12));const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},k,te.encode(JSON.stringify(o))));const out=new Uint8Array(12+ct.length);out.set(iv);out.set(ct,12);return b64u(out)}
@@ -1741,10 +1741,12 @@ const impPub=j=>crypto.subtle.importKey('jwk',{kty:'EC',crv:'P-256',x:j.x,y:j.y,
 const impPriv=j=>crypto.subtle.importKey('jwk',j,ECDH,false,['deriveKey']);
 const pairKey=(priv,pub)=>crypto.subtle.deriveKey({name:'ECDH',public:pub},priv,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
 async function fpOf(j){const h=new Uint8Array(await crypto.subtle.digest('SHA-256',te.encode(j.x+'.'+j.y)));return b64u(h.slice(0,12))}
-const inviteUrl=()=>location.origin+location.pathname+'#g='+live.room+'.'+live.keyStr+'.'+live.fp;
+// رابط الدعوة: يصنعه مدير الرحلة بس، وكل رابط لشخص واحد (لو انتقل لغيره ينرفض تلقائياً)
+function newInvite(){const c=rnd(10);live.inv.set(c,{t:Date.now(),by:''});saveTrip();return c}
+const inviteUrl=()=>location.origin+location.pathname+'#g='+live.room+'.'+live.keyStr+'.'+live.fp+'.'+newInvite();
 const inviteMsg=()=>`${myName()||'ربعك'} يدعوك لرحلة «${live.title||'طلعة'}»${live.dest?' · الوجهة: '+live.dest.n:''}\nافتح الرابط واطلب الانضمام، ولما أوافق بتشوف مواقعنا على الخريطة مباشرة:\n${inviteUrl()}`;
 const saveTrip=()=>{if(!live.room)return;const o={v:3,room:live.room,key:live.keyStr,fp:live.fp,title:live.title,owner:live.owner,state:live.state==='member-wait'?'member':live.state,priv:live.privJ,me:live.meJ};
-  if(live.owner)Object.assign(o,{gk:live.gkStr,ep:live.ep,roster:[...live.roster].map(([id,m])=>({id,n:m.n,pub:m.pub})),rej:[...live.rej]});
+  if(live.owner)Object.assign(o,{gk:live.gkStr,ep:live.ep,roster:[...live.roster].map(([id,m])=>({id,n:m.n,pub:m.pub})),rej:[...live.rej],inv:[...live.inv].slice(-200)});else if(live.ic)o.ic=live.ic;
   LS.set('rafiq.trip',JSON.stringify(o))};
 
 async function pub(topic,obj){if(obj!==null&&!live.gk)return;if(!live.cli||!live.cli.connected){live.pend[topic]=obj;return}
@@ -1803,6 +1805,10 @@ async function onMsg(topic,payload){const parts=topic.split('/'),kind=parts[3],s
       const d=await decL(str);if(!d.pub||!d.pub.x)return;const n=String(d.n||'رفيق').slice(0,24);
       if(live.roster.has(id)){const r=live.roster.get(id);if(r.pub&&r.pub.x===d.pub.x)return}
       if(live.rej.has(id))return;
+      {const c=String(d.ic||''),iv=c&&live.inv.get(c);
+       if(!iv||(iv.by&&iv.by!==id)){if(!live.blk)live.blk=new Set();if(!live.blk.has(id)){live.blk.add(id);
+           await sendGrant(id,{st:'fwd',to:{n,pub:d.pub}});await pubRaw('req/'+id,'');toast('🚫 '+n+' حاول يدخل برابط منقول أو قديم، ورفضته تلقائياً. إذا تبيه أرسل له رابط دعوة جديد',8000)}return}
+       if(!iv.by){iv.by=id;saveTrip()}}
       const isNew=!live.reqs.has(id);live.reqs.set(id,{n,pub:d.pub,t:+d.t||Date.now()});
       if(isNew){toast('🙋 '+n+' يطلب الانضمام للرحلة',6000);try{navigator.vibrate&&navigator.vibrate([120,80,120])}catch(e){}}
       refresh(true);return}
@@ -1834,7 +1840,7 @@ async function onGrant(str){let d;try{d=await aesD(await pairKey(live.priv,live.
     if(first){$('joinModal').hidden=true;acceptTrip();if(wasPending){toast('✅ '+(live.by||'صاحب الرحلة')+' وافق على انضمامك، الحين تشوف الربع ويشوفونك',6000);try{navigator.vibrate&&navigator.vibrate(200)}catch(e){}}}
     else if(epChanged){live.lastSent=0;maybeSend(true);for(const p of live.pois.values())if(p.from===myId)pub('p/'+p.id,poiData(p))}
     refresh(true);return}
-  const msg={no:'❌ صاحب الرحلة ما وافق على طلب الانضمام',out:'🚫 صاحب الرحلة شالك من الرحلة',end:'🚫 صاحب الرحلة أنهى الرحلة'}[d.st];
+  const msg={fwd:'🚫 هذا الرابط منقول أو مستخدم من قبل. اطلب من مدير الرحلة يرسل لك رابط دعوة خاص فيك',no:'❌ صاحب الرحلة ما وافق على طلب الانضمام',out:'🚫 صاحب الرحلة شالك من الرحلة',end:'🚫 صاحب الرحلة أنهى الرحلة'}[d.st];
   if(!msg)return;toast(msg,7000);try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}
   closeRoom(true);$('joinModal').hidden=true;setView('home')}
 // ---- أدوات صاحب المجموعة ----
@@ -1969,7 +1975,7 @@ let healT=0;
 setInterval(()=>{if(!live.room||!live.cli||!live.cli.connected)return;if(live.owner){const missing=[...live.roster.keys()].some(id=>id!==myId&&!live.members.has(id));if(missing||Date.now()-healT>300000){healT=0;heal()}}else if(live.state==='pending'&&Date.now()-healT>60000){healT=0;heal()}},45000);
 async function heal(){if(!live.room||Date.now()-healT<3000)return;healT=Date.now();
   try{if(live.owner&&live.ownPrivKey){await pubL('info',{title:live.title,by:live.by||myName(),oid:myId,opub:live.meJ,t:Date.now()});if(live.roster.size>1)await grantAll()}
-    else if(live.state==='pending'&&live.meJ){await pubL('req/'+myId,{n:myName(),pub:live.meJ,t:Date.now()})}}catch(e){try{errLog('trip','heal: '+(e&&e.message||e))}catch(_){}}}
+    else if(live.state==='pending'&&live.meJ){await pubL('req/'+myId,{n:myName(),pub:live.meJ,t:Date.now(),ic:live.ic})}}catch(e){try{errLog('trip','heal: '+(e&&e.message||e))}catch(_){}}}
 // لما يرجع التطبيق للواجهة بعد غياب: نعيد الاتصال على طول بدل ما ننتظر انتهاء مهلة السوكت الميت
 let hiddenAt=0;
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){hiddenAt=Date.now();return}
@@ -1994,7 +2000,7 @@ function acceptTrip(){live.joined=true;saveTrip();try{history.replaceState(null,
   if(vis.length>1)map.fitBounds(L.latLngBounds(vis).pad(.25))}
 // طلب الانضمام: يوصل لصاحب الرحلة، وننتظر موافقته
 async function requestJoin(){await ensureMyKey(LSj('rafiq.trip',null)&&LSj('rafiq.trip',null).room===live.room?LSj('rafiq.trip',null):null);
-  live.state='pending';saveTrip();await pubL('req/'+myId,{n:myName(),pub:live.meJ,t:Date.now()});
+  live.state='pending';saveTrip();await pubL('req/'+myId,{n:myName(),pub:live.meJ,t:Date.now(),ic:live.ic});
   try{history.replaceState(null,'','#g='+live.room+'.'+live.keyStr+'.'+live.fp)}catch(e){}setView('wait',true)}
 async function cancelJoin(){await pubRaw('req/'+myId,'');closeRoom();setView('home');toast('لغيت طلب الانضمام')}
 // إنهاء الرحلة (صاحبها): يوصل كل عضو إشعار، ومع الحذف نمسح كل البيانات
@@ -2030,8 +2036,8 @@ async function createTrip(){const room=rnd(10),key=b64u(crypto.getRandomValues(n
 async function resumeSaved(s){if(!s||s.v!==3)return false;if(!await openRoom(s.room,s.key,s.fp))return false;
   live.title=s.title||'';live.owner=!!s.owner;await ensureMyKey(s);
   if(live.owner){live.ownPrivKey=live.priv;live.opubJ=live.meJ;live.opub=await impPub(live.meJ);live.oid=myId;live.gkStr=s.gk;live.gk=await impAes(s.gk);live.ep=+s.ep||1;
-    live.roster=new Map((s.roster||[]).map(r=>[r.id,{n:r.n,pub:r.pub}]));live.rej=new Set(s.rej||[]);live.state='member';acceptTrip();return true}
-  live.state=s.state==='member'?'member-wait':'pending';
+    live.roster=new Map((s.roster||[]).map(r=>[r.id,{n:r.n,pub:r.pub}]));live.rej=new Set(s.rej||[]);live.inv=new Map(Array.isArray(s.inv)?s.inv:[]);live.state='member';acceptTrip();return true}
+  live.ic=s.ic||live.ic||'';live.state=s.state==='member'?'member-wait':'pending';
   if(s.state==='member'){toast('جاري الرجوع للرحلة…')}else setView('wait',true);return true}
 
 // شاشة الموافقة للمدعو
@@ -2134,11 +2140,11 @@ w0:{html(){return`<div class="v">
   $('w0Go').onclick=go;$('w0Name').onkeydown=e=>{if(e.key==='Enter')go()};$('w0X').onclick=()=>setView('home')}},
 w3:{html(){return`<div class="v">
     <h2 class="ttl">موقعك صار مباشر ✅</h2>
-    <p class="sub">أرسل الرابط للي تبيهم. كل واحد يفتحه يطلب الانضمام، وأنت تقبل أو ترفض.</p>
+    <p class="sub">أرسل رابط لكل شخص لحاله: <b>كل رابط يدخّل شخص واحد بس</b>، ولو انتقل لغيره ينرفض تلقائياً. وأنت تقبل أو ترفض كل طلب.</p>
     <button class="btn pri big" id="wShare">${ico('share')}أرسل الدعوة</button>
     <div class="grid2"><button class="btn" id="wWa">${ico('chat')}واتساب</button><button class="btn" id="wCopy">${ico('copy')}نسخ الرابط</button></div>
     <button class="btn grn big" id="wGo">${ico('check')}ابدأ الرحلة</button></div>`},
- bind(){$('wShare').onclick=()=>shareText('رفيق المشوار',inviteMsg());$('wWa').onclick=()=>openWhatsApp(inviteMsg());$('wCopy').onclick=()=>copy(inviteMsg());
+ bind(){const own=f=>()=>{if(!live.owner)return toast('الدعوات من مدير الرحلة بس');f()};$('wShare').onclick=own(()=>shareText('رفيق المشوار',inviteMsg()));$('wWa').onclick=own(()=>openWhatsApp(inviteMsg()));$('wCopy').onclick=own(()=>copy(inviteMsg()));
   $('wGo').onclick=()=>{setView('trip',false);const v=[];if(myPos)v.push(myPos);if(live.dest)v.push([live.dest.la,live.dest.ln]);if(v.length>1)map.fitBounds(L.latLngBounds(v).pad(.3));else if(v.length)map.setView(v[0],13)}}},
 
 wait:{html(){return`<div class="v">
@@ -2183,7 +2189,7 @@ trip:{html(){const D=live.dest,n=live.members.size+1,st={on:'مباشر',wait:'�
        :`<button class="btn ghost sm" id="tSetDest" style="justify-self:start">${ico('flag')}حدد نقطة التجمّع (اختياري)</button>`}
     <div class="grid3">
       <button class="act ${card.classList.contains('open')?'on':''}" id="tPeople">${ico('users')}الربع (${n})</button>
-      <button class="act" id="tInvite">${ico('share')}ادعُ أحد</button>
+      ${live.owner?`<button class="act" id="tInvite">${ico('share')}ادعُ أحد</button>`:`<button class="act" id="tInvite" aria-disabled="true" style="opacity:.55">${ico('share')}الدعوة من المدير</button>`}
       <button class="act" id="tBack">${ico('home')}رجوع آمن</button>
     </div>
     <button class="btn" id="tPoi">📍 أضف نقطة للربع<small style="font-weight:400;color:var(--mut);margin-inline-start:6px">مخيم، تغريز، ماء…</small></button>
@@ -2224,7 +2230,7 @@ trip:{html(){const D=live.dest,n=live.members.size+1,st={on:'مباشر',wait:'�
   if($('tDest'))$('tDest').onclick=()=>{const D=live.dest;if(!myPos)return map.setView([D.la,D.ln],14);routeTo(myPos,[D.la,D.ln],'الطريق إلى '+D.n)};
   if($('tSetDest'))$('tSetDest').onclick=startPick;if($('mTal'))$('mTal').onchange=e=>{tal.on=e.target.checked;LS.set('rafiq.talert',tal.on?'1':'0');toast(tal.on?'🔔 بنبهك قبل الغروب وإذا جاك غبار أو مطر':'🔕 وقفت تنبيهات الطلعة');if(tal.on){tal.last=0;talCheck();try{if('Notification' in window&&Notification.permission==='default')Notification.requestPermission()}catch(_){}}};if($('tDestCmp'))$('tDestCmp').onclick=()=>{const D=live.dest;if(D)cmpOpen([D.la,D.ln],D.n)};
   $('tPeople').onclick=()=>{card.classList.toggle('open');render()};
-  $('tInvite').onclick=()=>shareText('رفيق المشوار',inviteMsg());
+  $('tInvite').onclick=()=>{if(!live.owner)return toast('الدعوات من مدير الرحلة بس. اطلب منه يرسل رابط للشخص اللي تبيه',5000);shareText('رفيق المشوار',inviteMsg())};
   $('tBack').onclick=()=>setView('back',true);if($('tWt'))$('tWt').onclick=()=>{WT.open=true;WT.unread=0;wtPaint()};
   $('tPoi').onclick=()=>setView('poi',true);
   $('cv').querySelectorAll('[data-pf]').forEach(b=>b.onclick=()=>{const p=live.pois.get(b.dataset.pf);if(p){map.setView([p.la,p.ln],Math.max(map.getZoom(),15));card.classList.remove('open');poiPop(p.id)}});
@@ -2660,10 +2666,11 @@ function welcome(force){if(!force&&(!NEWUSER||navigator.webdriver||LS.get('rafiq
     if(Math.abs(dx)>50){if(dx>0&&i<WEL.length-1){i++;paint()}else if(dx<0&&i>0){i--;paint()}}},{passive:true});
   document.body.appendChild(W);paint()}
 setTimeout(()=>welcome(false),900);
-{const m=String(location.hash).match(/[#&]g=([a-z0-9]{8,16})\.([A-Za-z0-9_-]{16,32})\.([A-Za-z0-9_-]{16})/),old=/trip=[a-z0-9]{8,16}\./.test(location.hash);let saved=LSj('rafiq.trip',null);
+{const m=String(location.hash).match(/[#&]g=([a-z0-9]{8,16})\.([A-Za-z0-9_-]{16,32})\.([A-Za-z0-9_-]{16})(?:\.([a-z0-9]{6,16}))?/),old=/trip=[a-z0-9]{8,16}\./.test(location.hash);let saved=LSj('rafiq.trip',null);
   if(saved&&saved.v!==3){LS.del('rafiq.trip');saved=null}
   if(old&&!m){setTimeout(()=>toast('هذا رابط رحلة من النسخة القديمة. اطلب من صاحب الرحلة يرسل رابط جديد',8000),900);try{history.replaceState(null,'',location.pathname)}catch(e){}}
   else if(m){(async()=>{if(saved&&saved.room===m[1]){await resumeSaved(saved);return}
+      live.ic=m[4]||'';
       if(!await openRoom(m[1],m[2],m[3]))return;$('jName').value=myName();$('joinModal').hidden=false;updateJoinModal()})()}
   else if(saved){(async()=>{await resumeSaved(saved)})()}
   else if(location.hash.includes('RM1:'))importCode(decodeURIComponent(location.hash));
