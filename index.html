@@ -1445,6 +1445,12 @@ const AI_TOOLS=[
     ai.lastRoute=[[A.lat,A.lng],[B.lat,B.lng],A.n,B.n];const price=FUEL[jc.fuel];
     return{from:A.n,to:B.n,routes:rs.map((r,i)=>{const L0=r.dist/1000*jc.cons/100;return{n:i+1,km:r1(r.dist/1000),minutes:Math.round((r.dur||0)/60),traffic_delay_min:Math.round((r.delay||0)/60),avg_kmh:Math.round(r.dist/1000/((r.dur||1)/3600)),fuel_l:r1(L0),fuel_sar:Math.round(L0*price),arrive:clock(Date.now()+(r.dur||0)*1000)}}),fuel:{type:jc.fuel,cons_l_100km:jc.cons,price_sar:price}}}},
  {name:'app_action',description:'ينفّذ أمر في التطبيق نفسه بطلب المستخدم (صوتياً أو كتابةً): الرجوع على نفس الأثر (back_track)، تشغيل/إنهاء القيادة، الصوت، الوضع الليلي، اتجاه الخريطة، موقعي، التكبير، مشاركة الموقع، اللاسلكي، الطقس، الطبقات (مطر/سحب/زحمة/كاميرات/رمال)، نوع الخريطة، الشاشات. استخدمه بدل الشرح إذا المستخدم طلب ينفّذ شي.',input_schema:{type:'object',properties:{action:{type:'string',enum:["back_track", "drive_start", "panel_small", "mute", "night_on", "heading_up", "my_location", "share_location", "speaker_on", "weather", "clear_saved", "rain_on", "traffic_on", "sand_on", "map_satellite", "route_offroad", "share_app", "drive_end", "panel_big", "unmute", "night_off", "north_up", "zoom_in", "zoom_out", "walkie", "speaker_off", "route_screen", "offline_maps", "clear_search", "rain_off", "clouds_on", "clouds_off", "traffic_off", "cams_on", "cams_off", "sand_off", "map_normal", "close"]}},required:['action']},run:async a=>({ok:runAction(a.action)})},
+ {name:'invite_people',description:'يجهّز رحلة جماعية (إذا ما فيه رحلة) ويصنع رابط دعوة خاص لكل شخص، ويفتح قائمة الإرسال بواتساب. استخدمه لما يقول المستخدم «ارسل الرابط/المباشر/الدعوة لفلان وفلان». الأسماء كما قالها.',
+  input_schema:{type:'object',properties:{names:{type:'array',items:{type:'string'}}},required:['names']},
+  run:async a=>{const ok=await voiceInvite(a.names||[]);return ok?{ok:true,people:invq.list.map(x=>({name:x.n,has_phone:!!x.p})),note:'القائمة مفتوحة للمستخدم، يضغط «أرسل» عند كل اسم'}:{ok:false}}},
+ {name:'save_contact',description:'يحفظ رقم جوال شخص من الربع في دفتر التطبيق عشان تنرسل له الدعوات بواتساب مباشرة.',
+  input_schema:{type:'object',properties:{name:{type:'string'},phone:{type:'string'}},required:['name','phone']},
+  run:async a=>crewSave(a.name,a.phone)?{ok:true}:{ok:false,error:'الرقم غير صحيح'}},
  {name:'places_in_area',description:'يجيب أسماء الهجر والقرى والتجمعات والآبار والمعالم المسماة داخل مربع على الخريطة (من خريطة OpenStreetMap). استخدمه لما يطلب المستخدم «الهجر» أو «القرى» أو «الآبار» في منطقة مثل الربع الخالي، أو لما find_place ما يلقى مكان صغير في البر. أعط حدود المربع بالدرجات، وأقصى حجم 8 درجات في كل اتجاه.',
   input_schema:{type:'object',properties:{south:{type:'number'},west:{type:'number'},north:{type:'number'},east:{type:'number'},kind:{type:'string',enum:['settlements','wells','all']}},required:['south','west','north','east']},
   run:async a=>{let S=+a.south,W=+a.west,N=+a.north,E=+a.east;if(![S,W,N,E].every(isFinite))return{ok:false,error:'حدود غير صالحة'};if(S>N)[S,N]=[N,S];if(W>E)[W,E]=[E,W];
@@ -1498,7 +1504,7 @@ const AI_TOOLS=[
     members:[...live.members.values()].map(m=>({name:m.n,km_from_me:me?r1(hav(me,[m.la,m.ln])/1000):null,updated_min_ago:Math.round((Date.now()-m.t)/6e4),near:nearName([m.la,m.ln])||null})),points:[...live.pois.values()].map(p=>({type:POI_T[p.k][1],note:p.n,by:p.by}))}}},
 ];
 const aiDefs=()=>AI_TOOLS.map(({name,description,input_schema})=>({name,description,input_schema}));
-const TOOL_AR={where_am_i:'أحدد مكانك',find_place:'أدور المكان',places_in_area:'أجمع أسماء الهجر والأماكن',show_on_map:'أحطه على الخريطة',traffic_now:'أشوف الزحمة الحين',compare_routes:'أقارن الطرق',open_route_screen:'أفتح الطريق',weather:'أشوف الطقس',nearby:'أدور الأماكن القريبة',neighborhood_bounds:'أرسم حدود الحي',prayer_times:'أحسب مواقيت الصلاة',speed_cameras:'أدور الكاميرات',sand_areas:'أدور الرمال',map_layers:'أضبط الخريطة',group_trip:'أشوف الربع',web_search:'أبحث في الإنترنت'};
+const TOOL_AR={where_am_i:'أحدد مكانك',find_place:'أدور المكان',invite_people:'أجهّز روابط الدعوة',save_contact:'أحفظ الرقم',places_in_area:'أجمع أسماء الهجر والأماكن',show_on_map:'أحطه على الخريطة',traffic_now:'أشوف الزحمة الحين',compare_routes:'أقارن الطرق',open_route_screen:'أفتح الطريق',weather:'أشوف الطقس',nearby:'أدور الأماكن القريبة',neighborhood_bounds:'أرسم حدود الحي',prayer_times:'أحسب مواقيت الصلاة',speed_cameras:'أدور الكاميرات',sand_areas:'أدور الرمال',map_layers:'أضبط الخريطة',group_trip:'أشوف الربع',web_search:'أبحث في الإنترنت'};
 function mdLite(t){return esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/^#{1,3}\s*(.+)$/gm,'<b>$1</b>').replace(/^\s*[-•]\s+(.+)$/gm,'<span class="li">• $1</span>').replace(/\n/g,'<br>').replace(/<\/span><br>/g,'</span>').replace(/(<br>){2,}/g,'<br>')}
 function aiPaint(){if(ai.draw){// رسم المسار من الوصف: نشتغل بالخلفية بدون لوحة الأسئلة، ونعطي النتيجة بتنبيه
     if(!ai.busy){ai.draw=false;const ok=ai.drewOK;ai.drewOK=false;const last=[...ai.thread].reverse().find(x=>x.r==='a');const b=$('rDraw');if(b)b.disabled=false;
@@ -1596,7 +1602,12 @@ const VCMD=[[/(ابدا|شغل|فعل)\s*(وضع\s*)?(القياده|السوا�
   [/(اظهر|شغل|ورني|وريني)\s*الرمال/,'sand_on'],[/(اخف|اخفي|طفي|شيل)\s*الرمال/,'sand_off'],
   [/(قمر\s*صناعي|الفضائيه|صور\s*فضائيه)/,'map_satellite'],[/(الخريطه\s*العاديه|رجع\s*الخريطه)/,'map_normal'],
   [/^(اقفل|سكر|ارجع|رجوع|خلاص|الغ)$/,'close'],[/شارك\s*التطبيق/,'share_app'],[/(اقفل|سكر|طفي)\s*البوصله/,'compass_off'],[/البوصله|وجهني|دلني/,'compass']];
-function voiceCmd(t){const n=normAr(t);if(!n||n.length>60)return false;for(const[re,k]of VCMD)if(re.test(n))return runAction(k);return false}
+function voiceInvParse(n){const m=n.match(/(?:ارسل|ابعث|ادع|ادعي|شارك|وصل|رسل)(?:ه|ها|هم)?\s*(?:له|لهم)?\s*(?:ال)?(?:رابط|دعوه|رحله|طلعه|موقعي|مباشر|لايف)?\s*(?:ال)?(?:رابط|دعوه|رحله|طلعه|مباشر)?\s*(?:ل\s*|الي\s+|علي\s+)(.+)$/)||n.match(/^(?:ادع|ادعي|اعزم)\s+(.+)$/);
+  if(!m||/^(ي|نا)(\s|$)/.test(m[1]))return null;const names=m[1].replace(/^(كل من|كلا من)\s+/,'').split(/\s+و\s*|\s+ثم\s+/).map(x=>x.replace(/^(ل|الي)\s*/,'').trim()).filter(x=>x&&x.length<=24&&!/^(الربع|الكل|الجميع)$/.test(x));return names.length?names:null}
+function voiceCmd(t){const n=normAr(t);if(!n)return false;
+  {const sv=n.match(/^(?:احفظ|سجل|خزن)\s*(?:رقم|جوال)\s+(.+?)\s+([\d٠-٩\s+]{9,})$/);if(sv){const ok=crewSave(sv[1],sv[2]);toast(ok?'📇 حفظت رقم '+sv[1]:'ما فهمت الرقم، قله مرة ثانية');speak(ok?'حفظت رقم '+sv[1]:'ما فهمت الرقم');return true}}
+  {const nm=voiceInvParse(n);if(nm){voiceInvite(nm);return true}}
+  if(n.length>60)return false;for(const[re,k]of VCMD)if(re.test(n))return runAction(k);return false}
 // زر مايك وقت القيادة (كبير وسهل)
 function voiceOnce(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return toast('جوالك ما يدعم الأوامر الصوتية في المتصفح');
   const b=$('dvVoice');let said='';const r=new SR();r.lang='ar-SA';r.interimResults=false;r.maxAlternatives=1;
@@ -1744,7 +1755,27 @@ async function fpOf(j){const h=new Uint8Array(await crypto.subtle.digest('SHA-25
 // رابط الدعوة: يصنعه مدير الرحلة بس، وكل رابط لشخص واحد (لو انتقل لغيره ينرفض تلقائياً)
 function newInvite(){const c=rnd(10);live.inv.set(c,{t:Date.now(),by:''});saveTrip();return c}
 const inviteUrl=()=>location.origin+location.pathname+'#g='+live.room+'.'+live.keyStr+'.'+live.fp+'.'+newInvite();
-const inviteMsg=()=>`${myName()||'ربعك'} يدعوك لرحلة «${live.title||'طلعة'}»${live.dest?' · الوجهة: '+live.dest.n:''}\nافتح الرابط واطلب الانضمام، ولما أوافق بتشوف مواقعنا على الخريطة مباشرة:\n${inviteUrl()}`;
+const inviteMsg=(u)=>`${myName()||'ربعك'} يدعوك لرحلة «${live.title||'طلعة'}»${live.dest?' · الوجهة: '+live.dest.n:''}\nافتح الرابط واطلب الانضمام، ولما أوافق بتشوف مواقعنا على الخريطة مباشرة:\n${u||inviteUrl()}`;
+// ===== دعوة الربع بالصوت: دفتر أرقام الربع + قائمة إرسال (ضغطة وحدة لكل شخص) =====
+let crew=LSj('rafiq.crew',[]);if(!Array.isArray(crew))crew=[];
+const saveCrew=()=>LS.set('rafiq.crew',JSON.stringify(crew.slice(0,80)));
+const normPh=p=>{let d=String(p||'').replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/\D/g,'');if(d.startsWith('00'))d=d.slice(2);
+  if(d.startsWith('05')&&d.length===10)d='966'+d.slice(1);else if(d.startsWith('5')&&d.length===9)d='966'+d;return d.length>=10&&d.length<=15?d:''};
+const crewFind=n=>{const k=normAr(n);if(!k)return null;return crew.find(c=>normAr(c.n)===k)||crew.find(c=>{const a=normAr(c.n);return a.length>2&&k.length>2&&(a.includes(k)||k.includes(a))})||null};
+function crewSave(n,p){const ph=normPh(p);n=String(n||'').trim().slice(0,24);if(!n||!ph)return false;const c=crew.find(x=>normAr(x.n)===normAr(n));if(c)c.p=ph;else crew.unshift({n,p:ph});saveCrew();return true}
+const invq={list:[],next:''};
+async function voiceInvite(names){names=[...new Set((names||[]).map(x=>String(x).trim()).filter(Boolean))].slice(0,15);if(!names.length){toast('قل أسماء اللي تبي تدعوهم');return false}
+  if(live.joined&&!live.owner){toast('الدعوات من مدير الرحلة بس');speak('الدعوات من مدير الرحلة بس');return false}
+  if(!live.joined){if(!myName())LS.set('rafiq.name','صاحب الرحلة');wiz.title='رحلة '+myName();wiz.dest=null;toast('📍 أجهّز الرحلة…');
+    let ok=false;try{ok=await createTrip()}catch(e){}if(!ok){toast('ما قدرت أجهّز الرحلة، تأكد من النت وجرّب مرة ثانية');return false}}
+  invq.list=names.map(n=>{const c=crewFind(n);return{n:c?c.n:n,p:c?c.p:'',url:inviteUrl(),sent:false}});
+  setView('invq',true);const miss=invq.list.filter(x=>!x.p).length;
+  speak('جهّزت '+(names.length===1?'رابط ':names.length+' روابط ')+'. اضغط أرسل عند كل اسم'+(miss?'، وبعض الأسماء ما عندي رقمها':''));return true}
+function invSend(i){const it=invq.list[i];if(!it)return;const msg=inviteMsg(it.url);
+  if(it.p){const u=(isPhone?'whatsapp://send?phone=':'https://wa.me/')+it.p+(isPhone?'&text=':'?text=')+encodeURIComponent(msg);if(isPhone)location.href=u;else{const w=window.open(u,'_blank','noopener');if(!w)copy(msg)}}
+  else shareText('رفيق المشوار',msg);
+  it.sent=true;const nx=invq.list.find(x=>!x.sent);invq.next=nx?nx.n:'';render()}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&view==='invq'&&invq.next){const n=invq.next;setTimeout(()=>{toast('📨 الحين أرسل لـ'+n,4000);speak('الحين أرسل ل'+n)},500)}});
 const saveTrip=()=>{if(!live.room)return;const o={v:3,room:live.room,key:live.keyStr,fp:live.fp,title:live.title,owner:live.owner,state:live.state==='member-wait'?'member':live.state,priv:live.privJ,me:live.meJ};
   if(live.owner)Object.assign(o,{gk:live.gkStr,ep:live.ep,roster:[...live.roster].map(([id,m])=>({id,n:m.n,pub:m.pub})),rej:[...live.rej],inv:[...live.inv].slice(-200)});else if(live.ic)o.ic=live.ic;
   LS.set('rafiq.trip',JSON.stringify(o))};
@@ -2138,6 +2169,16 @@ w0:{html(){return`<div class="v">
     <button class="btn pri big" id="w0Go">${ico('users')}ابدأ المشاركة</button><button class="btn ghost" id="w0X">رجوع</button></div>`},
  bind(){setTimeout(()=>$('w0Name')&&$('w0Name').focus(),80);const go=()=>{const v=$('w0Name').value.trim();if(!v)return toast('اكتب اسمك');LS.set('rafiq.name',v.slice(0,24));startShare()};
   $('w0Go').onclick=go;$('w0Name').onkeydown=e=>{if(e.key==='Enter')go()};$('w0X').onclick=()=>setView('home')}},
+invq:{html(){const L0=invq.list;return`<div class="v">
+    <div class="thead"><div class="ttl2">أرسل الدعوات</div><button class="ib" id="iqClose" aria-label="إغلاق">${ico('x')}</button></div>
+    <p class="sub">كل اسم له رابط خاص فيه. اضغط «أرسل»، يفتح واتساب والرسالة جاهزة، اضغط إرسال وارجع هنا للي بعده.</p>
+    ${L0.map((x,i)=>`<div class="iqr${x.sent?' ok':''}"><div class="iqn"><b>${esc(x.n)}</b><small>${x.p?'+'+esc(x.p):'ما عندي رقمه: بتختاره من جهات الاتصال'}</small></div>
+      <button class="btn ${x.sent?'':'pri'} sm" data-iq="${i}">${x.sent?'✓ انرسلت':'أرسل'}</button></div>
+      ${x.p||x.sent?'':`<div class="iqp"><input class="in" inputmode="tel" data-iqp="${i}" placeholder="رقم جوال ${esc(x.n)} (اختياري، ينحفظ للمرات الجاية)"></div>`}`).join('')}
+    <p class="fine">تقدر تحفظ أرقام الربع بالصوت: «احفظ رقم سعد 0555123456». والمرة الجاية قل: «أرسل الرابط لسعد وفهد».</p></div>`},
+ bind(){$('iqClose').onclick=()=>setView(live.joined?'trip':'home');
+  $('cv').querySelectorAll('[data-iq]').forEach(b=>b.onclick=()=>invSend(+b.dataset.iq));
+  $('cv').querySelectorAll('[data-iqp]').forEach(inp=>inp.onchange=()=>{const it=invq.list[+inp.dataset.iqp],ph=normPh(inp.value);if(!ph)return toast('الرقم مو صحيح');it.p=ph;crewSave(it.n,ph);toast('📇 حفظت رقم '+it.n);setTimeout(render,0)})}},
 w3:{html(){return`<div class="v">
     <h2 class="ttl">موقعك صار مباشر ✅</h2>
     <p class="sub">أرسل رابط لكل شخص لحاله: <b>كل رابط يدخّل شخص واحد بس</b>، ولو انتقل لغيره ينرفض تلقائياً. وأنت تقبل أو ترفض كل طلب.</p>
@@ -3449,6 +3490,10 @@ body .rnw #rNote{padding-left:58px!important;min-height:64px}
 #wel .wskip{position:absolute;top:12px;inset-inline-start:14px;background:none;border:0;color:#A9B0C8;font:inherit;font-size:14px;padding:10px;cursor:pointer;min-height:44px}
 #wel .btn.pri{width:100%}
 @media (prefers-reduced-motion:reduce){#wel{animation:none}}
+/* قائمة الدعوات */
+.iqr{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid #EADFCB;border-radius:14px;margin-top:8px;background:#fff}
+.iqr.ok{opacity:.6}.iqn{flex:1;display:grid;min-width:0}.iqn b{font-size:16px}.iqn small{color:#6B6F7B;font-size:12.5px;direction:ltr;text-align:right}
+.iqp{margin-top:6px}
 /* توقيع الشركة */
 .cpy{display:flex;align-items:center;justify-content:center;gap:10px;margin:16px 0 4px;padding:12px 10px 4px;border-top:1px solid #EADFCB;color:#6B6F7B;text-decoration:none}
 .cpy img{height:40px;width:auto;flex:none;padding:5px 7px;border-radius:10px;background:#0F1630}
