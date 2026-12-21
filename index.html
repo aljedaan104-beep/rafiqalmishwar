@@ -1359,7 +1359,7 @@ const ASKS=[
  {k:'sand',re:/(رمال|تطعيس|نفود|كثبان|طعوس)/,run:q=>askLayerAt(q,'sand',['رمال','تطعيس','كثبان','طعوس','وين','اماكن','مكان','فيه','للتطعيس'],'🏜️ مناطق الرمال',10)},
 ];
 async function smartAsk(q){const n=nrm(q);for(const a of ASKS){if(a.re.test(n)){const R=$('res');R.hidden=false;R.innerHTML='<p>لحظة، أدور لك الإجابة…</p>';try{return await a.run(q,a.drop||[])!==false}catch(e){ansShow('صار خطأ','ما قدرت أجيب الإجابة الحين، جرّب بعد شوي.');return true}}}return false}
-async function askTraffic(q,drop){const p=askPlace(q,drop);let g=p?await geo1(p):null;const c=g?[g.lat,g.lng]:[map.getCenter().lat,map.getCenter().lng],r=.22;
+async function askTraffic(q,drop){const p=askPlace(q,drop);let g=p?await geo1(p):null;const c=g?[g.lat,g.lng]:(myPos||await getFix(8000)||[map.getCenter().lat,map.getCenter().lng]),r=.22;
   const bb=[c[1]-r,c[0]-r*.9,c[1]+r,c[0]+r*.9].map(v=>v.toFixed(4)).join(',');
   if(!OV.traffic){OV.traffic=true;ovSave();ovApply()}map.setView(c,11);askLayer.clearLayers();
   const f=encodeURIComponent('{incidents{type,geometry{type,coordinates},properties{iconCategory,magnitudeOfDelay,events{description},from,to,length,delay,roadNumbers}}}');
@@ -1392,17 +1392,17 @@ const NEAR=[[/محطه|بنزين|وقود|محطات/,'["amenity"="fuel"]','⛽
   [/مستشفى|مستوصف|طوارئ|اسعاف/,'["amenity"~"hospital|clinic"]','🏥 المستشفيات'],[/مطعم|مطاعم|اكل/,'["amenity"~"restaurant|fast_food"]','🍽️ المطاعم'],[/كوفي|قهوه|كافيه|مقهى/,'["amenity"="cafe"]','☕ المقاهي'],
   [/بقاله|سوبرماركت|تموينات|ماركت/,'["shop"~"supermarket|convenience"]','🛒 البقالات'],[/صراف|بنك/,'["amenity"~"atm|bank"]','🏧 الصرافات'],[/ورشه|بنشر|كفرات|اطارات/,'["shop"~"car_repair|tyres"]','🔧 الورش والبناشر'],
   [/فندق|شقق|سكن/,'["tourism"~"hotel|motel|apartment|guest_house"]','🏨 الفنادق'],[/دورات مياه|حمام|دوره مياه/,'["amenity"="toilets"]','🚻 دورات المياه'],[/حديقه|منتزه|ممشى/,'["leisure"~"park|garden"]','🌳 الحدائق']];
-async function askNear(q){const n=nrm(q),k=NEAR.find(x=>x[0].test(n));if(!k)return false;const c=myPos||[map.getCenter().lat,map.getCenter().lng],from=myPos?'منك':'من وسط الخريطة';askLayer.clearLayers();
+async function askNear(q){const n=nrm(q),k=NEAR.find(x=>x[0].test(n));if(!k)return false;if(!myPos)await getFix(8000);const c=myPos||[map.getCenter().lat,map.getCenter().lng],from=myPos?'منك':'من وسط الخريطة (موقعك ما تحدد)';askLayer.clearLayers();
   let els=null;for(const r of[3000,10000,30000]){els=await overpass(`[out:json][timeout:20];(node${k[1]}(around:${r},${c[0]},${c[1]});way${k[1]}(around:${r},${c[0]},${c[1]}););out center 60;`);if(els&&els.length>=3)break}
   if(!els||!els.length){ansShow(k[2],'ما لقيت شي قريب في الخرائط المفتوحة خلال 30 كم.');return}
   const L0=els.map(e=>{const la=e.lat??e.center.lat,ln=e.lon??e.center.lon,t=e.tags||{};return{la,ln,d:hav(c,[la,ln]),n:t['name:ar']||t.name||k[2].split(' ').slice(1).join(' ').replace(/ات$|ـ/,'')}}).sort((a,b)=>a.d-b.d).slice(0,8);
   L0.forEach((x,i)=>L.marker([x.la,x.ln],{icon:L.divIcon({className:'',html:`<div class="nearmk">${i+1}</div>`,iconSize:[26,26],iconAnchor:[13,13]})}).bindTooltip(esc(x.n)).addTo(askLayer));
   ansShow('أقرب '+k[2],`مرتبة من الأقرب ${from}. اضغط أي واحد يدلّك عليه.`,L0.map((x,i)=>({t:`${i+1}. ${esc(x.n)}`,s:fmtD(x.d)+' خط مستقيم',go:()=>myPos?routeTo(myPos,[x.la,x.ln],x.n):map.setView([x.la,x.ln],16)})));askFit(L.latLngBounds([c,...L0.slice(0,4).map(x=>[x.la,x.ln])]).pad(.1))}
-async function askPray(q,drop){const p=askPlace(q,drop),g=p?await geo1(p):null,ll=g?[g.lat,g.lng]:(myPos||[map.getCenter().lat,map.getCenter().lng]),P=prayers(ll[0],ll[1],Date.now()),now=Date.now();
+async function askPray(q,drop){const p=askPlace(q,drop),g=p?await geo1(p):null,ll=g?[g.lat,g.lng]:(myPos||await getFix(8000)||[map.getCenter().lat,map.getCenter().lng]),P=prayers(ll[0],ll[1],Date.now()),now=Date.now();
   const nx=Object.keys(PRN).find(k=>P[k]>now),nq=nrm(q),ask=Object.keys(PRN).find(k=>nq.includes(nrm(PRN[k]))),at=ask&&(P[ask]>now?P[ask]:prayers(ll[0],ll[1],now+864e5)[ask]);
   ansShow('🕌 مواقيت الصلاة'+(g?' في '+esc(g.n):myPos?' عند موقعك':''),ask?`أذان <b>${PRN[ask]}</b> الساعة <b>${clock(at)}</b>${at-now<864e5?'، باقي '+fmtLeft(at-now):''}${P[ask]<=now?' (بكرة)':''}.`:nx?`الصلاة الجاية <b>${PRN[nx]}</b> الساعة <b>${clock(P[nx])}</b>، باقي ${fmtLeft(P[nx]-now)}.`:'خلصت صلوات اليوم.',
     [...Object.keys(PRN).map(k=>({t:PRN[k],s:clock(P[k])+(k===nx?' ← الجاية':'')})),{t:'الشروق',s:clock(P.sun)}],'حسب تقويم أم القرى، وتقريبية بفرق دقيقة أو دقيقتين.')}
-async function askWx(q,drop){const p=askPlace(q,drop),g=p?await geo1(p):null,ll=g?[g.lat,g.lng]:(myPos||[map.getCenter().lat,map.getCenter().lng]);const[w]=await wxGet([ll]);
+async function askWx(q,drop){const p=askPlace(q,drop),g=p?await geo1(p):null,ll=g?[g.lat,g.lng]:(myPos||await getFix(8000)||[map.getCenter().lat,map.getCenter().lng]);const[w]=await wxGet([ll]);
   if(!w){ansShow('الطقس','ما قدرت أجيب الطقس الحين.');return}const now=Date.now(),x=wxAt(w,now),hs=[];for(let k=3;k<=24;k+=3){const y=wxAt(w,now+k*36e5);if(y)hs.push(y)}
   const rain=hs.find(y=>y.pp>=40);if(g)map.setView(ll,10);
   ansShow(`${wxIc(x)} الطقس ${g?'في '+esc(g.n):'عندك'}: ${Math.round(x.tmp)}°`,`${wxTx(x)} · يحس كأنه ${Math.round(x.feel)}° · رياح ${Math.round(x.wind)} كم/س<br>${rain?`🌧️ احتمال مطر ${rain.pp}% الساعة ${hr(rain.t)}`:'☀️ ما فيه مطر متوقع خلال 24 ساعة'}${wxDusty(x)?'<br>😷 فيه غبار الحين':''}`,
@@ -1420,13 +1420,20 @@ const here=()=>myPos?{lat:myPos[0],lng:myPos[1],src:'موقع المستخدم'}
 function getFix(ms=15000){if(myPos)return Promise.resolve(myPos);if(!navigator.geolocation)return Promise.resolve(null);
   return new Promise(ok=>{let done=false;const fin=v=>{if(!done){done=true;ok(v)}};setTimeout(()=>fin(myPos||null),ms+500);
     try{navigator.geolocation.getCurrentPosition(q=>{setMyDot([q.coords.latitude,q.coords.longitude],q.coords.accuracy);fin(myPos)},e=>{if(e.code===1)toast('اسمح للمتصفح باستخدام موقعك من الإعدادات',5000);fin(null)},{enableHighAccuracy:true,maximumAge:10000,timeout:ms})}catch(e){fin(null)}})}
-async function placeLL(a){if(a&&isFinite(a.lat)&&isFinite(a.lng))return{lat:+a.lat,lng:+a.lng,n:a.place||''};if(a&&a.place&&!/^(موقعي|مكاني|هنا)$/.test(a.place.trim())){const g=await geo1(a.place);if(g)return g;throw new Error('ما لقيت المكان: '+a.place)}const h=here();return{lat:h.lat,lng:h.lng,n:h.src}}
+// تحديد المكان لأدوات رفيق: إحداثيات صريحة، أو واحد من الربع/نقطة التجمّع، أو اسم مكان، أو موقع المستخدم الفعلي (نحاول نجيبه قبل ما نرجع لوسط الخريطة)
+async function placeLL(a){if(a&&isFinite(a.lat)&&isFinite(a.lng))return{lat:+a.lat,lng:+a.lng,n:a.place||''};
+  const q=a&&a.place?String(a.place).trim():'',k=normAr(q);
+  const isMe=!q||/^(موقعي|مكاني|هنا|عندي|انا|حولي|قريب مني|موقعي الحالي|مكاني الحالي|موقعي الحين|مكاني الحين)$/.test(k);
+  if(!isMe){const t=tripFind(q);if(t)return{lat:t.ll[0],lng:t.ll[1],n:t.n};const g=await geo1(q);if(g)return g;throw new Error('ما لقيت المكان: '+q)}
+  if(!myPos)await getFix(10000);
+  if(myPos)return{lat:myPos[0],lng:myPos[1],n:'موقعك'};
+  const c=map.getCenter();return{lat:c.lat,lng:c.lng,n:'وسط الخريطة (موقع المستخدم ما تحدد، نبّهه يسمح بالموقع)'}}
 const r1=v=>Math.round(v*10)/10;
 const AI_TOOLS=[
  {name:'where_am_i',description:'موقع المستخدم الحالي (أو وسط الخريطة إذا الموقع مقفل) واسم المكان القريب، وهل هو في رحلة جماعية.',input_schema:{type:'object',properties:{}},
   run:async()=>{await getFix(12000);const h=here();return{...h,near:nearName([h.lat,h.lng])||null,map_zoom:map.getZoom(),in_group_trip:!!live.joined,...(myPos?{}:{note:'ما قدرت أحدد موقع الجوال (الموقع مقفل أو ما وصل)، هذا وسط الخريطة. لا تعتبره موقع المستخدم، وقل له يسمح بالموقع أو يضغط زر تحديد الموقع.'})}}},
  {name:'find_place',description:'يبحث عن مكان بالاسم في السعودية (مدينة، حي، معلم، جبل، وادي) ويرجع الإحداثيات.',input_schema:{type:'object',properties:{query:{type:'string'}},required:['query']},
-  run:async a=>{const h=cityHit(a.query);if(h)return[{name:h.n+'، السعودية',lat:h.lat,lng:h.lng,type:'city'}];const c=map.getCenter();let j=[];try{j=await(await nomFetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&accept-language=ar&countrycodes=sa&q=${encodeURIComponent(a.query)}&viewbox=${c.lng-3},${c.lat+3},${c.lng+3},${c.lat-3}`)).json()}catch(e){}
+  run:async a=>{{const t=tripFind(a.query);if(t)return[{name:t.n+' (من الربع في الرحلة)',lat:+t.ll[0].toFixed(5),lng:+t.ll[1].toFixed(5),type:'trip_member'}]}const h=cityHit(a.query);if(h)return[{name:h.n+'، السعودية',lat:h.lat,lng:h.lng,type:'city'}];const c=map.getCenter();let j=[];try{j=await(await nomFetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&accept-language=ar&countrycodes=sa&q=${encodeURIComponent(a.query)}&viewbox=${c.lng-3},${c.lat+3},${c.lng+3},${c.lat-3}`)).json()}catch(e){}
     if(!j.length){const g=await geo1(a.query);return g?[{name:g.n,lat:+g.lat.toFixed(5),lng:+g.lng.toFixed(5),type:g.type}]:[]}
     return j.map(x=>({name:String(x.display_name).split('،').slice(0,3).join('، '),lat:+(+x.lat).toFixed(5),lng:+(+x.lon).toFixed(5),type:x.type}))}},
  {name:'show_on_map',description:'يحط علامة على الخريطة ويروح لها.',input_schema:{type:'object',properties:{lat:{type:'number'},lng:{type:'number'},label:{type:'string'},zoom:{type:'number'}},required:['lat','lng']},
@@ -1504,7 +1511,7 @@ const AI_TOOLS=[
   run:async a=>{for(const k of a.on||[])if(k in OV)OV[k]=true;for(const k of a.off||[])if(k in OV)OV[k]=false;ovSave();ovApply();if(a.base&&bases[a.base])showBase(a.base);return{layers:Object.fromEntries(OVL.map(([k])=>[k,!!OV[k]])),base:LS.get('rafiq.base','topo')}}},
  {name:'group_trip',description:'حالة الرحلة الجماعية: أعضاء الربع بإحداثياتهم الفعلية (lat,lng) ومسافاتهم عن المستخدم ومتى آخر تحديث، ونقطة التجمّع بإحداثياتها. لأي مسار أو مسافة لعضو أو لنقطة التجمّع استخدم هذي الإحداثيات بالضبط، ولا تستخدم find_place لأسماء الربع.',input_schema:{type:'object',properties:{}},
   run:async()=>{if(!live.joined)return{in_trip:false};const me=myPos;return{in_trip:true,title:live.title||null,destination:live.dest?{name:live.dest.n,lat:live.dest.la,lng:live.dest.ln,km_from_me:me?r1(hav(me,[live.dest.la,live.dest.ln])/1000):null}:null,
-    members:[...live.members.values()].map(m=>({name:m.n,lat:+(+m.la).toFixed(5),lng:+(+m.ln).toFixed(5),km_from_me:me?r1(hav(me,[m.la,m.ln])/1000):null,updated_min_ago:Math.round((Date.now()-m.t)/6e4),near:nearName([m.la,m.ln])||null})),points:[...live.pois.values()].map(p=>({type:POI_T[p.k][1],note:p.n,by:p.by}))}}},
+    members:[...live.members.values()].map(m=>({name:m.n,lat:+(+m.la).toFixed(5),lng:+(+m.ln).toFixed(5),km_from_me:me?r1(hav(me,[m.la,m.ln])/1000):null,updated_min_ago:Math.round((Date.now()-m.t)/6e4),near:nearName([m.la,m.ln])||null})),points:[...live.pois.values()].map(p=>({type:POI_T[p.k][1],note:p.n,by:p.by,lat:+(+p.la).toFixed(5),lng:+(+p.ln).toFixed(5)}))}}},
 ];
 const aiDefs=()=>AI_TOOLS.map(({name,description,input_schema})=>({name,description,input_schema}));
 const TOOL_AR={where_am_i:'أحدد مكانك',find_place:'أدور المكان',invite_people:'أجهّز روابط الدعوة',save_contact:'أحفظ الرقم',places_in_area:'أجمع أسماء الهجر والأماكن',show_on_map:'أحطه على الخريطة',traffic_now:'أشوف الزحمة الحين',compare_routes:'أقارن الطرق',open_route_screen:'أفتح الطريق',weather:'أشوف الطقس',nearby:'أدور الأماكن القريبة',neighborhood_bounds:'أرسم حدود الحي',prayer_times:'أحسب مواقيت الصلاة',speed_cameras:'أدور الكاميرات',sand_areas:'أدور الرمال',map_layers:'أضبط الخريطة',group_trip:'أشوف الربع',web_search:'أبحث في الإنترنت'};
@@ -1606,18 +1613,19 @@ const VCMD=[[/(ابدا|شغل|فعل)\s*(وضع\s*)?(القياده|السوا�
   [/(قمر\s*صناعي|الفضائيه|صور\s*فضائيه)/,'map_satellite'],[/(الخريطه\s*العاديه|رجع\s*الخريطه)/,'map_normal'],
   [/^(اقفل|سكر|ارجع|رجوع|خلاص|الغ)$/,'close'],[/شارك\s*التطبيق/,'share_app'],[/(اقفل|سكر|طفي)\s*البوصله/,'compass_off'],[/البوصله|وجهني|دلني/,'compass']];
 // الطريق لواحد من الربع أو لنقطة التجمّع: بإحداثياته الفعلية من الرحلة
+function tripFind(name){if(!live.joined)return null;const k=normAr(name||'').replace(/^(عند|موقع|مكان|لين|الي)\s+/,'');if(!k)return null;
+  if(/تجمع|الوجهه|المكان المتفق|نقطه اللقاء/.test(k))return live.dest?{ll:[+live.dest.la,+live.dest.ln],n:live.dest.n}:null;
+  const M=[...live.members.values()];const m=M.find(x=>normAr(x.n)===k)||M.find(x=>{const a=normAr(x.n);return a&&a.length>1&&(a.includes(k)||k.includes(a))})||(M.length===1&&/(الشخص|اللي معي|الربع|صاحبي|الثاني|العضو|رفيقي)/.test(k)?M[0]:null);
+  return m?{ll:[+m.la,+m.ln],n:m.n}:null}
 function routeToMember(name){if(!live.joined)return{ok:false,err:'ما أنت في رحلة جماعية'};const me=myPos;if(!me)return{ok:false,err:'موقعك ما تحدد للحين'};
-  const k=normAr(name||'');let t=null,n='';
-  if(/تجمع|الوجهه|المكان المتفق/.test(k)&&live.dest){t=[live.dest.la,live.dest.ln];n=live.dest.n}
-  else{const M=[...live.members.values()];const m=M.find(x=>normAr(x.n)===k)||M.find(x=>{const a=normAr(x.n);return a&&k&&(a.includes(k)||k.includes(a))})||(M.length===1&&/(الشخص|اللي معي|الربع|صاحبي|الثاني|العضو)/.test(k)?M[0]:null);
-    if(m){t=[+m.la,+m.ln];n=m.n}}
-  if(!t)return{ok:false,err:'ما لقيت «'+name+'» في الرحلة'};routeTo(me,t,'طريقي إلى '+n);toast('🧭 الطريق إلى '+n,3500);return{ok:true,n,km:Math.round(hav(me,t)/100)/10}}
-function voiceInvParse(n){const m=n.match(/(?:ارسل|ابعث|ادع|ادعي|شارك|وصل|رسل)(?:ه|ها|هم)?\s*(?:له|لهم)?\s*(?:ال)?(?:رابط|دعوه|رحله|طلعه|موقعي|مباشر|لايف)?\s*(?:ال)?(?:رابط|دعوه|رحله|طلعه|مباشر)?\s*(?:ل\s*|الي\s+|علي\s+)(.+)$/)||n.match(/^(?:ادع|ادعي|اعزم)\s+(.+)$/);
-  if(!m||/^(ي|نا)(\s|$)/.test(m[1]))return null;const names=m[1].replace(/^(كل من|كلا من)\s+/,'').split(/\s+و\s*|\s+ثم\s+/).map(x=>x.replace(/^(ل|الي)\s*/,'').trim()).filter(x=>x&&x.length<=24&&!/^(الربع|الكل|الجميع)$/.test(x));return names.length?names:null}
+  const t=tripFind(name);if(!t)return{ok:false,err:(/تجمع/.test(normAr(name||''))?'ما فيه نقطة تجمّع محددة':'ما لقيت «'+name+'» في الرحلة')};
+  routeTo(me,t.ll,'طريقي إلى '+t.n);if(drv.on||(typeof mv!=='undefined'&&mv.on))setMode('car');toast('🧭 الطريق إلى '+t.n,3500);return{ok:true,n:t.n,km:Math.round(hav(me,t.ll)/100)/10}}
+function voiceInvParse(n){const m=n.match(/(?:ارسل|ابعث|ادع|ادعي|شارك|رسل)(?:ه|ها|هم)?\s*(?:له|لهم)?\s*(?:ال)?(?:رابط|دعوه|رحله|طلعه|موقعي|مباشر|لايف)?\s*(?:ال)?(?:رابط|دعوه|رحله|طلعه|مباشر)?\s*(?:ل\s*|الي\s+|علي\s+)(.+)$/)||n.match(/^(?:ادع|ادعي|اعزم)\s+(.+)$/);
+  if(!m||/^(ي|نا)(\s|$)/.test(m[1]))return null;const names=m[1].replace(/^(كل من|كلا من)\s+/,'').split(/\s+و\s*|\s+ثم\s+/).map(x=>x.replace(/^(الي|ل\s)\s*/,'').trim()).filter(x=>x&&x.length<=24&&!/^(الربع|الكل|الجميع)$/.test(x)&&!(typeof cityHit==='function'&&(cityHit(x)||cityHit('ال'+x))));return names.length?names:null}
 function voiceCmd(t){const n=normAr(t);if(!n)return false;
   {const sv=n.match(/^(?:احفظ|سجل|خزن)\s*(?:رقم|جوال)\s+(.+?)\s+([\d٠-٩\s+]{9,})$/);if(sv){const ok=crewSave(sv[1],sv[2]);toast(ok?'📇 حفظت رقم '+sv[1]:'ما فهمت الرقم، قله مرة ثانية');speak(ok?'حفظت رقم '+sv[1]:'ما فهمت الرقم');return true}}
   {const nm=voiceInvParse(n);if(nm){voiceInvite(nm);return true}}
-  {const rm=n.match(/(?:ارسم|ودني|دلني|وريني|اعطني)\s*(?:لي\s*)?(?:ال)?(?:طريق|مسار|مسافه)\s*(?:بيني\s*و\s*بين|الي|ل|عند)\s*(.+)$/);if(rm&&live.joined){const r=routeToMember(rm[1]);if(!r.ok){toast(r.err);speak(r.err)}return true}}
+  {const rm=n.match(/(?:ارسم|ودني|دلني|وريني|اعطني)\s*(?:لي\s*)?(?:ال)?(?:طريق|مسار|مسافه)\s*(?:بيني\s*و\s*بين|الي|ل|عند)\s*(.+)$/);if(rm&&live.joined&&tripFind(rm[1])){routeToMember(rm[1]);return true}}
   if(n.length>60)return false;for(const[re,k]of VCMD)if(re.test(n))return runAction(k);return false}
 // زر مايك وقت القيادة (كبير وسهل)
 function voiceOnce(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return toast('جوالك ما يدعم الأوامر الصوتية في المتصفح');
@@ -2535,10 +2543,11 @@ var offCov={sets:new Map(),warned:0,outT:0};
 function offHas(a,ll){if(a.box){const b=a.box,m=.02;if(ll[0]>=b[0]-m&&ll[0]<=b[2]+m&&ll[1]>=b[1]-m&&ll[1]<=b[3]+m)return true;return false}
   let st=offCov.sets.get(a.id);if(!st){st=tilesRoute(a.geo,a.z1,a.z1);offCov.sets.set(a.id,st)}return st.has(a.z1+'/'+tX(ll[1],a.z1)+'/'+tY(ll[0],a.z1))}
 const offCovered=ll=>offAreas.some(a=>offHas(a,ll));
-function offAuto(){if(navigator.onLine||!offAreas.length)return;const b=LS.get('rafiq.base','vec');
+var netDown=false;const isOff=()=>!navigator.onLine||netDown;
+function offAuto(){if(!isOff()||!offAreas.length)return;const b=LS.get('rafiq.base','vec');
   const here=myPos||[map.getCenter().lat,map.getCenter().lng],a=offAreas.find(x=>offHas(x,here))||offAreas[0];if(b===a.layer)return;
   if(LS.get('rafiq.esri','')!=='1'){LS.set('rafiq.esri','1');useEsri()}showBase(a.layer);toast('🗺 انقطع النت، فتحت لك الخريطة المحفوظة على جوالك',5000)}
-function offWatch(){if(navigator.onLine||!myPos||!offAreas.length)return;const inside=offCovered(myPos),now=Date.now();
+function offWatch(){if(!isOff()||!myPos||!offAreas.length)return;const inside=offCovered(myPos),now=Date.now();
   if(inside){offCov.outT=0;return}if(!offCov.outT)offCov.outT=now;
   if(now-offCov.outT>20000&&now-offCov.warned>10*60000){offCov.warned=now;beep('near');toast('⚠️ طلعت من المنطقة المحفوظة على جوالك. الخريطة ممكن ما تظهر، لكن موقعك والبوصلة وأثر الرجوع شغالين',8000)}}
 // تذكير قبل الطلعة: إذا فيه نقطة تجمّع أو مسار بري ومنطقته مو محفوظة
@@ -2546,6 +2555,14 @@ var offTipT=0;function offTip(ll){if(!ll||Date.now()-offTipT<30*60000||offCovere
   setTimeout(()=>toast('💡 قبل تطلع: احفظ خريطة الطريق من «خرائط بدون نت» عشان تظهر لك في البر بدون شبكة',7000),2500)}
 window.addEventListener('offline',()=>{toast('انقطع الإنترنت. موقعك والتسجيل والخرائط المحفوظة شغالة',5000);setTimeout(offAuto,1200)});
 setTimeout(offAuto,2500);
+// فحص النت الفعلي: في البر الجوال ممكن يبين شبكة بدون بيانات، فنجرّب طلب صغير كل دقيقة وأنت تتحرك
+let netFails=0,netBase=null;
+async function netProbe(){if(!navigator.onLine){netFails=2}else{const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),6000);
+    try{const r=await fetch('https://tiles.openfreemap.org/styles/liberty?_='+Date.now(),{cache:'no-store',signal:ac.signal});netFails=r.ok?0:netFails+1}catch(e){netFails++}clearTimeout(tm)}
+  const down=netFails>=2;if(down&&!netDown){netDown=true;netBase=LS.get('rafiq.base','vec');toast('📶 الشبكة ضعيفة ما فيها بيانات. موقعك والبوصلة وأثر الرجوع شغالين',6000);setTimeout(offAuto,300)}
+  else if(!down&&netDown){netDown=false;toast('📶 رجع النت');if(netBase&&LS.get('rafiq.base','')!==netBase){showBase(netBase)}netBase=null}}
+window.netProbe=netProbe;
+setInterval(()=>{if(document.visibilityState==='visible'&&(drv.on||(typeof mv!=='undefined'&&mv.on)||live.joined||track.on||netDown))netProbe()},60000);
 wtUI();
 window.addEventListener('online',()=>{toast('رجع الإنترنت');if(live.room&&!live.cli)connect()});
 
