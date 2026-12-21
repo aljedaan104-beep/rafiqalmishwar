@@ -674,7 +674,7 @@ async function talCheck(){if(!talActive()||!myPos)return;const now=Date.now();
       if((x.pp>=60&&x.pr>=1)||x.pr>=3){talFire('rain'+hk,'🌧️ مطر متوقع '+when+' عند مكانك. انتبه من الأودية والشعاب، لا تقطع وادي جاري');break}
       if(x.gust>=55){talFire('wind'+hk,'💨 رياح قوية '+Math.round(x.gust)+' كم/س '+when+'. ثبّت الخيام والأغراض');break}}}catch(e){}}
 setInterval(talCheck,60000);
-function onPos(p){window.mySpd=p.coords.speed>0?p.coords.speed:0;if(talActive()&&!tal.first){tal.first=1;setTimeout(talCheck,3000)}if(drv.on)drvPos(p);if(cmp.on)cmpPos(p);setMyDot([p.coords.latitude,p.coords.longitude],p.coords.accuracy);
+function onPos(p){window.mySpd=p.coords.speed>0?p.coords.speed:0;if(talActive()&&!tal.first){tal.first=1;setTimeout(talCheck,3000)}if(drv.on)drvPos(p);else mvPos(p);if(cmp.on)cmpPos(p);setMyDot([p.coords.latitude,p.coords.longitude],p.coords.accuracy);
   if(firstFix){firstFix=false;if(!live.dest&&!pts.length)map.setView(myPos,Math.max(map.getZoom(),14))}
   recordTrack();maybeSend();refresh()}
 function startGeo(){if(geoWatch!==null)return;if(!navigator.geolocation)return toast('المتصفح لا يدعم تحديد الموقع');
@@ -1219,15 +1219,28 @@ document.addEventListener('visibilitychange',driveWake);
 // ===== الخريطة باتجاه السير: ندوّر حاوية الخريطة عكس اتجاه السيارة (ونكبّرها عشان ما تبين الزوايا) =====
 drv.hup=LS.get('rafiq.hup','1')==='1';drv.rot=0;
 function hupSize(){const d=Math.ceil(Math.hypot(innerWidth,innerHeight))+4;document.documentElement.style.setProperty('--md',d+'px')}
-function hupApply(){const on=drv.on&&drv.hup;const was=document.body.classList.contains('hup');
+// الخريطة مع اتجاه السير حتى بدون وضع القيادة: إذا تتحرك بالسيارة في الرئيسية أو الطلعة
+const mv={hist:[],spd:0,on:false,still:0,pause:0};
+const mvView=()=>view==='home'||view==='trip';
+function mvPos(pos){const c=pos.coords,p=[c.latitude,c.longitude],now=pos.timestamp||Date.now();
+  let v=c.speed!=null&&c.speed>=0&&!isNaN(c.speed)?c.speed*3.6:null;const h=mv.hist=mv.hist.filter(x=>now-x.t<8000);h.push({p,t:now});
+  const ref=h.find(x=>now-x.t>=1500);if(ref){let len=0;for(let i=h.indexOf(ref)+1;i<h.length;i++)len+=hav(h[i-1].p,h[i].p);if(v==null)v=len/((now-ref.t)/1000)*3.6;
+    if(hav(ref.p,p)>10)drv.head=c.heading!=null&&!isNaN(c.heading)&&c.speed>2?c.heading:brg(ref.p,p)}
+  else if(c.heading!=null&&!isNaN(c.heading)&&c.speed>2)drv.head=c.heading;
+  if(v!=null)mv.spd=mv.spd*.4+v*.6;const was=mv.on;
+  if(mv.spd>12){mv.on=true;mv.still=0}else if(mv.spd<5){if(!mv.still)mv.still=now;else if(now-mv.still>20000)mv.on=false}
+  if(mv.on&&mvView()&&Date.now()>mv.pause)map.setView(p,Math.max(map.getZoom(),15),{animate:true});
+  hupApply();if(mv.on&&!was&&drv.hup&&mvView())toast('🧭 الخريطة صارت مع اتجاه سيرك. المس الخريطة إذا تبي تحركها',4500)}
+function hupApply(){const on=drv.hup&&(drv.on||(mv.on&&mvView()&&Date.now()>mv.pause));const was=document.body.classList.contains('hup');
   if(on!==was){document.body.classList.toggle('hup',on);if(on){hupSize();map.dragging.disable();const at=document.querySelector('.leaflet-control-attribution');$('hupAttr').innerHTML=at?at.innerHTML:'© OpenStreetMap'}else{drv.rot=0;document.documentElement.style.setProperty('--mr','0deg');map.dragging.enable()}
     const c=map.getCenter();map.invalidateSize({pan:false});map.setView(c,map.getZoom(),{animate:false})}
   if(on&&drv.head!=null&&isFinite(drv.head)){let t=-drv.head,d=((t-drv.rot)%360+540)%360-180;if(Math.abs(d)>2){drv.rot+=d;document.documentElement.style.setProperty('--mr',drv.rot+'deg')}}
   const b=$('dvHup');if(b)b.textContent=drv.hup?'🧭 السير':'⬆ الشمال'}
+document.getElementById('map').addEventListener('pointerdown',()=>{if(!drv.on&&mv.on){mv.pause=Date.now()+25000;if(document.body.classList.contains('hup'))hupApply()}},true);
 addEventListener('resize',()=>{if(document.body.classList.contains('hup')){hupSize();const c=map.getCenter();map.invalidateSize({pan:false});map.setView(c,map.getZoom(),{animate:false})}});
 function startDrive(){if(drv.on)return;drv.on=true;drv.warned={};drv.hist=[];drv.spd=0;drv.follow=0;
   try{drv.ac=drv.ac||new(window.AudioContext||window.webkitAudioContext)();drv.ac.resume()}catch(e){}
-  drvEl().hidden=false;document.body.classList.add('driving');startGeo();driveWake();{const pref=LS.get('rafiq.night','');setNight(pref?pref==='on':isDark(myPos||[map.getCenter().lat,map.getCenter().lng],Date.now()))}
+  drvEl().hidden=false;document.body.classList.add('driving');startGeo();driveWake();{setNight(LS.get('rafiq.night','')==='on')}
   if(myPos){map.setView(myPos,16);needWays(myPos);needCams(myPos)}
   beep('cam');say('تم تشغيل وضع القيادة. بنبهك قبل كاميرات ساهر وعند تجاوز السرعة');$('dvVoice').hidden=false;hupApply();paint()}
 function stopDrive(){drv.on=false;drvEl().hidden=true;$('dvVoice').hidden=true;document.body.classList.remove('driving');hupApply();setNight(false);try{speechSynthesis.cancel()}catch(e){}
@@ -2467,7 +2480,7 @@ function sosOn(){}
 // ================= القيادة الليلية =================
 // ===== ألوان الخريطة بطابع «ليل البر»: رملي هادي بالنهار، وكحلي الشعار بعد الغروب =====
 let palNight=null;
-function mapDark(){if(document.body.classList.contains('drvnight'))return true;try{if(!myPos&&!map)return false;const c=myPos||[map.getCenter().lat,map.getCenter().lng],p=prayers(c[0],c[1],Date.now()),t=Date.now();return t>=p.maghrib+20*60000||t<p.fajr}catch(e){return false}}
+function mapDark(){return document.body.classList.contains('drvnight')}
 function mapPal(force){const g=typeof vec!=='undefined'&&vec.gl;if(!g)return;let m;try{m=g.getMaplibreMap()}catch(e){return}if(!m||!m.isStyleLoaded())return;
   const night=mapDark();if(!force&&palNight===night)return;palNight=night;
   const C=night?{bg:'#121A31',land:'#172040',res:'#1A2446',bld:'#222C52',water:'#0B2545',green:'#16303A',sand:'#1E2440',mw:'#9C7631',prim:'#4A4F6A',road:'#2C3658',cas:'#0F1630',txt:'#C9D1E6',halo:'#0F1630'}
