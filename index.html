@@ -695,6 +695,7 @@ $('fLoc').onclick=locate;
 // ================= تسجيل المسار للرجوع الآمن =================
 let track=LSj('rafiq.track',{on:false,pts:[]});if(!Array.isArray(track.pts))track={on:false,pts:[]};
 // زر «سجّل مساري» انشال: نوقف أي تسجيل شغّال من قبل مرة وحدة بس
+var NEWUSER=false;try{NEWUSER=!localStorage.getItem('rafiq.trk0')}catch(e){}
 try{if(!localStorage.getItem('rafiq.trk0')){localStorage.setItem('rafiq.trk0','1');if(track.on){track.on=false;localStorage.setItem('rafiq.track',JSON.stringify(track))}}}catch(e){}
 let trackLine=null,startMk=null,trackSaveT=0;
 const homeIcon=()=>L.divIcon({className:'',html:'<div class="homemk"><span>البداية</span><b><svg viewBox="0 0 24 24"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/></svg></b></div>',iconSize:null,iconAnchor:[0,0]});
@@ -2381,8 +2382,9 @@ saved:{html(){const a=loadR();return`<div class="v">
       <div class="errl">${errList().slice(-5).reverse().map(x=>`<div><b>${esc(new Date(x.t).toLocaleString('ar-SA-u-nu-latn',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'}))}</b> · ${esc(x.m.slice(0,80))}${x.n>1?' ×'+x.n:''}</div>`).join('')}</div>
       <div class="grid2"><button class="btn pri" id="errSend">📤 أرسل التقرير</button><button class="btn" id="errClr">امسح السجل</button></div>`:'<p class="fine">ما صار أي خطأ على جوالك. 👍</p>'}
     </details>
+    <button class="btn ghost" id="wAgain" type="button">👋 شوف الشرح السريع مرة ثانية</button>
     <a class="byf4" href="https://fadaa4.com/" target="_blank" rel="noopener"><img src="fadaa4-mark.png" alt=""><span>من تطوير<b>شركة الفضاء الرابع للمقاولات العامة</b></span></a></div>`},
- bind(){$('svClose').onclick=goBack;if($('errSend'))$('errSend').onclick=()=>{const a=errList(),t='تقرير أعطال رفيق المشوار ('+a.length+')\n'+a.map(x=>new Date(x.t).toISOString().slice(0,16).replace('T',' ')+' | '+x.k+' | '+x.v+' | '+x.d+' | '+x.m+(x.s?' @'+x.s:'')+(x.n>1?' ×'+x.n:'')).join('\n');shareText('تقرير أعطال',t)};if($('errClr'))$('errClr').onclick=()=>{errClear();render();toast('انمسح سجل الأعطال')};
+ bind(){$('svClose').onclick=goBack;if($('wAgain'))$('wAgain').onclick=()=>welcome(true);if($('errSend'))$('errSend').onclick=()=>{const a=errList(),t='تقرير أعطال رفيق المشوار ('+a.length+')\n'+a.map(x=>new Date(x.t).toISOString().slice(0,16).replace('T',' ')+' | '+x.k+' | '+x.v+' | '+x.d+' | '+x.m+(x.s?' @'+x.s:'')+(x.n>1?' ×'+x.n:'')).join('\n');shareText('تقرير أعطال',t)};if($('errClr'))$('errClr').onclick=()=>{errClear();render();toast('انمسح سجل الأعطال')};
   $('cv').querySelector('details.clean').ontoggle=e=>cleanOpen=e.target.open;
   $('cv').querySelectorAll('[data-c]').forEach(b=>b.onclick=async()=>{if(!b.dataset.sure){b.dataset.sure=1;b.dataset.t=b.textContent;b.textContent='متأكد؟ اضغط مرة ثانية';b.classList.add('danger');setTimeout(()=>{if(b.isConnected&&b.dataset.sure){delete b.dataset.sure;b.textContent=b.dataset.t;b.classList.remove('danger')}},4000);return}
     const c=b.dataset.c;
@@ -2642,6 +2644,22 @@ ovApply();
 render();loadNames();
 if(track.on)startGeo();
 try{if(sessionStorage.getItem('rafiq.moved')){sessionStorage.removeItem('rafiq.moved');setTimeout(()=>toast('نقلت محفوظاتك من العنوان القديم ✅ أهلاً بك في rafiqalmishwar.com',6000),900)}}catch(e){}
+// ===== شاشة ترحيب أول مرة: ثلاث مزايا أساسية بس =====
+const WEL=[['search','اسأل رفيق','ابحث عن أي مكان أو اضغط المايك وتكلّم. رفيق يدلك ويرسم لك المسار، حتى البري بين نقطتين.'],
+  ['users','طلعة مع الربع','شارك موقعك المباشر مع ربعك، حطوا نقطة تجمّع، وتكلموا باللاسلكي. كل شي مشفّر وبموافقة صاحب الطلعة.'],
+  ['compass','أمانك في البر','احفظ الخرائط قبل تطلع، وأثرك يتحفظ تلقائياً عشان ترجع على نفس طريقك، مع تنبيهات الطقس والغروب.']];
+function welcome(force){if(!force&&(!NEWUSER||navigator.webdriver||LS.get('rafiq.welcome','')==='1'||/[#&](g|trip|import)=|RM1:|#install/.test(location.hash)))return;
+  let i=0;const W=document.createElement('div');W.id='wel';W.setAttribute('role','dialog');W.setAttribute('aria-modal','true');W.setAttribute('aria-label','مرحباً برفيق المشوار');
+  const paint=()=>{const [ic,t,d]=WEL[i];W.innerHTML=`<div class="wcard"><button class="wskip" id="wSkip">تخطّي</button>
+      <div class="wico">${ico(ic)}</div><h2>${t}</h2><p>${d}</p>
+      <div class="wdots">${WEL.map((_,k)=>`<i${k===i?' class="on"':''}></i>`).join('')}</div>
+      <button class="btn pri big" id="wNext">${i<WEL.length-1?'التالي':'يلا نبدأ'}</button></div>`;
+    W.querySelector('#wNext').onclick=()=>{if(i<WEL.length-1){i++;paint()}else done()};W.querySelector('#wSkip').onclick=done;W.querySelector('#wNext').focus()};
+  const done=()=>{LS.set('rafiq.welcome','1');W.classList.add('out');setTimeout(()=>W.remove(),250)};
+  let x0=null;W.addEventListener('touchstart',e=>x0=e.touches[0].clientX,{passive:true});W.addEventListener('touchend',e=>{if(x0==null)return;const dx=e.changedTouches[0].clientX-x0;x0=null;
+    if(Math.abs(dx)>50){if(dx>0&&i<WEL.length-1){i++;paint()}else if(dx<0&&i>0){i--;paint()}}},{passive:true});
+  document.body.appendChild(W);paint()}
+setTimeout(()=>welcome(false),900);
 {const m=String(location.hash).match(/[#&]g=([a-z0-9]{8,16})\.([A-Za-z0-9_-]{16,32})\.([A-Za-z0-9_-]{16})/),old=/trip=[a-z0-9]{8,16}\./.test(location.hash);let saved=LSj('rafiq.trip',null);
   if(saved&&saved.v!==3){LS.del('rafiq.trip');saved=null}
   if(old&&!m){setTimeout(()=>toast('هذا رابط رحلة من النسخة القديمة. اطلب من صاحب الرحلة يرسل رابط جديد',8000),900);try{history.replaceState(null,'',location.pathname)}catch(e){}}
@@ -3409,6 +3427,21 @@ body .rnw #rNote{padding-left:58px!important;min-height:64px}
 /* مفتاح تشغيل */
 .tgl{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:14px;color:var(--mut,#6B6F7B);cursor:pointer}
 .tgl input{width:20px;height:20px;accent-color:#0F1630;flex:none}
+/* شاشة الترحيب */
+#wel{position:fixed;inset:0;z-index:20000;display:grid;place-items:center;padding:20px;background:rgba(10,15,34,.72);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);animation:wfade .25s ease}
+#wel.out{opacity:0;transition:opacity .25s}
+@keyframes wfade{from{opacity:0}}
+#wel .wcard{position:relative;width:min(380px,100%);border-radius:28px;padding:34px 24px 22px;text-align:center;color:#fff;background:radial-gradient(120% 120% at 100% 0%,#22336b,#0F1630 70%);box-shadow:0 24px 60px rgba(0,0,0,.45),inset 0 0 0 1px rgba(233,208,138,.25)}
+#wel .wico{width:84px;height:84px;margin:6px auto 16px;border-radius:26px;display:grid;place-items:center;color:#0F1630;background:linear-gradient(115deg,#9a7a32,#e2c77a 30%,#f3e0a0 60%,#c9a650)}
+#wel .wico .i{width:42px;height:42px}
+#wel h2{margin:0 0 8px;font-size:26px;line-height:1.2;color:#F3E0A0}
+#wel p{margin:0 auto 18px;max-width:30ch;font-size:16px;line-height:1.75;color:#C9CEE0}
+#wel .wdots{display:flex;gap:8px;justify-content:center;margin-bottom:18px}
+#wel .wdots i{width:8px;height:8px;border-radius:8px;background:rgba(255,255,255,.25);transition:width .2s}
+#wel .wdots i.on{width:24px;background:#E2C77A}
+#wel .wskip{position:absolute;top:12px;inset-inline-start:14px;background:none;border:0;color:#A9B0C8;font:inherit;font-size:14px;padding:10px;cursor:pointer;min-height:44px}
+#wel .btn.pri{width:100%}
+@media (prefers-reduced-motion:reduce){#wel{animation:none}}
 /* توقيع الشركة */
 .cpy{display:flex;align-items:center;justify-content:center;gap:10px;margin:16px 0 4px;padding:12px 10px 4px;border-top:1px solid #EADFCB;color:#6B6F7B;text-decoration:none}
 .cpy img{height:40px;width:auto;flex:none;padding:5px 7px;border-radius:10px;background:#0F1630}
