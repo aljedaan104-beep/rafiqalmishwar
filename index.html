@@ -2382,7 +2382,7 @@ saved:{html(){const a=loadR();return`<div class="v">
       <div class="errl">${errList().slice(-5).reverse().map(x=>`<div><b>${esc(new Date(x.t).toLocaleString('ar-SA-u-nu-latn',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'}))}</b> · ${esc(x.m.slice(0,80))}${x.n>1?' ×'+x.n:''}</div>`).join('')}</div>
       <div class="grid2"><button class="btn pri" id="errSend">📤 أرسل التقرير</button><button class="btn" id="errClr">امسح السجل</button></div>`:'<p class="fine">ما صار أي خطأ على جوالك. 👍</p>'}
     </details>
-    <button class="btn ghost" id="wAgain" type="button">👋 شوف الشرح السريع مرة ثانية</button>
+    <div class="grid2"><button class="btn ghost" id="wAgain" type="button">👋 الشرح السريع</button><a class="btn ghost" href="privacy.html" target="_blank" rel="noopener">🔒 سياسة الخصوصية</a></div>
     <a class="byf4" href="https://fadaa4.com/" target="_blank" rel="noopener"><img src="fadaa4-mark.png" alt=""><span>من تطوير<b>شركة الفضاء الرابع للمقاولات العامة</b></span></a></div>`},
  bind(){$('svClose').onclick=goBack;if($('wAgain'))$('wAgain').onclick=()=>welcome(true);if($('errSend'))$('errSend').onclick=()=>{const a=errList(),t='تقرير أعطال رفيق المشوار ('+a.length+')\n'+a.map(x=>new Date(x.t).toISOString().slice(0,16).replace('T',' ')+' | '+x.k+' | '+x.v+' | '+x.d+' | '+x.m+(x.s?' @'+x.s:'')+(x.n>1?' ×'+x.n:'')).join('\n');shareText('تقرير أعطال',t)};if($('errClr'))$('errClr').onclick=()=>{errClear();render();toast('انمسح سجل الأعطال')};
   $('cv').querySelector('details.clean').ontoggle=e=>cleanOpen=e.target.open;
