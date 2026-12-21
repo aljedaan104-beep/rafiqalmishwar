@@ -1842,25 +1842,42 @@ function muEnc(x){const s=Math.max(-1,Math.min(1,x));const sg=s<0?0x80:0;let m=M
 function muDec(u){u=~u&0xFF;const sg=u&0x80,e=(u>>4)&7,man=u&0x0F;let m=((man<<3)+132)<<e;m-=132;return(sg?-m:m)/32768}
 const b64e=u=>{let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s)};
 const b64d=s=>{const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u};
-function beep(f,ms){const c=wtCtx();if(!c)return;try{const o=c.createOscillator(),g=c.createGain();o.frequency.value=f;g.gain.value=.06;o.connect(g);g.connect(c.destination);o.start();o.stop(c.currentTime+ms/1000)}catch(e){}}
+// مخرج صوت اللاسلكي: ضاغط يرفع الصوت بدون تشويش
+function wtOut(c){if(!WT.out||WT.outC!==c){const k=c.createDynamicsCompressor();k.threshold.value=-12;k.knee.value=6;k.ratio.value=10;k.attack.value=.002;k.release.value=.12;
+  const g=c.createGain();g.gain.value=1.4;k.connect(g);g.connect(c.destination);WT.out=k;WT.outC=c}return WT.out}
+// نغمات النداء بأسلوب أجهزة اللاسلكي الأمنية (مولّدة بالكود)
+function rTone(c,t,f0,f1,d,v,type){const o=c.createOscillator(),g=c.createGain(),lp=c.createBiquadFilter();lp.type='lowpass';lp.frequency.value=3400;
+  o.type=type||'square';o.frequency.setValueAtTime(f0,t);if(f1!==f0)o.frequency.exponentialRampToValueAtTime(f1,t+d);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.006);g.gain.setValueAtTime(v,t+d-.01);g.gain.linearRampToValueAtTime(0,t+d);
+  o.connect(lp);lp.connect(g);g.connect(wtOut(c));o.start(t);o.stop(t+d+.02)}
+function rNoise(c,t,d,v){const n=Math.floor(c.sampleRate*d),b=c.createBuffer(1,n,c.sampleRate),x=b.getChannelData(0);for(let i=0;i<n;i++)x[i]=Math.random()*2-1;
+  const s=c.createBufferSource(),bp=c.createBiquadFilter(),g=c.createGain();s.buffer=b;bp.type='bandpass';bp.frequency.value=2200;bp.Q.value=.7;
+  g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);s.connect(bp);bp.connect(g);g.connect(wtOut(c));s.start(t)}
+function radioTone(kind){const c=wtCtx();if(!c)return 0;try{const t=c.currentTime+.02,V=.55;
+  if(kind==='tx'){rTone(c,t,1750,1750,.07,V);rTone(c,t+.09,2350,2350,.07,V);rTone(c,t+.18,1750,1750,.07,V);rTone(c,t+.27,2350,2350,.11,V);return 420}
+  if(kind==='rx'){rNoise(c,t,.16,.5);rTone(c,t+.14,1200,2600,.12,V);rTone(c,t+.27,2600,2600,.06,V);return 360}
+  if(kind==='end'){rTone(c,t,2600,1200,.09,V);rTone(c,t+.1,1500,1500,.05,V*.8);rNoise(c,t+.16,.22,.45);return 420}
+  if(kind==='ok'){rTone(c,t,1400,1400,.06,V,'sine');rTone(c,t+.09,2100,2100,.08,V,'sine');return 200}}catch(e){}return 0}
+function wtBeep(){radioTone('ok')}
 async function wtMic(on){if(!on){WT.mic=false;return wtPaint()}
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){toast('جهازك ما يدعم المايك من المتصفح');return}
   try{const st=await navigator.mediaDevices.getUserMedia({audio:true});st.getTracks().forEach(t=>t.stop());WT.mic=true;wtCtx();toast('🎙 المايك مفتوح: اضغط الزر مطولاً وتكلم')}
   catch(e){WT.mic=false;toast('ما سمح الجوال للمايك. فعّله من إعدادات المتصفح للموقع',4500)}wtPaint()}
-function wtSpk(on){WT.spk=on;if(on){wtCtx();beep(880,70);WT.unread=0;toast('🔊 السماعة شغالة: بتسمع الربع')}else{WT.q=[];if(WT.playing){try{WT.playing.stop()}catch(e){}WT.playing=null}}wtPaint()}
+function wtSpk(on){WT.spk=on;if(on){wtCtx();radioTone('ok');WT.unread=0;toast('🔊 السماعة شغالة: بتسمع الربع')}else{WT.q=[];if(WT.playing){try{WT.playing.stop()}catch(e){}WT.playing=null}}wtPaint()}
 async function wtStart(){if(WT.rec)return;if(!WT.mic)return toast('افتح المايك أول');if(!wtOk())return;
   const r={buf:[],sr:0,stop:false,t0:Date.now()};WT.rec=r;wtPaint();
   try{const c=wtCtx();r.st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
     if(r.stop){r.st.getTracks().forEach(t=>t.stop());WT.rec=null;return wtPaint()}
     r.sr=c.sampleRate;r.src=c.createMediaStreamSource(r.st);r.pr=c.createScriptProcessor(4096,1,1);
     r.pr.onaudioprocess=e=>{if(!r.stop)r.buf.push(new Float32Array(e.inputBuffer.getChannelData(0)))};r.src.connect(r.pr);r.pr.connect(c.destination);
-    beep(1200,60);try{navigator.vibrate&&navigator.vibrate(30)}catch(e){}
+    radioTone('tx');try{navigator.vibrate&&navigator.vibrate([40,40,40])}catch(e){}
     r.tm=setTimeout(()=>wtStop(),WT.MAX*1000);r.iv=setInterval(wtPaint,250)}
   catch(e){WT.rec=null;wtPaint();toast('تعذّر تشغيل المايك')}}
 async function wtStop(){const r=WT.rec;if(!r)return;r.stop=true;if(!r.pr){return}WT.rec=null;clearTimeout(r.tm);clearInterval(r.iv);
-  try{r.src.disconnect();r.pr.disconnect()}catch(e){}r.st.getTracks().forEach(t=>t.stop());beep(700,60);
+  try{r.src.disconnect();r.pr.disconnect()}catch(e){}r.st.getTracks().forEach(t=>t.stop());radioTone('end');
   const n=r.buf.reduce((a,b)=>a+b.length,0);if(n<r.sr*.4){wtPaint();return toast('اضغط مطولاً وأنت تتكلم')}
   const all=new Float32Array(n);let o=0;for(const b of r.buf){all.set(b,o);o+=b.length}
+  {let pk=0;for(let i=0;i<n;i++){const a=Math.abs(all[i]);if(a>pk)pk=a}const gn=pk>0?Math.min(5,.92/pk):1;if(gn>1.05)for(let i=0;i<n;i++)all[i]*=gn}
   const ratio=r.sr/WT.SR,len=Math.min(Math.floor(n/ratio),WT.SR*WT.MAX),u=new Uint8Array(len);
   for(let i=0;i<len;i++){const a=Math.floor(i*ratio),b=Math.min(n,Math.floor((i+1)*ratio));let sm=0;for(let j=a;j<b;j++)sm+=all[j];u[i]=muEnc(sm/Math.max(1,b-a))}
   const msg={n:myName()||'رفيق',c:myColor,t:Date.now(),d:b64e(u)};
@@ -1872,8 +1889,10 @@ function wtGot(id,d){let u;try{u=b64d(d.d)}catch(e){return}const it={id,n:String
 function wtPlay(it,done){const c=wtCtx();if(!c){done&&done();return}
   const sr=c.sampleRate,ratio=sr/WT.SR,len=Math.floor(it.u.length*ratio),buf=c.createBuffer(1,len,sr),ch=buf.getChannelData(0);
   for(let i=0;i<len;i++){const x=i/ratio,a=Math.floor(x),f=x-a,p=muDec(it.u[a]),q=a+1<it.u.length?muDec(it.u[a+1]):p;ch[i]=p+(q-p)*f}
-  const s=c.createBufferSource();s.buffer=buf;const g=c.createGain();g.gain.value=1.6;s.connect(g);g.connect(c.destination);
-  WT.playing=s;WT.now=it.n;wtPaint();s.onended=()=>{if(WT.playing===s){WT.playing=null;WT.now=''}wtPaint();done&&done()};beep(1000,50);setTimeout(()=>{try{s.start()}catch(e){}},90)}
+  {let pk=0;for(let i=0;i<len;i+=2){const a=Math.abs(ch[i]);if(a>pk)pk=a}const gn=pk>0?Math.min(6,.95/pk):1;if(gn>1.05)for(let i=0;i<len;i++)ch[i]*=gn}
+  const s=c.createBufferSource();s.buffer=buf;const g=c.createGain();g.gain.value=2.2;s.connect(g);g.connect(wtOut(c));
+  WT.playing=s;WT.now=it.n;wtPaint();s.onended=()=>{const w=radioTone('end');setTimeout(()=>{if(WT.playing===s){WT.playing=null;WT.now=''}wtPaint();done&&done()},w)};
+  const w=radioTone('rx');setTimeout(()=>{try{s.start()}catch(e){}},w+40)}
 function wtNext(){if(WT.playing||!WT.q.length)return;wtPlay(WT.q.shift(),()=>setTimeout(wtNext,250))}
 function wtAgo(t){const m=Math.round((Date.now()-t)/6e4);return m<1?'الحين':'قبل '+m+' د'}
 function wtPaint(){const fab=$('wtFab'),P=$('wtP');if(!fab||!P)return;const ok=wtOk();fab.hidden=!ok;document.body.classList.toggle('hasWt',ok);
