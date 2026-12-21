@@ -2539,6 +2539,13 @@ async function paintPts(){const want=OV.cams||OV.chk;if(!want){camsL.clearLayers
 paintPts.t=0;
 function confirmDel(c){if(confirmDel.id!==c.id){confirmDel.id=c.id;toast('اضغط الكاميرا مرة ثانية عشان تحذفها');setTimeout(()=>confirmDel.id=null,4000);return}
   confirmDel.id=null;LS.set('rafiq.mycams',JSON.stringify(myCams().filter(x=>x.id!==c.id)));if(drv.cams)drv.cams=drv.cams.filter(x=>x.id!==c.id);ovNote.ptsk=null;paintPts();toast('حذفت الكاميرا')}
+// سحب شريط الطبقات يمين ويسار (احتياط لسفاري الآيفون، وبالماوس على الكمبيوتر)
+(function(){const b=document.getElementById('ovBar');if(!b)return;let st=null,moved=false;
+  b.addEventListener('pointerdown',e=>{if(b.scrollWidth<=b.clientWidth+2)return;st={x:e.clientX,y:e.clientY,sl:b.scrollLeft,t:e.pointerType,manual:e.pointerType==='mouse',id:e.pointerId};moved=false},{passive:true});
+  b.addEventListener('pointermove',e=>{if(!st||e.pointerId!==st.id)return;const dx=e.clientX-st.x;if(Math.abs(dx)<6)return;moved=true;
+    if(!st.manual&&Math.abs(b.scrollLeft-st.sl)<1&&Math.abs(dx)>10)st.manual=true;if(st.manual)b.scrollLeft=st.sl-dx},{passive:true});
+  const end=()=>{st=null};b.addEventListener('pointerup',end);b.addEventListener('pointercancel',end);
+  b.addEventListener('click',e=>{if(moved){e.preventDefault();e.stopPropagation();moved=false}},true)})();
 function ovBusy(on){const b=$('ovBar');if(b)b.classList.toggle('busy',on)}
 function ovApply(){reliefL[OV.relief?'addTo':'remove'](map);if(!OV.relief)map.removeLayer(reliefL);
   if(OV.traffic){if(!map.hasLayer(trafficL))trafficL.addTo(map)}else map.removeLayer(trafficL);
@@ -3320,6 +3327,10 @@ body .rnw #rNote{padding-left:58px!important;min-height:64px}
 .rmic.on{background:#D93025;color:#fff;animation:rmicp 1.2s ease-in-out infinite}
 @keyframes rmicp{50%{box-shadow:0 0 0 8px rgba(217,48,37,.18)}}
 @media (prefers-reduced-motion:reduce){.rmic.on{animation:none}}
+/* شريط الطبقات: يتحرك يمين ويسار بالإصبع على الجوال */
+@media(max-width:899px){body .ovbar{pointer-events:auto!important;overflow-x:auto!important;overflow-y:hidden!important;-webkit-overflow-scrolling:touch;touch-action:pan-x;overscroll-behavior-x:contain;scroll-snap-type:x proximity;flex-wrap:nowrap!important;padding-inline-end:48px!important}
+  body .ovbar>*{scroll-snap-align:start}
+  body .ovbar::-webkit-scrollbar{display:none}}
 /* توقيع الشركة */
 .cpy{display:flex;align-items:center;justify-content:center;gap:10px;margin:16px 0 4px;padding:12px 10px 4px;border-top:1px solid #EADFCB;color:#6B6F7B;text-decoration:none}
 .cpy img{height:40px;width:auto;flex:none;padding:5px 7px;border-radius:10px;background:#0F1630}
