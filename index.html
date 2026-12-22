@@ -94,6 +94,7 @@ button,input,textarea{font:inherit;color:inherit}
 .dvfoot span{font-size:11px;color:#8d9ab0;line-height:1.5}
 .dvfoot .dvb{flex:none}
 body.driving #card,body.driving .top,body.driving #res,body.driving .ovbar{display:none!important}
+body.driving #res:not([hidden]):not(.mzd){display:block!important;position:fixed!important;left:12px!important;right:12px!important;top:auto!important;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 96px)!important;max-height:42vh!important;overflow:auto!important;z-index:1200!important;width:auto!important}
 
 /* من / إلى */
 .ft{display:grid;gap:6px;position:relative}
@@ -576,7 +577,8 @@ map.on('moveend',()=>{clearTimeout(gAttrT);gAttrT=setTimeout(gAttr,800)});
 // خريطة «حديثة»: خريطة متجهية من OpenFreeMap (مجانية بدون مفتاح) بأسماء عربية وكتابة حادة بأي تقريب
 async function glLibs(){if(!window.maplibregl){loadCSS('https://cdn.jsdelivr.net/npm/maplibre-gl@5.23.0/dist/maplibre-gl.css');await loadJS('https://cdn.jsdelivr.net/npm/maplibre-gl@5.23.0/dist/maplibre-gl.js')}
   // تشكيل الحروف العربية في الخرائط المتجهية
-  if(!glLibs.rtl){glLibs.rtl=1;try{maplibregl.setRTLTextPlugin('https://cdn.jsdelivr.net/npm/@mapbox/mapbox-gl-rtl-text@0.3.0/dist/mapbox-gl-rtl-text.js',true)}catch(e){}}
+  // نحمّل أداة تشكيل الحروف قبل ما تنرسم الخريطة (التحميل المتأخر كان يخلي بعض الأسماء حروف مقطعة)
+  if(!glLibs.rtl){glLibs.rtl=1;try{await Promise.race([Promise.resolve(maplibregl.setRTLTextPlugin('https://cdn.jsdelivr.net/npm/@mapbox/mapbox-gl-rtl-text@0.3.0/dist/mapbox-gl-rtl-text.js',false)),new Promise(z=>setTimeout(z,6000))])}catch(e){}}
   if(!L.maplibreGL)await loadJS('https://cdn.jsdelivr.net/npm/@maplibre/maplibre-gl-leaflet@0.1.3/leaflet-maplibre-gl.js')}
 const vec=L.layerGroup();
 vec.on('add',async()=>{try{await glLibs();if(!map.hasLayer(vec))return;
@@ -1516,7 +1518,9 @@ const AI_TOOLS=[
 const aiDefs=()=>AI_TOOLS.map(({name,description,input_schema})=>({name,description,input_schema}));
 const TOOL_AR={where_am_i:'أحدد مكانك',find_place:'أدور المكان',invite_people:'أجهّز روابط الدعوة',save_contact:'أحفظ الرقم',places_in_area:'أجمع أسماء الهجر والأماكن',show_on_map:'أحطه على الخريطة',traffic_now:'أشوف الزحمة الحين',compare_routes:'أقارن الطرق',open_route_screen:'أفتح الطريق',weather:'أشوف الطقس',nearby:'أدور الأماكن القريبة',neighborhood_bounds:'أرسم حدود الحي',prayer_times:'أحسب مواقيت الصلاة',speed_cameras:'أدور الكاميرات',sand_areas:'أدور الرمال',map_layers:'أضبط الخريطة',group_trip:'أشوف الربع',web_search:'أبحث في الإنترنت'};
 function mdLite(t){return esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/^#{1,3}\s*(.+)$/gm,'<b>$1</b>').replace(/^\s*[-•]\s+(.+)$/gm,'<span class="li">• $1</span>').replace(/\n/g,'<br>').replace(/<\/span><br>/g,'</span>').replace(/(<br>){2,}/g,'<br>')}
-function aiPaint(){if(ai.draw){// رسم المسار من الوصف: نشتغل بالخلفية بدون لوحة الأسئلة، ونعطي النتيجة بتنبيه
+function aiSpeakLast(){if(ai.busy||!(drv.on||ai.voice))return;const last=[...ai.thread].reverse().find(x=>x.r==='a');if(!last||!last.t||ai.spoken===last)return;ai.spoken=last;ai.voice=false;
+  let t=String(last.t).replace(/\[([^\]]+)\]\([^)]+\)/g,'$1').replace(/[*#_`>|]/g,' ').replace(/https?:\/\/\S+/g,'').replace(/\s+/g,' ').trim();if(t.length>320)t=t.slice(0,t.lastIndexOf(' ',320))+'…';if(t)speak(t)}
+function aiPaint(){setTimeout(aiSpeakLast,0);if(ai.draw){// رسم المسار من الوصف: نشتغل بالخلفية بدون لوحة الأسئلة، ونعطي النتيجة بتنبيه
     if(!ai.busy){ai.draw=false;const ok=ai.drewOK;ai.drewOK=false;const last=[...ai.thread].reverse().find(x=>x.r==='a');const b=$('rDraw');if(b)b.disabled=false;
       const goDrv=ai.drive;ai.drive=false;if(ok){const R=$('res');R.hidden=true;askMode(false);ai.conv=[];ai.thread=[];if(view==='measure')render();if(goDrv)setTimeout(()=>{try{startDrive();toast('🚗 شغّلت القيادة',3000)}catch(e){}},900);
         const t=last&&last.t?String(last.t).replace(/[*#_`]/g,'').replace(/\s+/g,' ').trim():'';toast('✨ '+(t?(t.length>200?t.slice(0,t.lastIndexOf(' ',200))+'…':t):'رسمت المسار'),7000);return}
@@ -1566,7 +1570,7 @@ async function aiAsk(q){if(ai.busy)return;window.unMin&&unMin($('res'));ai.busy=
     rec.onstart=()=>{mic.classList.add('on');q.value='';q.placeholder='تكلّم الحين… 🎙️';buzz(30)};
     rec.onresult=e=>{said=[...e.results].map(r=>r[0].transcript).join(' ');q.value=said};
     rec.onerror=e=>{toast(e.error==='not-allowed'||e.error==='service-not-allowed'?'اسمح للمتصفح يستخدم المايكروفون من إعدادات الموقع':e.error==='no-speech'?'ما سمعت شي، جرّب مرة ثانية':'تعذّر التعرف على الصوت')};
-    rec.onend=()=>{mic.classList.remove('on');q.placeholder=ph;rec=null;if(said.trim()){if(voiceCmd(said)){q.value='';q.blur()}else $('fSearch').requestSubmit()}};
+    rec.onend=()=>{mic.classList.remove('on');q.placeholder=ph;rec=null;if(said.trim()){if(voiceCmd(said)){q.value='';q.blur()}else{ai.voice=true;$('fSearch').requestSubmit()}}};
     try{rec.start()}catch(e){rec=null;toast('تعذّر تشغيل المايكروفون')}}}
 
 // ================= الأوامر الصوتية: أوامر سريعة تتنفذ على طول، والباقي يروح لرفيق الذكي =================
@@ -1632,7 +1636,7 @@ function voiceOnce(){const SR=window.SpeechRecognition||window.webkitSpeechRecog
   const b=$('dvVoice');let said='';const r=new SR();r.lang='ar-SA';r.interimResults=false;r.maxAlternatives=1;
   r.onstart=()=>{b&&b.classList.add('on');buzz(30)};r.onresult=e=>{said=e.results[0][0].transcript};
   r.onerror=e=>toast(e.error==='not-allowed'||e.error==='service-not-allowed'?'اسمح للمتصفح يستخدم المايكروفون':e.error==='no-speech'?'ما سمعت شي':'تعذّر التعرف على الصوت');
-  r.onend=()=>{b&&b.classList.remove('on');if(!said.trim())return;toast('🎙 «'+said+'»',2500);if(!voiceCmd(said)){if(drv.on&&drv.mini===false){}aiAsk(said)}};
+  r.onend=()=>{b&&b.classList.remove('on');if(!said.trim())return;toast('🎙 «'+said+'»',2500);if(!voiceCmd(said)){ai.voice=true;if(drv.on&&!drv.mini)$('dvMin').click();aiAsk(said)}};
   try{r.start()}catch(e){toast('تعذّر تشغيل المايكروفون')}}
 const QH='rafiq.qhist';const qhGet=()=>{try{const v=JSON.parse(localStorage.getItem(QH)||'[]');return Array.isArray(v)?v.filter(x=>typeof x==='string'):[]}catch(e){return[]}};
 function qhAdd(q){try{const l=[q,...qhGet().filter(x=>x!==q)].slice(0,8);localStorage.setItem(QH,JSON.stringify(l))}catch(e){}}
