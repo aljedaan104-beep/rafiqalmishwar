@@ -650,9 +650,14 @@ function cmpOnOri(e){let h=null;if(typeof e.webkitCompassHeading==='number'&&!is
   else if(e.absolute&&typeof e.alpha==='number'){h=(360-e.alpha)%360;cmp.src='mag'}
   if(h==null)return;const so=(screen.orientation&&screen.orientation.angle)||window.orientation||0;cmp.head=(h+so+360)%360;
   if(!cmp.raf)cmp.raf=requestAnimationFrame(()=>{cmp.raf=0;cmpPaint()})}
-let cmpSens=false;
-async function cmpSensor(){if(cmpSens)return;try{const D=window.DeviceOrientationEvent;if(D&&typeof D.requestPermission==='function'){const r=await D.requestPermission();if(r!=='granted')toast('اسمح بالبوصلة عشان يدور السهم معك، وإلا بيتعدّل السهم لما تمشي')}}catch(e){}
-  cmpSens=true;if('ondeviceorientationabsolute' in window)addEventListener('deviceorientationabsolute',cmpOnOri);addEventListener('deviceorientation',cmpOnOri)}
+let cmpSens=false,cmpL=false;
+// نسمع للبوصلة على طول (أندرويد يعطيها بدون إذن). الآيفون يحتاج إذن من لمسة المستخدم
+function cmpListen(){if(cmpL)return;cmpL=true;if('ondeviceorientationabsolute' in window)addEventListener('deviceorientationabsolute',cmpOnOri);addEventListener('deviceorientation',cmpOnOri)}
+async function cmpSensor(){if(cmpSens)return;cmpListen();let denied=false;
+  try{const D=window.DeviceOrientationEvent;if(D&&typeof D.requestPermission==='function'){const r=await D.requestPermission();if(r==='denied'){denied=true;toast('البوصلة مقفلة: اسمح بـ«الحركة والاتجاه» للمتصفح من إعدادات الجوال، وإلا بتتعدّل لما تمشي',7000)}}}catch(e){}
+  if(!denied)cmpSens=true}
+// للساعة (سكربت منفصل ما يشوف متغيرات هذا القسم)
+window.__cmp={start:()=>cmpSensor(),listen:()=>cmpListen(),on:()=>cmpSens,get:()=>cmp,geo:()=>startGeo()};
 function cmpPos(p){if(!cmp.on)return;const c=p.coords;if(cmp.src!=='mag'&&c.heading!=null&&!isNaN(c.heading)&&c.speed>1.5){cmp.head=c.heading;cmp.src='gps'}cmp.spd=c.speed||0;cmp.acc=c.accuracy||0;cmpPaint()}
 function cmpPaint(){if(!cmp.on)return;const B=$('cmp');if(!B)return;
   if(cmp.mid){const m=live.members.get(cmp.mid);if(m){cmp.t=[m.la,m.ln];if(cmp.mk)cmp.mk.setLatLng(cmp.t)}}
@@ -1187,7 +1192,7 @@ async function camsOnRoute(geo){// الكاميرات القريبة من خط �
   return all.filter(c=>{for(let i=1;i<geo.length;i++)if(segDist(c.p,geo[i-1],geo[i])<40)return true;return false})}
 
 // ---------- وضع القيادة ----------
-const drv={on:false,mute:LS.get('rafiq.mute','0')==='1',spd:0,head:null,last:null,cams:[],camBox:null,ways:[],wayBox:null,loadingW:false,loadingC:false,
+window.__drvRef=()=>drv;const drv={on:false,mute:LS.get('rafiq.mute','0')==='1',spd:0,head:null,last:null,cams:[],camBox:null,ways:[],wayBox:null,loadingW:false,loadingC:false,
   limit:null,road:'',warned:{},overT:0,follow:0,wake:null,ac:null};
 const drvEl=()=>$('drive');
 function beep(kind){if(drv.mute)return;try{drv.ac=drv.ac||new(window.AudioContext||window.webkitAudioContext)();const ac=drv.ac,t=ac.currentTime;
@@ -3624,26 +3629,36 @@ body{font-size:15.5px;letter-spacing:0}
   const DIRS=['شمال','شمال شرق','شرق','جنوب شرق','جنوب','جنوب غرب','غرب','شمال غرب'],dirAr=h=>DIRS[Math.round(h/45)%8];
   let shown=0,qWas=false,raf=0,big=false;const SZ={min:72,max:260,step:24};let size=Math.min(SZ.max,Math.max(SZ.min,+localStorage.getItem('rafiq.luxs')||104));
   el.style.setProperty('--s',size+'px');
-  function headNow(){try{return(typeof cmp!=='undefined'&&typeof cmp.head==='number'&&cmp.src)?cmp.head:null}catch(e){return null}}
+  // الاتجاه: من بوصلة الجوال، وإذا تمشي بسيارة نعتمد اتجاه السير من GPS (حديد السيارة يخرّب البوصلة)
+  const C=window.__cmp;
+  let hsrc='';function headNow(){try{const sp=+window.mySpd||0,d=window.__drvRef&&__drvRef(),c=C&&C.get();
+      if(d&&typeof d.head==='number'&&!isNaN(d.head)&&sp>2.5){hsrc='gps';return d.head}
+      if(c&&typeof c.head==='number'&&c.src){hsrc='mag';return c.head}}catch(e){}hsrc='';return null}
+  function sensOn(){try{if(C&&!C.on())C.start()}catch(e){}try{C&&C.geo()}catch(e){}}
+  // أندرويد: البوصلة تشتغل على طول. آيفون: يحتاج أول لمسة منك عشان يطلب الإذن
+  const needAsk=window.DeviceOrientationEvent&&typeof DeviceOrientationEvent.requestPermission==='function';
+  setTimeout(()=>{try{C&&C.listen()}catch(e){}if(!needAsk)sensOn()},1500);
+  const firstTap=()=>{sensOn();let ok=false;try{ok=C&&C.on()}catch(e){}if(ok){removeEventListener('click',firstTap,true);removeEventListener('touchend',firstTap,true)}};
+  addEventListener('click',firstTap,true);addEventListener('touchend',firstTap,true);
   function frame(){raf=0;if(el.hidden||document.hidden)return;const now=new Date(),ms=now.getMilliseconds(),s=now.getSeconds()+ms/1000,m=now.getMinutes()+s/60,h=(now.getHours()%12)+m/60;
     H.setAttribute('transform',`rotate(${h*30} 100 100)`);M.setAttribute('transform',`rotate(${m*6} 100 100)`);S.setAttribute('transform',`rotate(${s*6} 100 100)`);
     const hd=headNow(),tgt=hd==null?0:-hd;let d=((tgt-shown)%360+540)%360-180;shown+=d*.14;R.setAttribute('transform',`rotate(${shown} 100 100)`);
     const me=myLL()||[24.7136,46.6753],qb=bearing(me,K);Q.setAttribute('transform',`rotate(${shown+qb} 100 100)`);
-    D.textContent=hd==null?'N':Math.round(hd)+'°';
+    D.textContent=hd==null?'N':Math.round(hd)+'°'+(hsrc==='gps'?' 🚗':'');
     let rel=hd==null?null:((qb-hd)%360+540)%360-180;const ok=rel!=null&&Math.abs(rel)<4;el.classList.toggle('qok',ok);
     QT.textContent=rel==null?'القبلة '+Math.round(qb)+'°':ok?'أنت على القبلة':'القبلة '+(rel>0?'يمين ':'يسار ')+Math.abs(Math.round(rel))+'°';
     if(ok&&!qWas){try{navigator.vibrate&&navigator.vibrate([30,40,30])}catch(e){}}qWas=ok;
     if(big&&!info.hidden&&(now.getMilliseconds()<40||!info.dataset.t)){info.dataset.t=1;paintInfo(hd,qb,rel,me)}
     raf=requestAnimationFrame(frame)}
   function paintInfo(hd,qb,rel,me){const km=Math.round(dist(me,K));const pos=!!myLL();
-    info.innerHTML=(hd==null?'<div>🧭 البوصلة <b>متوقفة</b>. اضغط «شغّل البوصلة» عشان تدور الحلقة مع جوالك.</div>':`<div>🧭 اتجاهك: <b>${Math.round(hd)}°</b> ${dirAr(hd)}</div>`)+
+    info.innerHTML=(hd==null?'<div>🧭 البوصلة <b>متوقفة</b>. اضغط «شغّل البوصلة» عشان تدور الحلقة مع جوالك.</div>':`<div>🧭 اتجاهك: <b>${Math.round(hd)}°</b> ${dirAr(hd)}${hsrc==='gps'?' <small>(من اتجاه سيرك)</small>':''}</div>`)+
       `<div class="q">🕋 القبلة: <b>${Math.round(qb)}°</b>${rel==null?'':Math.abs(rel)<4?' <span class="ok">· أنت متجه لها ✓</span>':' · لف '+(rel>0?'يمين':'يسار')+' '+Math.abs(Math.round(rel))+'°'}</div>`+
       `<div>📍 مكة المكرمة: <b>${km.toLocaleString('ar-SA')}</b> كم${pos?'':' (تقريبي، موقعك ما تحدد)'}</div>`+
       (hd==null?'<div class="row"><button class="pri" data-x="sens">شغّل البوصلة</button></div>':'')+
       `<div class="row"><button class="sz" data-x="minus" aria-label="صغّر الساعة" ${size<=SZ.min?'disabled':''}>−</button><button class="sz" data-x="plus" aria-label="كبّر الساعة" ${size>=SZ.max?'disabled':''}>+</button><button data-x="mini">تصغير لأيقونة</button><button data-x="close">إغلاق</button></div>`;
-    info.querySelectorAll('button').forEach(b=>b.onclick=e=>{e.stopPropagation();const x=b.dataset.x;if(x==='sens'){typeof cmpSensor==='function'&&cmpSensor();info.dataset.t=''}else if(x==='close')setBig(false);else if(x==='mini'){setBig(false);setMini(true)}else if(x==='plus'||x==='minus'){setSize(size+(x==='plus'?SZ.step:-SZ.step))}})}
+    info.querySelectorAll('button').forEach(b=>b.onclick=e=>{e.stopPropagation();const x=b.dataset.x;if(x==='sens'){sensOn();info.dataset.t=''}else if(x==='close')setBig(false);else if(x==='mini'){setBig(false);setMini(true)}else if(x==='plus'||x==='minus'){setSize(size+(x==='plus'?SZ.step:-SZ.step))}})}
   function place(){const r=el.getBoundingClientRect();let x=r.left,y=r.bottom+8;if(y+150>innerHeight)y=Math.max(8,r.top-160);x=Math.min(Math.max(8,x),innerWidth-244);info.style.left=x+'px';info.style.top=y+'px'}
-  function setBig(v){big=v;info.hidden=!v;info.dataset.t='';if(v){window.use&&use('watch_open');place();try{if(!cmpSens)cmpSensor()}catch(e){}}}
+  function setBig(v){big=v;info.hidden=!v;info.dataset.t='';if(v){window.use&&use('watch_open');place();sensOn()}}
   function setSize(v){size=Math.min(SZ.max,Math.max(SZ.min,v));el.style.setProperty('--s',size+'px');try{localStorage.setItem('rafiq.luxs',String(size))}catch(e){}
     info.dataset.t='';setTimeout(()=>{fit();if(big)place()},380);window.use&&use('watch_size')}
   function fit(){const r=el.getBoundingClientRect();let x=r.left,y=r.top;const nx=Math.min(Math.max(6,x),innerWidth-r.width-6),ny=Math.min(Math.max(6,y),innerHeight-r.height-6);
