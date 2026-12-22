@@ -5,6 +5,7 @@
 // مفتاح GIS Cloud يُحفظ كـ Secret باسم GISCLOUD_API_KEY
 // الإصدار 4: POST /gis يضيف بلاغ كاميرا أو نقطة تفتيش من التطبيق إلى الطبقة نفسها
 // الإصدار 5: GET /vapid و POST /push لإشعارات دعوات الطلعة (مجموعتي)
+// الإصدار 6: حد يومي 30 سؤال لكل جوال (التطبيق نفسه يوقف عند 25)
 
 const ALLOWED = ['https://rafiqalmishwar.com', 'https://www.rafiqalmishwar.com'];
 const MODEL = 'claude-haiku-5-5';
@@ -12,6 +13,8 @@ const MAX_TURN_MSGS = 40;          // أقصى عدد رسائل في الطلب
 const MAX_BODY = 200_000;          // أقصى حجم للطلب بالبايت
 const PER_MIN = 20;                // أقصى عدد طلبات لكل جهاز في الدقيقة
 const hits = new Map();
+const daily = new Map(); // عدّاد الأسئلة اليومية لكل جوال
+const PER_DAY = 30;
 const GIS_LAYER = 8255667;          // طبقة «الكاميرات ونقاط التفتيش» في GIS Cloud
 const GIS_TTL = 300;                // تخزين مؤقت 5 دقائق
 
@@ -208,6 +211,15 @@ export default {
     const messages = Array.isArray(body.messages) ? body.messages.slice(-MAX_TURN_MSGS) : null;
     const tools = Array.isArray(body.tools) ? body.tools.slice(0, 30) : [];
     if (!messages || !messages.length) return json({ error: 'messages' }, 400, origin);
+    // الحد اليومي لكل جوال (سؤال جديد = آخر رسالة نص من المستخدم). احتياط فوق حد التطبيق نفسه
+    const last = messages[messages.length - 1];
+    if (last && last.role === 'user' && typeof last.content === 'string') {
+      const dev = typeof body.dev === 'string' && /^[a-z0-9]{12}$/.test(body.dev) ? body.dev : 'ip:' + ip;
+      const day = new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10), k = day + ':' + dev;
+      const n = (daily.get(k) || 0) + 1; daily.set(k, n);
+      if (daily.size > 20000) daily.clear();
+      if (n > PER_DAY) return json({ error: 'daily' }, 429, origin);
+    }
 
     const now = new Date().toLocaleString('ar-SA', { timeZone: 'Asia/Riyadh', dateStyle: 'full', timeStyle: 'short' });
     const payload = {
