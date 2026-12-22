@@ -654,7 +654,7 @@ let cmpSens=false,cmpL=false;
 // نسمع للبوصلة على طول (أندرويد يعطيها بدون إذن). الآيفون يحتاج إذن من لمسة المستخدم
 function cmpListen(){if(cmpL)return;cmpL=true;if('ondeviceorientationabsolute' in window)addEventListener('deviceorientationabsolute',cmpOnOri);addEventListener('deviceorientation',cmpOnOri)}
 async function cmpSensor(){if(cmpSens)return;cmpListen();let denied=false;
-  try{const D=window.DeviceOrientationEvent;if(D&&typeof D.requestPermission==='function'){const r=await D.requestPermission();if(r==='denied'){denied=true;toast('البوصلة مقفلة: اسمح بـ«الحركة والاتجاه» للمتصفح من إعدادات الجوال، وإلا بتتعدّل لما تمشي',7000)}}}catch(e){}
+  try{const D=window.DeviceOrientationEvent;if(D&&typeof D.requestPermission==='function'){const r=await D.requestPermission();if(r==='denied'){denied=true;if(!cmpSensor.told){cmpSensor.told=1;toast('البوصلة مقفلة: اسمح بـ«الحركة والاتجاه» للمتصفح من إعدادات الجوال، وإلا بتتعدّل لما تمشي',7000)}}}}catch(e){}
   if(!denied)cmpSens=true}
 // للساعة (سكربت منفصل ما يشوف متغيرات هذا القسم)
 window.__cmp={start:()=>cmpSensor(),listen:()=>cmpListen(),on:()=>cmpSens,get:()=>cmp,geo:()=>startGeo()};
@@ -1668,6 +1668,9 @@ function voiceCmd(t){const n=normAr(t);if(!n)return false;
   {const ga=n.match(/^(?:ابي\s*|ابغي\s*)?(?:اضف|ضيف|اضيف|دخل)\s+(.+?)\s+(?:لل|ل|الي\s*ال|في\s*ال)?مجموعه(?:ي|تي)?$/);if(ga){grpAdd(ga[1]);speak('جهّزت رابط المجموعة ل'+ga[1]);return true}}
   if(/^(افتح|وريني|اعرض)\s*(ال)?مجموع(ه|تي)/.test(n)){setView('grp',true);return true}
   if(/^(افتح|وريني)\s*(شاشه\s*)?(ال)?بوصله$/.test(n)){setView('bsl',true);return true}
+  if(/^(افتح|وريني)\s*(ال)?اماكن(ي)?$/.test(n)){PL.tab=/اماكني$/.test(n)?'mine':'near';setView('plc',true);return true}
+  {const pm=n.match(/^(وين|ابي|دلني\s*علي|دور\s*لي)?\s*(اقرب)\s*(محطه|بنزين|وقود|ماء|موي[هة]|بير|بئر|صيانه|ورشه|بنشر|مسجد|جامع|بقاله|سوبرماركت|تموين)/);
+   if(pm&&!drv.on&&!/طريق|زحم/.test(n)){const w=pm[3];PL.f=/محط|بنزين|وقود/.test(w)?'fuel':/ماء|موي|بير|بئر/.test(w)?'water':/صيان|ورش|بنشر/.test(w)?'fix':/مسجد|جامع/.test(w)?'mosque':'shop';PL.tab='near';PL.near=null;setView('plc',true);plLoadNear();return true}}
   if(/(احفظ|سجل)\s*(مكان|موقع)\s*(ال)?سياره/.test(n)){carSave();return true}
   if(/(وين|ودني|وديني|رجعني)\s*(لل|ل|الي\s*ال)?سيار(ه|تي)/.test(n)){if(BS.car){bsTarget(BS.car.ll,'السيارة','car');return true}speak('ما حفظت مكان السيارة. قل احفظ مكان السيارة');return true}
   if(/(احفظ|سجل)\s*(ال)?مخيم/.test(n)){campSave();return true}
@@ -1941,6 +1944,39 @@ function bsCompassSVG(){let t='';for(let d=0;d<360;d+=10){const big=d%30===0;t+=
     <path d="M100 2 l6 9 h-12z" fill="#e9d28f"/>
     <g id="bsNeedle" style="opacity:0;transition:opacity .3s"><path d="M100 30 L116 108 L100 98 L84 108 Z" fill="url(#bsN)" stroke="#5c4316" stroke-width=".8"/><path d="M100 98 L116 108 L100 170 L84 108Z" fill="#2a3566" opacity=".55"/></g>
     <circle cx="100" cy="100" r="7" fill="url(#bsG)"/><circle cx="100" cy="100" r="2.6" fill="#1b2347"/></svg>`}
+// ================= المرحلة 2: الأماكن (أماكني + حولي) وحفظ النقطة =================
+const PCAT={pin:['📍','مكان'],star:['⭐','مميز'],camp:['⛺','مخيم'],warn:['⚠️','تحذير'],water:['💧','ماء'],view:['🏞️','منظر'],fuel:['⛽','وقود'],car:['🚙','سيارة']};
+const PNEAR={
+  water:{e:'💧',n:'ماء',q:['nwr["natural"="spring"]','nwr["man_made"="water_well"]','nwr["amenity"="drinking_water"]','nwr["amenity"="water_point"]','nwr["man_made"="water_tap"]','nwr["man_made"="water_tower"]']},
+  fuel:{e:'⛽',n:'وقود',q:['nwr["amenity"="fuel"]']},
+  fix:{e:'🔧',n:'صيانة',q:['nwr["shop"="car_repair"]','nwr["shop"="tyres"]','nwr["craft"="car_repair"]']},
+  land:{e:'⛰️',n:'معالم',q:['node["natural"="peak"]["name"]','nwr["tourism"~"^(attraction|viewpoint)$"]','nwr["historic"]["name"]','nwr["natural"~"^(cave_entrance|arch|rock|valley|sand)$"]["name"]']},
+  mosque:{e:'🕌',n:'مساجد',q:['nwr["amenity"="place_of_worship"]["religion"="muslim"]']},
+  shop:{e:'🛒',n:'تموين',q:['nwr["shop"~"^(supermarket|convenience)$"]']}};
+const PL={tab:LS.get('rafiq.plTab','near'),f:'all',q:'',near:null,nearAt:0,nearKey:'',busy:false,form:null,fmt:LS.get('rafiq.llFmt','ddm')};
+function plKind(t){t=t||{};if(t.amenity==='fuel')return'fuel';if(/^(spring)$/.test(t.natural)||/^(water_well|water_tap|water_tower)$/.test(t.man_made)||/^(drinking_water|water_point)$/.test(t.amenity))return'water';
+  if(t.shop==='car_repair'||t.shop==='tyres'||t.craft==='car_repair')return'fix';if(t.amenity==='place_of_worship')return'mosque';if(/^(supermarket|convenience)$/.test(t.shop))return'shop';return'land'}
+function plLabel(t,k){t=t||{};const m={spring:'عين ماء',water_well:'بئر',drinking_water:'ماء شرب',water_point:'نقطة ماء',water_tap:'حنفية ماء',water_tower:'خزان ماء',peak:'قمة',viewpoint:'إطلالة',attraction:'معلم',cave_entrance:'كهف',arch:'قوس صخري',rock:'صخرة',valley:'وادي',sand:'رمال',fuel:'محطة وقود',car_repair:'صيانة سيارات',tyres:'بنشر وإطارات',supermarket:'سوبرماركت',convenience:'بقالة',place_of_worship:'مسجد'};
+  return m[t.natural]||m[t.man_made]||m[t.amenity]||m[t.tourism]||m[t.shop]||m[t.craft]||(t.historic?'موقع تاريخي':PNEAR[k].n)}
+async function plLoadNear(force){const me=myPos||await getFix(9000);if(!me){toast('ما قدرت أحدد موقعك');return}
+  const f=PL.f,key=f+':'+me[0].toFixed(2)+','+me[1].toFixed(2);if(!force&&PL.near&&PL.nearKey===key&&Date.now()-PL.nearAt<10*60e3)return;
+  PL.busy=true;if(view==='plc')render();const cats=f==='all'?['water','fuel','fix','land']:[f],R=50000;
+  const q=`[out:json][timeout:25];(${cats.flatMap(c=>PNEAR[c].q.map(x=>`${x}(around:${R},${me[0]},${me[1]});`)).join('')});out center tags 600;`;
+  const el=await overpass(q);PL.busy=false;if(!el){toast('ما قدرت أجيب الأماكن، تأكد من النت');if(view==='plc')render();return}
+  const seen=new Set();PL.near=el.map(e=>{const la=e.lat??(e.center&&e.center.lat),lo=e.lon??(e.center&&e.center.lon);if(la==null)return null;const t=e.tags||{},k=plKind(t),nm=t['name:ar']||t.name||t.brand||'';
+      const id=(nm||k)+la.toFixed(3)+lo.toFixed(3);if(seen.has(id))return null;seen.add(id);return{ll:[la,lo],n:nm||plLabel(t,k),lab:plLabel(t,k),k,d:hav(me,[la,lo]),b:brg(me,[la,lo])}})
+    .filter(Boolean).sort((a,b)=>a.d-b.d).slice(0,60);PL.nearAt=Date.now();PL.nearKey=key;use('places_near_'+f);if(view==='plc')render()}
+function ptMarks(){try{(BS.mk.pts||[]).forEach(m=>map.removeLayer(m));BS.mk.pts=BS.pts.map(p=>L.marker(p.ll,{icon:L.divIcon({className:'',html:`<div class="bsmk pt">${(PCAT[p.c]||PCAT.pin)[0]}</div>`,iconSize:[30,30],iconAnchor:[15,15]}),title:p.n,zIndexOffset:700})
+    .on('click',()=>bsTarget(p.ll,p.n,'pt')).addTo(map))}catch(e){}}
+// تحويل الإحداثيات بين الصيغ الثلاث
+function llParts(v,fmt){const a=Math.abs(v),d=Math.floor(a),mf=(a-d)*60,m=Math.floor(mf),s=(mf-m)*60;return fmt==='dd'?[v.toFixed(6)]:fmt==='ddm'?[String(d),mf.toFixed(3)]:[String(d),String(m),s.toFixed(1)]}
+function llFromParts(p,fmt,neg){const n=p.map(x=>+String(x).replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace('٫','.'));if(n.some(x=>!isFinite(x)))return NaN;
+  let v=fmt==='dd'?n[0]:fmt==='ddm'?n[0]+n[1]/60:n[0]+n[1]/60+n[2]/3600;return neg?-Math.abs(v):v}
+function plFormLL(){const F=PL.form,fmt=PL.fmt,g=id=>[...document.querySelectorAll('[data-'+id+']')].map(i=>i.value);const la=llFromParts(g('fla'),fmt,false),lo=llFromParts(g('flo'),fmt,false);
+  return isFinite(la)&&isFinite(lo)&&Math.abs(la)<=90&&Math.abs(lo)<=180?[+la.toFixed(6),+lo.toFixed(6)]:null}
+function plCoordInputs(ll){const fmt=PL.fmt,a=llParts(ll[0],fmt),b=llParts(ll[1],fmt),w=fmt==='dd'?['']:fmt==='ddm'?['°',"'"]:['°',"'",'"'];
+  const row=(arr,k)=>`<div class="plC">${arr.map((v,i)=>`<input class="in" inputmode="decimal" data-${k}="${i}" value="${esc(v)}"><span>${w[i]}</span>`).join('')}</div>`;
+  return`<label class="fine">خط العرض (شمال N)</label>${row(a,'fla')}<label class="fine">خط الطول (شرق E)</label>${row(b,'flo')}`}
 const invq={list:[],next:''};
 // ===== مجموعتي: أسماء يوصلها رابط الطلعة إشعار فوري على جوالها =====
 // تضيف الشخص مرة وحدة برابط «انضم لمجموعتي»، يفتحه ويوافق على الإشعارات، فيوصلك اشتراكه مشفّر.
@@ -2346,6 +2382,7 @@ home:{html(){const saved=LSj('rafiq.trip',null);
       <button class="qa t-teal" id="hMeasure"><span class="qi">${ico('ruler')}</span><b>طريق ومسافة</b><small>الوقت والزحمة وساهر</small></button>
       <button class="qa t-amber" id="hClean"><span class="qi">${ico('broom')}</span><b>مسح المحفوظات</b><small>الطرق والبحث والخرائط</small></button>
       <button class="qa t-amber" id="hBsl"><span class="qi">🧭</span><b>البوصلة</b><small>${BS.t?esc(BS.t.n):'سيارة ومخيم وهدف'}</small></button>
+      <button class="qa t-teal" id="hPlc"><span class="qi">📍</span><b>الأماكن</b><small>ماء ووقود ومعالم حولك</small></button>
       <button class="qa t-teal" id="hGrp"><span class="qi">${ico('users')}</span><b>مجموعتي</b><small>${crew.filter(x=>x.s).length?crew.filter(x=>x.s).length+' يوصلهم إشعار':'دعوات بإشعار فوري'}</small></button>
       <button class="qa t-blue" id="hOff"><span class="qi">${ico('layers')}</span><b>خرائط بدون نت</b><small>${offAreas.length?offAreas.length+' منطقة محفوظة':'للبر بدون تغطية'}</small></button>
     </div>
@@ -2365,7 +2402,7 @@ home:{html(){const saved=LSj('rafiq.trip',null);
   $('hNew').onclick=()=>startShare();
   if($('hTrack'))$('hTrack').onclick=()=>{if(track.on){stopTrack();render()}else{startTrack();render()}};
   $('hMeasure').onclick=()=>setView('measure',false);
-  $('hOff').onclick=()=>setView('offline',true);if($('hSugg'))$('hSugg').onclick=()=>setView('sugg',true);if($('hGrp'))$('hGrp').onclick=()=>setView('grp',true);if($('hBsl'))$('hBsl').onclick=()=>setView('bsl',true);if($('hClean'))$('hClean').onclick=()=>{cleanOpen=true;setView('saved',true)};if($('hSaved'))$('hSaved').onclick=()=>setView('saved',true);
+  $('hOff').onclick=()=>setView('offline',true);if($('hSugg'))$('hSugg').onclick=()=>setView('sugg',true);if($('hGrp'))$('hGrp').onclick=()=>setView('grp',true);if($('hBsl'))$('hBsl').onclick=()=>setView('bsl',true);if($('hPlc'))$('hPlc').onclick=()=>setView('plc',true);if($('hClean'))$('hClean').onclick=()=>{cleanOpen=true;setView('saved',true)};if($('hSaved'))$('hSaved').onclick=()=>setView('saved',true);
   if($('hBack'))$('hBack').onclick=()=>setView('back',true);
   if($('hHideTrack'))$('hHideTrack').onclick=()=>{map.removeLayer(shownTrack);shownTrack=null;render()};
   if($('hWx'))$('hWx').onclick=wxOpen;
@@ -2439,7 +2476,7 @@ bsl:{html(){const T=BS.t,C=BS.camp,ck=C&&C.chk,m=BS.menu;
    else if(x==='carsave'){BS.menu='';await carSave()}else if(x==='cargo'){BS.menu='';bsTarget(BS.car.ll,'السيارة','car')}
    else if(x==='cardel'){BS.car=null;if(BS.t&&BS.t.k==='car')BS.t=null;BS.menu='';bsSave();bsMarks();render()}
    else if(x==='save'){BS.menu=BS.menu==='save'?'':'save';render();setTimeout(()=>$('bsPtN')&&$('bsPtN').focus(),100)}
-   else if(x==='ptsave'){const n=($('bsPtN').value||'').trim()||('مكان '+(BS.pts.length+1));const ll=await bsHere();if(!ll)return;BS.pts.unshift({id:rnd(8),n:n.slice(0,40),ll,t:Date.now()});BS.pts=BS.pts.slice(0,200);BS.menu='';bsSave();use('pt_save');toast('📍 حفظت «'+n+'»');render()}
+   else if(x==='ptsave'){const n=($('bsPtN').value||'').trim()||('مكان '+(BS.pts.length+1));const ll=await bsHere();if(!ll)return;BS.pts.unshift({id:rnd(8),n:n.slice(0,40),ll,c:'pin',t:Date.now()});BS.pts=BS.pts.slice(0,300);BS.menu='';bsSave();ptMarks();use('pt_save');toast('📍 حفظت «'+n+'»');render()}
    else if(x==='paste'){if(BS.menu==='paste'){BS.menu='';render()}else pasteLoc()}
    else if(x==='pastego'){pasteLoc($('bsPasteT').value)}
    else if(x==='send')sendMyLoc();else if(x==='close'){BS.menu='';render()}
@@ -2447,6 +2484,61 @@ bsl:{html(){const T=BS.t,C=BS.camp,ck=C&&C.chk,m=BS.menu;
    else if(x==='copy'&&myPos)copy(myPos[0].toFixed(6)+', '+myPos[1].toFixed(6)+'\n'+llDDM(myPos))});
   $('cv').querySelectorAll('[data-pt]').forEach(b=>b.onclick=()=>{const p=BS.pts[+b.dataset.pt];if(p){BS.menu='';bsTarget(p.ll,p.n,'pt')}});
   cancelAnimationFrame(BS.raf);BS.raf=requestAnimationFrame(()=>bsTick(true))}},
+plc:{html(){const F=PL.form;
+  if(F){const ll=F.ll||myPos||[map.getCenter().lat,map.getCenter().lng];return`<div class="v plc">
+   <div class="thead"><div class="ttl2">${F.i!=null?'تعديل المكان':'حفظ نقطة جديدة'}</div><button class="ib" data-p="fcancel" aria-label="إغلاق">${ico('x')}</button></div>
+   <label class="fine">اسم النقطة</label><input class="in" id="plN" maxlength="40" placeholder="مثال: بئر الردة" value="${esc(F.n||'')}">
+   <label class="fine">التصنيف</label><div class="plCats">${Object.entries(PCAT).map(([k,v])=>`<button type="button" data-cat="${k}" aria-pressed="${(F.c||'pin')===k}" title="${v[1]}">${v[0]}</button>`).join('')}</div>
+   <label class="fine">نوع الإحداثية</label><div class="seg" style="width:100%">${[['dd','عشري DD'],['ddm','درجات ودقائق DDM'],['dms','درجات/دقائق/ثواني DMS']].map(([k,t])=>`<button type="button" data-fmt="${k}" aria-pressed="${PL.fmt===k}">${t}</button>`).join('')}</div>
+   <div id="plCo">${plCoordInputs(ll)}</div>
+   <div class="row" style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0"><button class="btn sm" data-p="fpaste">📋 لصق إحداثية كاملة</button><button class="btn sm" data-p="fme">📍 موقعي الحين</button><button class="btn sm" data-p="fmap">🗺 وسط الخريطة</button></div>
+   <div class="fine" id="plOk"></div>
+   <div class="grid2"><button class="btn pri big" data-p="fsave">حفظ</button><button class="btn big" data-p="fcancel">إلغاء</button></div></div>`}
+  const me=myPos,mine=BS.pts.filter(p=>!PL.q||p.n.includes(PL.q)),near=(PL.near||[]).filter(p=>!PL.q||p.n.includes(PL.q)||p.lab.includes(PL.q));
+  const row=(p,i,isMine)=>{const d=me?hav(me,p.ll):null,b=me?brg(me,p.ll):null,e=isMine?(PCAT[p.c]||PCAT.pin)[0]:PNEAR[p.k].e;
+    return`<div class="plR"><span class="plI">${e}</span><div class="plT"><b>${esc(p.n)}</b><small>${isMine?esc((PCAT[p.c]||PCAT.pin)[1]):p.n===p.lab?'بدون اسم':esc(p.lab)}${d!=null?' · '+fmtD(d)+' '+bsDir(b):''}</small></div>
+      <button class="btn sm" data-more="${isMine?'m':'n'}${i}" aria-label="خيارات">⋯</button><button class="btn pri sm" data-go="${isMine?'m':'n'}${i}">توجّه</button></div>`};
+  return`<div class="v plc">
+   <div class="thead"><div class="ttl2">الأماكن</div><button class="ib" id="plClose" aria-label="إغلاق">${ico('x')}</button></div>
+   <div class="plTop"><button class="btn pri sm" data-p="new">＋ مكان جديد</button><input class="in" id="plQ" placeholder="ابحث في أماكنك والمواقع البرية" value="${esc(PL.q)}"></div>
+   <div class="seg" style="width:100%"><button type="button" data-tab="mine" aria-pressed="${PL.tab==='mine'}">أماكني ${BS.pts.length}</button><button type="button" data-tab="near" aria-pressed="${PL.tab==='near'}">حولي ${PL.near?PL.near.length:''}</button></div>
+   ${PL.tab==='near'?`<div class="plF">${[['all','الكل'],...Object.entries(PNEAR).map(([k,v])=>[k,v.e+' '+v.n])].map(([k,t])=>`<button class="plChip" data-f="${k}" aria-pressed="${PL.f===k}">${t}</button>`).join('')}</div>
+     <p class="fine">${PL.busy?'⏳ أدوّر الأماكن حولك…':PL.near?`أقرب ${Math.min(near.length,60)} مكان خلال 50 كم · من OpenStreetMap`:'اختر نوع أو اسحب للتحديث'}</p>
+     ${near.map((p,i)=>row(p,PL.near.indexOf(p),false)).join('')||(PL.busy?'':'<div class="empty">ما لقيت شي هنا. جرّب نوع ثاني.</div>')}
+     ${PL.near&&!PL.busy?'<button class="btn sm" data-p="refresh">🔄 تحديث</button>':''}`
+   :`${mine.map(p=>row(p,BS.pts.indexOf(p),true)).join('')||'<div class="empty">ما عندك أماكن محفوظة. اضغط «＋ مكان جديد» أو احفظ من شاشة البوصلة.</div>'}`}
+   <div id="plMore"></div></div>`},
+ bind(){if(PL.form){const F=PL.form;const ok=()=>{const ll=plFormLL(),o=$('plOk');if(o)o.innerHTML=ll?'✅ إحداثيات صالحة: <b dir="ltr">'+esc(llDDM(ll))+'</b>':'⚠️ تأكد من الأرقام';return ll};
+    $('cv').querySelectorAll('[data-fla],[data-flo]').forEach(i=>i.oninput=ok);ok();
+    $('cv').querySelectorAll('[data-cat]').forEach(b=>b.onclick=()=>{F.c=b.dataset.cat;$('cv').querySelectorAll('[data-cat]').forEach(x=>x.setAttribute('aria-pressed',x===b))});
+    $('cv').querySelectorAll('[data-fmt]').forEach(b=>b.onclick=()=>{const ll=ok();F.n=$('plN').value;PL.fmt=b.dataset.fmt;LS.set('rafiq.llFmt',PL.fmt);if(ll)F.ll=ll;render()});
+    $('cv').querySelectorAll('[data-p]').forEach(b=>b.onclick=async()=>{const x=b.dataset.p;F.n=$('plN')?$('plN').value:F.n;
+      if(x==='fcancel'){PL.form=null;render()}
+      else if(x==='fme'){const ll=myPos||await getFix(9000);if(ll){F.ll=ll;render()}}
+      else if(x==='fmap'){const c=map.getCenter();F.ll=[+c.lat.toFixed(6),+c.lng.toFixed(6)];render()}
+      else if(x==='fpaste'){let t='';try{t=await navigator.clipboard.readText()}catch(e){t=prompt('الصق الإحداثية أو الرابط هنا')||''}const ll=parseLL(t);if(ll){F.ll=ll;render();toast('📋 '+llDDM(ll))}else toast('ما لقيت إحداثيات في النص')}
+      else if(x==='fsave'){const ll=ok();if(!ll){toast('الإحداثيات مو صحيحة');return}const n=(F.n||'').trim()||('مكان '+(BS.pts.length+1));
+        if(F.i!=null&&BS.pts[F.i])Object.assign(BS.pts[F.i],{n:n.slice(0,40),ll,c:F.c||'pin'});else BS.pts.unshift({id:rnd(8),n:n.slice(0,40),ll,c:F.c||'pin',t:Date.now()});
+        BS.pts=BS.pts.slice(0,300);bsSave();ptMarks();use('pt_save_form');PL.form=null;PL.tab='mine';toast('📍 حفظت «'+n+'»');render()}});return}
+  $('plClose').onclick=()=>setView('home');const q=$('plQ');q.oninput=()=>{PL.q=q.value.trim();clearTimeout(PL.qt);PL.qt=setTimeout(()=>{const p=q.selectionStart;render();const n=$('plQ');n.focus();try{n.setSelectionRange(p,p)}catch(e){}},250)};
+  $('cv').querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{PL.tab=b.dataset.tab;LS.set('rafiq.plTab',PL.tab);render();if(PL.tab==='near')plLoadNear()});
+  $('cv').querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{PL.f=b.dataset.f;PL.near=null;render();plLoadNear()});
+  const it=k=>k[0]==='m'?BS.pts[+k.slice(1)]:(PL.near||[])[+k.slice(1)];
+  $('cv').querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{const p=it(b.dataset.go);if(p)bsTarget(p.ll,p.n,'pt')});
+  $('cv').querySelectorAll('[data-more]').forEach(b=>b.onclick=()=>{const k=b.dataset.more,p=it(k);if(!p)return;const mine=k[0]==='m';
+    $('plMore').innerHTML=`<div class="bsMenu"><b>${esc(p.n)}</b><span class="fine" dir="ltr">${esc(llDDM(p.ll))}</span><div class="row">
+      <button class="btn sm" data-x="map">🗺 على الخريطة</button><button class="btn sm" data-x="g">Google خرائط</button><button class="btn sm" data-x="cp">⧉ نسخ</button>
+      ${mine?'<button class="btn sm" data-x="ed">✏️ تعديل</button><button class="btn sm danger" data-x="del">حذف</button>':'<button class="btn sm" data-x="sv">📌 حفظ في أماكني</button>'}</div></div>`;
+    $('plMore').scrollIntoView({block:'nearest',behavior:'smooth'});
+    $('plMore').querySelectorAll('[data-x]').forEach(y=>y.onclick=()=>{const a=y.dataset.x;
+      if(a==='map'){map.setView(p.ll,Math.max(map.getZoom(),15));if(window.minEl)minEl(card)}
+      else if(a==='g')window.open('https://www.google.com/maps/dir/?api=1&destination='+p.ll[0]+','+p.ll[1],'_blank','noopener');
+      else if(a==='cp')copy(p.ll[0].toFixed(6)+', '+p.ll[1].toFixed(6));
+      else if(a==='sv'){BS.pts.unshift({id:rnd(8),n:p.n,ll:p.ll,c:p.k==='water'?'water':p.k==='fuel'?'fuel':'pin',t:Date.now()});bsSave();ptMarks();toast('📌 حفظته في أماكنك');render()}
+      else if(a==='ed'){PL.form={i:+k.slice(1),n:p.n,c:p.c,ll:p.ll};render()}
+      else if(a==='del'){BS.pts.splice(+k.slice(1),1);bsSave();ptMarks();render()}})});
+  $('cv').querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{const x=b.dataset.p;if(x==='new'){PL.form={c:'pin'};render()}else if(x==='refresh')plLoadNear(true)});
+  if(PL.tab==='near'&&!PL.near&&!PL.busy)plLoadNear()}},
 sugg:{html(){const d=LSj('rafiq.suggd',{});return`<div class="v">
     <div class="thead"><div class="ttl2">اقتراحاتك</div><button class="ib" id="sgClose" aria-label="إغلاق">${ico('x')}</button></div>
     <p class="sub">فكرة تبيها في التطبيق؟ مشكلة صارت معك؟ اكتبها هنا وتوصل لصاحب التطبيق مباشرة.</p>
@@ -3040,7 +3132,7 @@ function welcome(force){if(!force&&(!NEWUSER||navigator.webdriver||LS.get('rafiq
     if(Math.abs(dx)>50){if(dx>0&&i<WEL.length-1){i++;paint()}else if(dx<0&&i>0){i--;paint()}}},{passive:true});
   document.body.appendChild(W);paint()}
 setTimeout(()=>welcome(false),900);
-setTimeout(()=>{try{bsMarks();if(BS.camp&&(!BS.camp.chk||Date.now()-BS.camp.chk.at>3*3600e3))campCheck(false)}catch(e){}},2500);
+setTimeout(()=>{try{bsMarks();ptMarks();if(BS.camp&&(!BS.camp.chk||Date.now()-BS.camp.chk.at>3*3600e3))campCheck(false)}catch(e){}},2500);
 {const c=String(location.hash).match(/[#&]c=([a-z0-9]{8,16})\.([A-Za-z0-9_-]{20,24})(?:\.([A-Za-z0-9_-]{0,80}))?/);
   if(c){gjoin.o=c[1];gjoin.k=c[2];try{gjoin.n=td.decode(ub64(c[3]||''))}catch(e){gjoin.n=''}try{history.replaceState(null,'',location.pathname)}catch(e){}
     setTimeout(()=>{if(gjoin.o===myId)return toast('هذا رابط مجموعتك أنت. أرسله لربعك');setView('gjoin',true)},700)}}
@@ -3627,7 +3719,7 @@ body{font-size:15.5px;letter-spacing:0}
 <script>
 /* ================= زر التصغير لكل نافذة منبثقة: تنطوي لحبة صغيرة تحت، وضغطة ترجعها ================= */
 (function(){
-  const VT={bsl:'البوصلة',w0:'مشاركة الموقع',w3:'مشاركة الموقع',trip:'الرحلة',wait:'طلب انضمام',home:'الأوامر'};
+  const VT={bsl:'البوصلة',plc:'الأماكن',w0:'مشاركة الموقع',w3:'مشاركة الموقع',trip:'الرحلة',wait:'طلب انضمام',home:'الأوامر'};
   const dock=document.createElement('div');dock.id='minDock';document.body.appendChild(dock);
   const pills=new Map();
   const SVG='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 12h12"/></svg>';
@@ -3814,6 +3906,17 @@ body{font-size:15.5px;letter-spacing:0}
 .ansh .minb{margin-inline-start:auto}.ansh .minb+.ib{margin-inline-start:6px}
 body[data-view="home"]:not(.driving) #card:not(.open),body[data-view="home"]:not(.driving) #card:not(.open) #cv{overflow:visible!important}
 #gpMe.need{border-color:#d93025!important;box-shadow:0 0 0 3px rgba(217,48,37,.18)!important}
+/* ===== الأماكن (المرحلة 2) ===== */
+.plTop{display:flex;gap:8px;align-items:center;margin-bottom:8px}.plTop .in{flex:1;margin:0}
+.plF{display:flex;gap:6px;overflow-x:auto;padding:8px 0 4px;scrollbar-width:none}.plChip{flex:0 0 auto;white-space:nowrap;padding:7px 12px;border-radius:999px;border:1px solid var(--line,#e5e1d6);background:var(--card2,#fff);font:inherit;font-size:13px;font-weight:700;color:inherit;cursor:pointer}
+.plF .plChip[aria-pressed="true"]{background:linear-gradient(180deg,#f2dc9c,#c9a24e);color:#1b1404;border-color:transparent}
+.plR{display:flex;align-items:center;gap:8px;padding:9px 10px;border:1px solid var(--line,#e5e1d6);border-radius:14px;margin:6px 0;background:var(--card2,#fff)}
+.plI{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:#0f1630;font-size:17px;flex:0 0 34px}
+.plT{flex:1;min-width:0}.plT b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.plT small{color:var(--mut,#667);font-size:12px}
+.plCats{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 8px}.plCats button{width:44px;height:44px;border-radius:12px;border:1px solid var(--line,#e5e1d6);background:var(--card2,#fff);font-size:20px;cursor:pointer}
+.plCats button[aria-pressed="true"]{border:2px solid #c9a24e;background:#fff7e0}
+.plC{display:flex;align-items:center;gap:4px;margin:2px 0 6px;direction:ltr}.plC .in{margin:0;text-align:center;min-width:0;flex:1}.plC span{font-weight:700}
+.bsmk.pt{width:30px;height:30px;font-size:15px}
 /* ===== شاشة البوصلة (المرحلة 1) ===== */
 /* شاشة البوصلة فيها بوصلة كبيرة، فنخفي الساعة الصغيرة مؤقتاً لين تطلع منها */
 body[data-view="bsl"] #lux,body[data-view="bsl"] #luxInfo{opacity:0!important;pointer-events:none!important}
