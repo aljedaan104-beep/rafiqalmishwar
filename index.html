@@ -1660,7 +1660,9 @@ function voiceCmd(t){const n=normAr(t);if(!n)return false;
   if(/(كلم|نادي|ارسل\s*(رساله\s*)?(صوتيه\s*)?(لل|ل|الي\s*ال)|رساله\s*(صوتيه\s*)?(لل|ل))\s*ربع|(ابي|ابغي)\s*اكلم\s*الربع/.test(n))return runAction('wt_talk');
   {const ga=n.match(/^(?:ابي\s*|ابغي\s*)?(?:اضف|ضيف|اضيف|دخل)\s+(.+?)\s+(?:لل|ل|الي\s*ال|في\s*ال)?مجموعه(?:ي|تي)?$/);if(ga){grpAdd(ga[1]);speak('جهّزت رابط المجموعة ل'+ga[1]);return true}}
   if(/^(افتح|وريني|اعرض)\s*(ال)?مجموع(ه|تي)/.test(n)){setView('grp',true);return true}
-  if(/(اخف|خفي|اخفي|شيل|سكر)\s*(ال)?ساع/.test(n)){window.luxShow&&luxShow(false);toast('أخفيت الساعة');return true}
+  if(/(اخف|خفي|اخفي|شيل|سكر|صغر|صغير)\s*(ال)?ساع/.test(n)&&!/شوي|اكثر|زياده/.test(n)){window.luxShow&&luxShow(false);toast('🕰 صغّرت الساعة لأيقونة');return true}
+  if(/(كبر|كبير)\s*(ال)?ساع/.test(n)){window.luxSize&&luxSize(1);toast('🕰 كبّرت الساعة');return true}
+  if(/(صغر)\s*(ال)?ساع\S*\s*(شوي|اكثر|زياده)/.test(n)){window.luxSize&&luxSize(-1);toast('🕰 صغّرت الساعة');return true}
   if(/(اظهر|طلع|رجع|ورني|وريني|افتح)\s*(ال)?ساع/.test(n)){window.luxShow&&luxShow(true);toast('🕰 رجّعت الساعة');return true}
   if(/^(عندي|ابي|ابغي|ودي)\s*(اقتراح|اقترح|ملاحظه|اشتكي|شكوي)|^(افتح\s*)?(ال)?اقتراحات/.test(n)){setView('sugg',true);return true}
   if(/(رجع|ارجع|اعد)\s*(ال)?(ازرار|زر|المايك|اللوحه|لوحه الاوامر)\s*(لمكانها|مكانها|لمكانه|مكانه|الاصلي)/.test(n)){if(window.resetPos)resetPos();toast('🎙 رجّعت الأزرار لمكانها');return true}
@@ -2612,11 +2614,10 @@ saved:{html(){const a=loadR();return`<div class="v">
       <div class="errl">${errList().slice(-5).reverse().map(x=>`<div><b>${esc(new Date(x.t).toLocaleString('ar-SA-u-nu-latn',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'}))}</b> · ${esc(x.m.slice(0,80))}${x.n>1?' ×'+x.n:''}</div>`).join('')}</div>
       <div class="grid2"><button class="btn pri" id="errSend">📤 أرسل التقرير</button><button class="btn" id="errClr">امسح السجل</button></div>`:'<p class="fine">ما صار أي خطأ على جوالك. 👍</p>'}
     </details>
-    <label class="tgl" style="margin:10px 0"><input type="checkbox" id="luxTgl"${LS.get('rafiq.lux','on')!=='off'?' checked':''}> 🕰 ساعة رفيق: عقارب وبوصلة واتجاه القبلة على يسار الشاشة</label>
     <label class="tgl" style="margin:10px 0"><input type="checkbox" id="vmTgl"${VM.on?' checked':''}> 🎙 الوضع الصوتي الدائم: قل «يا رفيق» وبعدها طلبك، ورفيق يرد عليك بالصوت</label>
     <div class="grid2"><button class="btn ghost" id="wAgain" type="button">👋 الشرح السريع</button><a class="btn ghost" href="privacy.html" target="_blank" rel="noopener">🔒 سياسة الخصوصية</a></div>
     <a class="byf4" href="https://fadaa4.com/" target="_blank" rel="noopener"><img src="fadaa4-mark.png" alt=""><span>من تطوير<b>شركة الفضاء الرابع للمقاولات العامة</b></span></a></div>`},
- bind(){$('svClose').onclick=goBack;if($('vmTgl'))$('vmTgl').onchange=e=>vmSet(e.target.checked);if($('luxTgl'))$('luxTgl').onchange=e=>window.luxShow&&luxShow(e.target.checked);if($('wAgain'))$('wAgain').onclick=()=>welcome(true);if($('errSend'))$('errSend').onclick=()=>{const a=errList(),t='تقرير أعطال رفيق المشوار ('+a.length+')\n'+a.map(x=>new Date(x.t).toISOString().slice(0,16).replace('T',' ')+' | '+x.k+' | '+x.v+' | '+x.d+' | '+x.m+(x.s?' @'+x.s:'')+(x.n>1?' ×'+x.n:'')).join('\n');shareText('تقرير أعطال',t)};if($('errClr'))$('errClr').onclick=()=>{errClear();render();toast('انمسح سجل الأعطال')};
+ bind(){$('svClose').onclick=goBack;if($('vmTgl'))$('vmTgl').onchange=e=>vmSet(e.target.checked);if($('wAgain'))$('wAgain').onclick=()=>welcome(true);if($('errSend'))$('errSend').onclick=()=>{const a=errList(),t='تقرير أعطال رفيق المشوار ('+a.length+')\n'+a.map(x=>new Date(x.t).toISOString().slice(0,16).replace('T',' ')+' | '+x.k+' | '+x.v+' | '+x.d+' | '+x.m+(x.s?' @'+x.s:'')+(x.n>1?' ×'+x.n:'')).join('\n');shareText('تقرير أعطال',t)};if($('errClr'))$('errClr').onclick=()=>{errClear();render();toast('انمسح سجل الأعطال')};
   $('cv').querySelector('details.clean').ontoggle=e=>cleanOpen=e.target.open;
   $('cv').querySelectorAll('[data-c]').forEach(b=>b.onclick=async()=>{if(!b.dataset.sure){b.dataset.sure=1;b.dataset.t=b.textContent;b.textContent='متأكد؟ اضغط مرة ثانية';b.classList.add('danger');setTimeout(()=>{if(b.isConnected&&b.dataset.sure){delete b.dataset.sure;b.textContent=b.dataset.t;b.classList.remove('danger')}},4000);return}
     const c=b.dataset.c;
@@ -3549,16 +3550,18 @@ body{font-size:15.5px;letter-spacing:0}
 <style>body[data-view="home"]:not(.driving) #card:not(.open){touch-action:none}#card.dragging{box-shadow:0 12px 32px rgba(0,0,0,.35)!important;opacity:.96}#dvVoice.dragging,#minDock.dragging .mzpill{transform:scale(1.08)!important;box-shadow:0 8px 24px rgba(0,0,0,.35)!important;cursor:grabbing}</style>
 <style>
 /* ===== ساعة رفيق: عقارب فخمة + بوصلة + اتجاه القبلة ===== */
-#lux{position:fixed;z-index:1250;left:12px;top:150px;width:104px;height:104px;border-radius:50%;cursor:pointer;touch-action:none;
+#lux{position:fixed;z-index:1250;left:12px;top:150px;--s:104px;width:var(--s);height:var(--s);border-radius:50%;cursor:pointer;touch-action:none;
   filter:drop-shadow(0 6px 14px rgba(8,12,30,.45)) drop-shadow(0 1px 2px rgba(0,0,0,.35));transition:width .35s cubic-bezier(.2,.8,.2,1),height .35s cubic-bezier(.2,.8,.2,1);-webkit-tap-highlight-color:transparent}
 #lux svg{width:100%;height:100%;display:block;overflow:visible}
-#lux.big{width:236px;height:236px}
-#lux[hidden],body.driving #lux,body.asking #lux{display:none!important}
+#lux.mini{width:46px;height:46px}
+#luxMin{position:absolute;top:-4px;left:-4px;width:26px;height:26px;border-radius:50%;border:0;padding:0;display:grid;place-items:center;cursor:pointer;
+  background:linear-gradient(180deg,#f2dc9c,#c9a24e);color:#1b1404;box-shadow:0 2px 6px rgba(0,0,0,.4);z-index:2}
+#luxMin svg{width:14px;height:14px}#lux.mini #luxMin{display:none}
 #luxInfo{position:fixed;z-index:1250;width:236px;background:rgba(11,18,48,.94);color:#f3e6bd;border:1px solid rgba(217,188,106,.45);border-radius:18px;padding:10px 12px;
   font:600 13px/1.6 "Readex Pro",Tajawal,sans-serif;box-shadow:0 10px 28px rgba(8,12,30,.45);direction:rtl;text-align:right}
 #luxInfo[hidden]{display:none}
 #luxInfo b{color:#fff;font-weight:700}#luxInfo .q{color:#e9d28f}#luxInfo .ok{color:#9be7b0}
-#luxInfo .row{display:flex;gap:8px;margin-top:8px}
+#luxInfo .row{display:flex;gap:6px;margin-top:8px}#luxInfo .sz{font-size:16px;font-weight:800;flex:0 0 42px}
 #luxInfo button{flex:1;border:1px solid rgba(217,188,106,.5);background:transparent;color:#f3e6bd;border-radius:12px;padding:6px 8px;font:inherit;font-size:12px;cursor:pointer}
 #luxInfo button.pri{background:linear-gradient(180deg,#f2dc9c,#c9a24e);color:#1b1404;border:0}
 #lux.qok #lxQg{filter:url(#lxGlow)}
@@ -3614,7 +3617,8 @@ body{font-size:15.5px;letter-spacing:0}
   function bearing(a,b){const f1=rad(a[0]),f2=rad(b[0]),dl=rad(b[1]-a[1]);return(deg(Math.atan2(Math.sin(dl)*Math.cos(f2),Math.cos(f1)*Math.sin(f2)-Math.sin(f1)*Math.cos(f2)*Math.cos(dl)))+360)%360}
   function dist(a,b){const f1=rad(a[0]),f2=rad(b[0]),df=rad(b[0]-a[0]),dl=rad(b[1]-a[1]);const h=Math.sin(df/2)**2+Math.cos(f1)*Math.cos(f2)*Math.sin(dl/2)**2;return 6371*2*Math.asin(Math.sqrt(h))}
   const DIRS=['شمال','شمال شرق','شرق','جنوب شرق','جنوب','جنوب غرب','غرب','شمال غرب'],dirAr=h=>DIRS[Math.round(h/45)%8];
-  let shown=0,qWas=false,raf=0,big=false;
+  let shown=0,qWas=false,raf=0,big=false;const SZ={min:72,max:260,step:24};let size=Math.min(SZ.max,Math.max(SZ.min,+localStorage.getItem('rafiq.luxs')||104));
+  el.style.setProperty('--s',size+'px');
   function headNow(){try{return(typeof cmp!=='undefined'&&typeof cmp.head==='number'&&cmp.src)?cmp.head:null}catch(e){return null}}
   function frame(){raf=0;if(el.hidden||document.hidden)return;const now=new Date(),ms=now.getMilliseconds(),s=now.getSeconds()+ms/1000,m=now.getMinutes()+s/60,h=(now.getHours()%12)+m/60;
     H.setAttribute('transform',`rotate(${h*30} 100 100)`);M.setAttribute('transform',`rotate(${m*6} 100 100)`);S.setAttribute('transform',`rotate(${s*6} 100 100)`);
@@ -3630,16 +3634,25 @@ body{font-size:15.5px;letter-spacing:0}
     info.innerHTML=(hd==null?'<div>🧭 البوصلة <b>متوقفة</b>. اضغط «شغّل البوصلة» عشان تدور الحلقة مع جوالك.</div>':`<div>🧭 اتجاهك: <b>${Math.round(hd)}°</b> ${dirAr(hd)}</div>`)+
       `<div class="q">🕋 القبلة: <b>${Math.round(qb)}°</b>${rel==null?'':Math.abs(rel)<4?' <span class="ok">· أنت متجه لها ✓</span>':' · لف '+(rel>0?'يمين':'يسار')+' '+Math.abs(Math.round(rel))+'°'}</div>`+
       `<div>📍 مكة المكرمة: <b>${km.toLocaleString('ar-SA')}</b> كم${pos?'':' (تقريبي، موقعك ما تحدد)'}</div>`+
-      `<div class="row">${hd==null?'<button class="pri" data-x="sens">شغّل البوصلة</button>':''}<button data-x="close">تصغير</button><button data-x="hide">إخفاء</button></div>`;
-    info.querySelectorAll('button').forEach(b=>b.onclick=e=>{e.stopPropagation();const x=b.dataset.x;if(x==='sens'){typeof cmpSensor==='function'&&cmpSensor();info.dataset.t=''}else if(x==='close')setBig(false);else if(x==='hide'){setBig(false);setShow(false);window.toast&&toast('أخفيت الساعة. قل «يا رفيق أظهر الساعة» أو فعّلها من المحفوظات')}})}
+      (hd==null?'<div class="row"><button class="pri" data-x="sens">شغّل البوصلة</button></div>':'')+
+      `<div class="row"><button class="sz" data-x="minus" aria-label="صغّر الساعة" ${size<=SZ.min?'disabled':''}>−</button><button class="sz" data-x="plus" aria-label="كبّر الساعة" ${size>=SZ.max?'disabled':''}>+</button><button data-x="mini">تصغير لأيقونة</button><button data-x="close">إغلاق</button></div>`;
+    info.querySelectorAll('button').forEach(b=>b.onclick=e=>{e.stopPropagation();const x=b.dataset.x;if(x==='sens'){typeof cmpSensor==='function'&&cmpSensor();info.dataset.t=''}else if(x==='close')setBig(false);else if(x==='mini'){setBig(false);setMini(true)}else if(x==='plus'||x==='minus'){setSize(size+(x==='plus'?SZ.step:-SZ.step))}})}
   function place(){const r=el.getBoundingClientRect();let x=r.left,y=r.bottom+8;if(y+150>innerHeight)y=Math.max(8,r.top-160);x=Math.min(Math.max(8,x),innerWidth-244);info.style.left=x+'px';info.style.top=y+'px'}
-  function setBig(v){big=v;el.classList.toggle('big',v);info.hidden=!v;info.dataset.t='';if(v){window.use&&use('watch_open');setTimeout(place,380);try{if(!cmpSens)cmpSensor()}catch(e){}}}
-  function setShow(v){try{localStorage.setItem('rafiq.lux',v?'on':'off')}catch(e){}el.hidden=!v;if(!v){info.hidden=true;big=false;el.classList.remove('big')}else if(!raf)raf=requestAnimationFrame(frame)}
-  window.luxShow=setShow;
-  el.addEventListener('click',()=>setBig(!big));el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setBig(!big)}});
+  function setBig(v){big=v;info.hidden=!v;info.dataset.t='';if(v){window.use&&use('watch_open');place();try{if(!cmpSens)cmpSensor()}catch(e){}}}
+  function setSize(v){size=Math.min(SZ.max,Math.max(SZ.min,v));el.style.setProperty('--s',size+'px');try{localStorage.setItem('rafiq.luxs',String(size))}catch(e){}
+    info.dataset.t='';setTimeout(()=>{fit();if(big)place()},380);window.use&&use('watch_size')}
+  function fit(){const r=el.getBoundingClientRect();let x=r.left,y=r.top;const nx=Math.min(Math.max(6,x),innerWidth-r.width-6),ny=Math.min(Math.max(6,y),innerHeight-r.height-6);
+    if(nx!==x||ny!==y){el.style.setProperty('left',nx+'px','important');el.style.setProperty('top',ny+'px','important');el.style.setProperty('right','auto','important');el.style.setProperty('bottom','auto','important')}}
+  function setMini(v){el.classList.toggle('mini',v);try{localStorage.setItem('rafiq.luxm',v?'1':'0')}catch(e){}if(v){big=false;info.hidden=true}setTimeout(fit,380);window.use&&use(v?'watch_mini':'watch_restore')}
+  // الساعة دائماً موجودة: الإخفاء القديم صار تصغير لأيقونة
+  window.luxShow=v=>setMini(!v);window.luxSize=d=>setSize(size+d*SZ.step);
+  const mb=document.createElement('button');mb.id='luxMin';mb.type='button';mb.setAttribute('aria-label','تصغير الساعة');mb.title='تصغير';
+  mb.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 12h12"/></svg>';
+  mb.addEventListener('click',e=>{e.stopPropagation();setBig(false);setMini(true)});el.appendChild(mb);
+  el.addEventListener('click',()=>{if(el.classList.contains('mini')){setMini(false);return}setBig(!big)});el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setBig(!big)}});
   addEventListener('resize',()=>{if(big)place()});
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!raf&&!el.hidden)raf=requestAnimationFrame(frame)});
-  el.hidden=(localStorage.getItem('rafiq.lux')||'on')==='off';
+  el.hidden=false;if(localStorage.getItem('rafiq.luxm')==='1')el.classList.add('mini');
   if(window.makeDrag)makeDrag(el,'rafiq.pos.lux');
   new MutationObserver(()=>{if(big)place()}).observe(el,{attributes:true,attributeFilter:['style']});
   raf=requestAnimationFrame(frame);
