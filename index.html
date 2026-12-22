@@ -1638,6 +1638,7 @@ function voiceCmd(t){const n=normAr(t);if(!n)return false;
   if(/(كلم|نادي|ارسل\s*(رساله\s*)?(صوتيه\s*)?(لل|ل|الي\s*ال)|رساله\s*(صوتيه\s*)?(لل|ل))\s*ربع|(ابي|ابغي)\s*اكلم\s*الربع/.test(n))return runAction('wt_talk');
   {const ga=n.match(/^(?:ابي\s*|ابغي\s*)?(?:اضف|ضيف|اضيف|دخل)\s+(.+?)\s+(?:لل|ل|الي\s*ال|في\s*ال)?مجموعه(?:ي|تي)?$/);if(ga){grpAdd(ga[1]);speak('جهّزت رابط المجموعة ل'+ga[1]);return true}}
   if(/^(افتح|وريني|اعرض)\s*(ال)?مجموع(ه|تي)/.test(n)){setView('grp',true);return true}
+  if(/(رجع|ارجع|اعد)\s*(ال)?(ازرار|زر|المايك)\s*(لمكانها|مكانها|لمكانه|مكانه|الاصلي)/.test(n)){if(window.resetPos)resetPos();toast('🎙 رجّعت الأزرار لمكانها');return true}
   if(/(طفي|وقف|اوقف|اقفل|الغ|سكر)\s*(الوضع\s*)?(الصوتي|الاستماع)/.test(n))return runAction('vm_off');if(/(شغل|فعل|افتح)\s*(الوضع\s*)?(الصوتي|الاستماع)/.test(n))return runAction('vm_on');
   {const sv=n.match(/^(?:احفظ|سجل|خزن)\s*(?:رقم|جوال)\s+(.+?)\s+([\d٠-٩\s+]{9,})$/);if(sv){const ok=crewSave(sv[1],sv[2]);toast(ok?'📇 حفظت رقم '+sv[1]:'ما فهمت الرقم، قله مرة ثانية');speak(ok?'حفظت رقم '+sv[1]:'ما فهمت الرقم');return true}}
   {const nm=voiceInvParse(n);if(nm){voiceInvite(nm);return true}}
@@ -3468,6 +3469,31 @@ body{font-size:15.5px;letter-spacing:0}
   els.forEach(ensure);
 })();
 </script>
+<script>
+// تحريك زر المايك وشريط «رفيق» المصغّر: اسحبه بإصبعك لأي مكان، ويتذكر مكانه
+(function(){
+  const clampTo=(el,x,y)=>{const r=el.getBoundingClientRect(),W=innerWidth,H=innerHeight;return[Math.max(6,Math.min(W-r.width-6,x)),Math.max(6,Math.min(H-r.height-6,y))]};
+  const put=(el,x,y)=>{const st=el.style;st.setProperty('left',x+'px','important');st.setProperty('top',y+'px','important');st.setProperty('right','auto','important');st.setProperty('bottom','auto','important');st.setProperty('transform','none','important')};
+  function load(el,key){let v=null;try{v=JSON.parse(localStorage.getItem(key)||'null')}catch(e){}if(!v||el.offsetParent===null&&getComputedStyle(el).position!=='fixed')return;
+    if(!el.getBoundingClientRect().width)return;const[x,y]=clampTo(el,v.x*innerWidth,v.y*innerHeight);put(el,x,y)}
+  function drag(el,key){if(!el)return;el.style.touchAction='none';let st=null,moved=false;
+    el.addEventListener('pointerdown',e=>{if(e.button>0)return;const r=el.getBoundingClientRect();st={px:e.clientX,py:e.clientY,x:r.left,y:r.top,id:e.pointerId};moved=false;try{(e.target.setPointerCapture?e.target:el).setPointerCapture(e.pointerId)}catch(_){}},true);
+    el.addEventListener('pointermove',e=>{if(!st||e.pointerId!==st.id)return;const dx=e.clientX-st.px,dy=e.clientY-st.py;
+      if(!moved&&Math.hypot(dx,dy)<10)return;if(!moved){moved=true;el.classList.add('dragging')}
+      e.preventDefault();e.stopPropagation();const[x,y]=clampTo(el,st.x+dx,st.y+dy);put(el,x,y)},true);
+    const end=e=>{if(!st)return;st=null;if(!moved)return;el.classList.remove('dragging');const r=el.getBoundingClientRect();
+      try{localStorage.setItem(key,JSON.stringify({x:r.left/innerWidth,y:r.top/innerHeight}))}catch(_){}try{navigator.vibrate&&navigator.vibrate(15)}catch(_){}};
+    el.addEventListener('pointerup',end,true);el.addEventListener('pointercancel',end,true);
+    // بعد السحب ما نعتبرها ضغطة
+    el.addEventListener('click',e=>{if(moved){moved=false;e.preventDefault();e.stopImmediatePropagation()}},true);
+    const re=()=>load(el,key);addEventListener('resize',re);new MutationObserver(re).observe(el,{attributes:true,attributeFilter:['hidden']});
+    new MutationObserver(re).observe(document.body,{attributes:true,attributeFilter:['class']});setTimeout(re,300)}
+  drag(document.getElementById('dvVoice'),'rafiq.pos.mic');drag(document.getElementById('minDock'),'rafiq.pos.dock');
+  window.resetPos=()=>{['rafiq.pos.mic','rafiq.pos.dock'].forEach(k=>{try{localStorage.removeItem(k)}catch(_){}});
+    ['dvVoice','minDock'].forEach(id=>{const el=document.getElementById(id);if(el)['left','top','right','bottom','transform'].forEach(p=>el.style.removeProperty(p))})};
+})();
+</script>
+<style>#dvVoice.dragging,#minDock.dragging .mzpill{transform:scale(1.08)!important;box-shadow:0 8px 24px rgba(0,0,0,.35)!important;cursor:grabbing}</style>
 <style>
 .minb,.res .minb{flex:none;width:42px!important;height:42px!important;min-height:0!important;padding:0!important;display:grid!important;place-items:center;border:0!important;border-radius:13px!important;background:#F1F3F4!important;color:#3C4043!important;box-shadow:none!important;cursor:pointer}
 .thead .minb{margin-inline-start:auto}.thead .minb+.ib{margin-inline-start:6px}
