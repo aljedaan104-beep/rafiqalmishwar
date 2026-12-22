@@ -347,6 +347,8 @@ body.gmode .ovbar,body.gmode .top,body.gmode .fabs,body.gmode #card{visibility:h
     <p class="fine">خرائط قوقل الرسمية تحتاج مفتاح من Google Cloud (فيه 100 ألف صورة خريطة مجانية كل شهر). إذا عندك مفتاح الصقه هنا، أو اطلب من صاحب الموقع يفعّلها للكل.</p>
     <div style="display:flex;gap:8px;margin-top:6px"><input class="in" id="gooKey" dir="ltr" placeholder="Google Maps API key"><button class="btn pri" id="bGoo" style="flex:none">تفعيل</button></div>
   </div>
+  <h3 style="margin-top:12px">فوق الخريطة</h3>
+  <div class="ovgrid" id="layOv"></div>
   <label class="chk" style="margin-top:10px"><input type="checkbox" id="nmOn" checked> أسماء الجبال والأودية والشعاب</label>
   <p class="fine" id="nmInfo">قرّب الخريطة عشان تظهر الأسماء.</p>
   <div id="hudBox" hidden style="margin-top:10px">
@@ -3100,12 +3102,14 @@ function ovApply(){reliefL[OV.relief?'addTo':'remove'](map);if(!OV.relief)map.re
   if(OV.traffic){if(!map.hasLayer(trafficL))trafficL.addTo(map)}else map.removeLayer(trafficL);
   paintGrid();paintSand();paintPts();ovPaint()}
 const OVL=[['rain','rain','المطر'],['cloud','cloud','السحب'],['traffic','traffic','الزحمة'],['cams','cam','الكاميرات'],['chk','shield','التفتيش'],['relief','mount','الجبال'],['sand','dune','الرمال']];
-function ovPaint(){const b=$('ovBar');if(!b)return;const any=OV.rain||OV.cloud;
-  b.innerHTML=OVL.map(([k,e,n])=>`<button class="ovc${OV[k]?' on':''}" data-ov="${k}" aria-pressed="${!!OV[k]}">${ico(e)}${n}</button>`).join('')+(any?`<button class="ovc tm" id="ovH">🕒 ${OV.h?'بعد '+OV.h+' س':'الحين'}</button>`:'')
+// كل الطبقات صارت داخل زر «نوع الخريطة»، والشريط فوق يعرض بس الشغّال منها عشان تطفيه بلمسة
+function ovPaint(){const b=$('ovBar');if(!b)return;const any=OV.rain||OV.cloud,btn=([k,e,n])=>`<button class="ovc${OV[k]?' on':''}" data-ov="${k}" aria-pressed="${!!OV[k]}">${ico(e)}${n}</button>`;
+  const g=$('layOv');if(g){g.innerHTML=OVL.map(btn).join('');}
+  b.innerHTML=OVL.filter(([k])=>OV[k]).map(btn).join('')+(any?`<button class="ovc tm" id="ovH">🕒 ${OV.h?'بعد '+OV.h+' س':'الحين'}</button>`:'')
     +(OV.cams?`<button class="ovc add" id="ovCamAdd">＋ كاميرا</button>`:'')
     +(OV.rain?'<span class="ovlg" aria-label="شدة المطر"><i style="background:#7cc0ff"></i><i style="background:#3d9bff"></i><i style="background:#1662d8"></i><i style="background:#7a2fe0"></i><small>خفيف ← غزير</small></span>':'')
     +(OV.traffic?'<span class="ovlg"><i style="background:#1fae5b"></i><i style="background:#f5aa28"></i><i style="background:#e5253a"></i><small>سالك ← زحمة</small></span>':'');
-  b.querySelectorAll('[data-ov]').forEach(x=>x.onclick=()=>{const k=x.dataset.ov;OV[k]=!OV[k];ovSave();ovNote.k=null;
+  document.querySelectorAll('#ovBar [data-ov],#layOv [data-ov]').forEach(x=>x.onclick=()=>{const k=x.dataset.ov;OV[k]=!OV[k];ovSave();ovNote.k=null;
     if(k==='traffic'&&OV.traffic&&map.getZoom()<7)toast('🚦 قرّب على مدينة عشان تشوف الزحمة');if(k==='relief'&&OV.relief&&LS.get('rafiq.base','topo')==='topo')toast('⛰️ أوضح شي على الخريطة العامة أو الفضائية');ovApply()});
   if($('ovCamAdd'))$('ovCamAdd').onclick=()=>{live.pickCam=true;pickHintTx('📷 اضغط على مكان الكاميرا في الخريطة');$('pickHint').hidden=false;if(!wide())card.classList.remove('open')};
   if($('ovH'))$('ovH').onclick=()=>{OV.h=OV.h===0?3:OV.h===3?6:OV.h===6?12:0;ovSave();ovNote.k=null;paintGrid();ovPaint()}}
@@ -3944,6 +3948,10 @@ body.hmOn.hmOpen[data-view="home"] #card .minb.hm,body.hmOn.hmOpen[data-view="ho
 .ansh .minb{margin-inline-start:auto}.ansh .minb+.ib{margin-inline-start:6px}
 body[data-view="home"]:not(.driving) #card:not(.open),body[data-view="home"]:not(.driving) #card:not(.open) #cv{overflow:visible!important}
 #gpMe.need{border-color:#d93025!important;box-shadow:0 0 0 3px rgba(217,48,37,.18)!important}
+/* شريط الطبقات فوق: يختفي إذا ما فيه طبقة شغّالة */
+.ovbar:empty{display:none!important}
+#lay:not([hidden]){z-index:1300!important}
+.ovgrid{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.ovgrid .ovc{position:static!important;box-shadow:none!important;border:1px solid var(--line,#e5e1d6)!important}
 /* ===== الأماكن (المرحلة 2) ===== */
 .plTop{display:flex;gap:8px;align-items:center;margin-bottom:8px}.plTop .in{flex:1;margin:0}
 .plF{display:flex;gap:6px;overflow-x:auto;padding:8px 0 4px;scrollbar-width:none}.plChip{flex:0 0 auto;white-space:nowrap;padding:7px 12px;border-radius:999px;border:1px solid var(--line,#e5e1d6);background:var(--card2,#fff);font:inherit;font-size:13px;font-weight:700;color:inherit;cursor:pointer}
