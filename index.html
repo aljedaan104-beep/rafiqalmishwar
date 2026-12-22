@@ -325,7 +325,7 @@ body.gmode .ovbar,body.gmode .top,body.gmode .fabs,body.gmode #card{visibility:h
 <div class="locfab">
   <button class="fab glass"  id="fLoc" aria-label="حدد موقعي بدقة" title="موقعي"><svg class="i"><use href="#i-loc"/></svg></button>
 </div>
-<button class="mwx glass" id="mWx" aria-label="الطقس" hidden></button>
+<button class="mwx glass" id="mWx" aria-label="الطقس" hidden></button><button class="mwx glass" id="mPr" aria-label="أوقات الصلاة" hidden></button>
 
 <div class="fabs">
   <button class="fab glass" id="fLay" aria-label="نوع الخريطة" title="نوع الخريطة"><svg class="i"><use href="#i-layers"/></svg></button>
@@ -983,8 +983,9 @@ function prayers(lat,lng,t){const L=new Date(t),d=Date.UTC(L.getFullYear(),L.get
   const ra=(dg(Math.atan2(Math.cos(e)*Math.sin(lm),Math.cos(lm)))/15+24)%24,dec=Math.asin(Math.sin(e)*Math.sin(lm));
   let eq=q/15-ra;eq=((eq+12)%24+24)%24-12;const noon=12-lng/15-eq,la=r(lat);
   const ha=a=>{const c=(Math.sin(r(a))-Math.sin(la)*Math.sin(dec))/(Math.cos(la)*Math.cos(dec));return dg(Math.acos(Math.max(-1,Math.min(1,c))))/15};
-  const asr=dg(Math.atan(1/(1+Math.tan(Math.abs(la-dec))))),H=h=>d+Math.round(h*60)*60000,mg=noon+ha(-.833);
-  return{fajr:H(noon-ha(-18.5)),sun:H(noon-ha(-.833)),dhuhr:H(noon+2/60),asr:H(noon+ha(asr)),maghrib:H(mg),isha:H(mg+1.5)}}
+  const asr=dg(Math.atan(1/(1+Math.tan(Math.abs(la-dec))))),H=h=>d+Math.round(h*60)*60000,Hf=h=>d+Math.floor(h*60)*60000,mg=noon+ha(-.833);
+  return{fajr:H(noon-ha(-18.5)),sun:H(noon-ha(-.833)),dhuhr:H(noon),asr:H(noon+ha(asr)),maghrib:Hf(mg),isha:Hf(mg+(isRamadan(t)?2:1.5))}}
+function isRamadan(t){try{return+new Intl.DateTimeFormat('en-u-ca-islamic-umalqura-nu-latn',{month:'numeric'}).format(new Date(t))===9}catch(e){return false}}
 const PRN={fajr:'الفجر',dhuhr:'الظهر',asr:'العصر',maghrib:'المغرب',isha:'العشاء'};
 function isDark(ll,t){const p=prayers(ll[0],ll[1],t);return t>=p.maghrib||t<p.sun}
 const fmtLeft=ms=>{const m=Math.round(ms/60000);if(m<60)return m+' دقيقة';const h=Math.floor(m/60),r=m%60;return(h===1?'ساعة':h===2?'ساعتين':h+' ساعات')+(r?' و'+r+' د':'')};
@@ -1058,7 +1059,7 @@ function ajWind(){const[ll]=wxSpot(),w=WXC[wxKey(ll)];if(!w)return'<div class="e
 function ajDust(){const[ll]=wxSpot(),w=WXC[wxKey(ll)];if(!w||!w.dust)return'';const now=Date.now(),x=wxAt(w,now);if(!x)return'';let mx=0,at=0;for(let k=1;k<=24;k++){const y=wxAt(w,now+k*3600000);if(y&&y.dust>mx){mx=y.dust;at=y.t}}
   const lv=v=>v>=700?['عالي','hot']:v>=250?['متوسط','mid']:['خفيف',''];const a=lv(x.dust),b=lv(mx);
   return`<div class="ajbox ${a[1]}">🌪️ الغبار الحين: <b>${Math.round(x.dust)}</b> ميكروغرام/م³ (${a[0]})${mx>x.dust*1.3&&b[1]?` · يزيد لـ ${Math.round(mx)} الساعة ${hr(at)}`:''}</div>`}
-function ajPray(ll){const now=Date.now(),p=prayers(ll[0],ll[1],now);return`<div class="ajpr">${Object.keys(PRN).map(k=>`<span class="${p[k]>now&&!Object.keys(PRN).some(j=>p[j]>now&&p[j]<p[k])?'nx':''}"><small>${PRN[k]}</small><b>${clock(p[k])}</b></span>`).join('')}<span><small>الشروق</small><b>${clock(p.sun)}</b></span></div>`}
+function ajPray(ll){const now=Date.now(),p=prayers(ll[0],ll[1],now);return`<div class="ajpr" role="button" tabindex="0" onclick="setView('pray',true)" title="أوقات الصلاة والمنبه">${Object.keys(PRN).map(k=>`<span class="${p[k]>now&&!Object.keys(PRN).some(j=>p[j]>now&&p[j]<p[k])?'nx':''}"><small>${PRN[k]}</small><b>${clock(p[k])}</b></span>`).join('')}<span><small>الشروق</small><b>${clock(p.sun)}</b></span></div>`}
 function wxOpen(){if(isMob())return setView('wx',true);card.classList.add('open');setTimeout(()=>{const b=$('wxBox');b&&b.scrollIntoView({behavior:'smooth',block:'center'})},60)}
 // ---- الطقس والصلاة على امتداد الطريق (بطاقة المشوار) ----
 function jStops(r){const st=jc.stations;if(!st)return null;return[{n:st.a,f:0,s:'a',p:pts[0]},...st.list,{n:st.b,f:1,s:'b',p:pts[pts.length-1]}]}
@@ -1662,7 +1663,7 @@ const ACTIONS={
   drive_start:['ابدأ القيادة',()=>startDrive()],drive_end:['أنهيت القيادة',()=>stopDrive()],
   panel_small:['صغّرت لوحة القيادة',()=>{if(!drv.on)startDrive();if(!drv.mini)$('dvMin').click()}],panel_big:['كبّرت لوحة القيادة',()=>{if(drv.mini)$('drive').click()}],
   mute:['كتمت الصوت',()=>{if(!drv.mute)$('dvMute').click()}],unmute:['شغّلت الصوت',()=>{if(drv.mute)$('dvMute').click()}],
-  night_on:['شغّلت الوضع الليلي',()=>themeSet('night')],night_off:['طفيت الوضع الليلي',()=>themeSet('day')],settings:['فتحت الإعدادات',()=>setView('set',true)],red_on:['شغّلت الوضع الأحمر',()=>themeSet('red')],
+  night_on:['شغّلت الوضع الليلي',()=>themeSet('night')],night_off:['طفيت الوضع الليلي',()=>themeSet('day')],settings:['فتحت الإعدادات',()=>setView('set',true)],prayer:['هذي أوقات الصلاة',()=>setView('pray',true)],red_on:['شغّلت الوضع الأحمر',()=>themeSet('red')],
   back_track:['أرجعك على نفس أثرك',()=>btStart()],
   heading_up:['الخريطة مع اتجاه سيرك',()=>{drv.hup=true;LS.set('rafiq.hup','1');hupApply()}],north_up:['الشمال فوق',()=>{drv.hup=false;LS.set('rafiq.hup','0');hupApply()}],
   my_location:['هذا موقعك',()=>{drv.follow=0;locate()}],zoom_in:['',()=>map.zoomIn()],zoom_out:['',()=>map.zoomOut()],
@@ -1691,7 +1692,7 @@ const VCMD=[[/(ابدا|شغل|فعل)\s*(وضع\s*)?(القياده|السوا�
   [/^(موقعي|وين\s*انا|ارجع\s*لموقعي|اين\s*انا)$/,'my_location'],[/(كبر|قرب)\s*(الخريطه)?$|^قرب$|^زوم$/,'zoom_in'],[/(صغر|بعد)\s*(الخريطه)$|^بعد$/,'zoom_out'],
   [/(شارك|ارسل)\s*موقعي|(ابدا|ابي)\s*(مشاركه|اشارك)|مع\s*الربع/,'share_location'],[/(افتح|شغل)?\s*اللاسلكي/,'walkie'],
   [/(افتح|شغل)\s*السماعه/,'speaker_on'],[/(اقفل|سكر|طفي)\s*السماعه/,'speaker_off'],
-  [/^(الطقس|الجو|افتح\s*الطقس|كيف\s*الجو)$/,'weather'],[/(طريق\s*ومسافه|قيس\s*(المسافه)?)/,'route_screen'],[/(طريق|وضع)\s*بري|الطريق\s*البري/,'route_offroad'],
+  [/(اوقات|مواقيت|وقت|متى)\s*(ال)?صلا|(متى|كم\s*باقي\s*على)\s*(الاذان|الفجر|الظهر|العصر|المغرب|العشاء)/,'prayer'],[/^(الطقس|الجو|افتح\s*الطقس|كيف\s*الجو)$/,'weather'],[/(طريق\s*ومسافه|قيس\s*(المسافه)?)/,'route_screen'],[/(طريق|وضع)\s*بري|الطريق\s*البري/,'route_offroad'],
   [/(افتح\s*)?(الاعدادات|الضبط)$/,'settings'],[/(الوضع|الاضاءه)\s*الاحمر/,'red_on'],[/(خرايط|خرائط)\s*بدون\s*(نت|انترنت)/,'offline_maps'],[/(امسح|احذف)\s*(سجل)?\s*البحث/,'clear_search'],[/(امسح|احذف)\s*(كل\s*)?(المحفوظات|البيانات)/,'clear_saved'],
   [/(اظهر|شغل|ورني|وريني)\s*(طبقه\s*)?المطر/,'rain_on'],[/(اخف|اخفي|طفي|شيل)\s*(طبقه\s*)?المطر/,'rain_off'],[/(اظهر|شغل|ورني|وريني)\s*السحب/,'clouds_on'],[/(اخف|اخفي|طفي|شيل)\s*السحب/,'clouds_off'],
   [/(اظهر|شغل|ورني|وريني)\s*الزحمه/,'traffic_on'],[/(اخف|اخفي|طفي|شيل)\s*الزحمه/,'traffic_off'],[/(اظهر|شغل|ورني|وريني)\s*(الكاميرات|ساهر)/,'cams_on'],[/(اخف|اخفي|طفي|شيل)\s*(الكاميرات|ساهر)/,'cams_off'],
@@ -2557,6 +2558,33 @@ wx:{html(){const[ll]=wxSpot(),P=WXX.d,T=WXT;
   {const[l0]=wxSpot(),k0=wxKey(l0);if(!WXC[k0]&&!(WXX.wk===k0&&Date.now()-WXX.wt<60000)){WXX.wk=k0;WXX.wt=Date.now();wxGet([l0]).then(r=>{if(view==='wx'&&r[0]){if(WXT==='now')paintWx();else render()}})}}
   if(WXT==='now'&&!wxLast)paintWx();ajLoad()}},
 
+pray:{html(){const[ll,where]=prSpot(),now=Date.now(),p=prayers(ll[0],ll[1],now),nx=prNext(ll,now),A=prCfg(),K=[21.422487,39.826206],qb=Math.round(brg(ll,K)),qd=hav(ll,K);
+  const rows=[['fajr','الفجر'],['sun','الشروق'],['dhuhr','الظهر'],['asr','العصر'],['maghrib','المغرب'],['isha','العشاء']];
+  return`<div class="v ajw prv">
+    <div class="thead"><div class="ttl2">🕌 أوقات الصلاة</div><button class="ib" id="prClose" aria-label="إغلاق">${ico('x')}</button></div>
+    <div class="wxplace"><span>📍 ${esc(where)}</span>${PRP?'<button class="btn sm" id="prMe">◎ موقعي</button>':''}<button class="btn sm" id="prOther">🗺️ مكان ثاني</button></div>
+    <div class="prnext"><small>الصلاة الجاية</small><b>${nx.n}</b><span class="num">${clock(nx.t)}</span><em id="prLeft">${prLeftTx(nx.t-now)}</em></div>
+    <div class="prlist">${rows.map(([k,n])=>{const t=p[k],past=t<now,cur=nx.k===k&&dayOf(nx.t)==='',on=!!A.on[k];
+      return`<div class="prrow${cur?' cur':''}${past?' past':''}"><b>${n}</b><span class="num">${clock(t)}</span><button class="prbell${on?' on':''}" data-al="${k}" aria-pressed="${on}" aria-label="منبه ${n}">${on?'🔔':'🔕'}</button></div>`}).join('')}</div>
+    <h3 class="sh">⏰ المنبه</h3>
+    <p class="sub">اضغط الجرس جنب أي صلاة عشان ينبهك. ينبهك قبل الأذان بـ:</p>
+    <div class="seg sset" id="prOff">${[0,5,10,15,30].map(m=>`<button type="button" data-v="${m}" class="${A.off===m?'on':''}" aria-pressed="${A.off===m}">${m?m+' د':'عند الأذان'}</button>`).join('')}</div>
+    <label class="tgl"><input type="checkbox" id="prVoice"${A.voice?' checked':''}> ينطق «حان وقت صلاة…» مع صوت التنبيه</label>
+    <div class="grid2"><button class="btn" id="prTest">🔊 جرّب المنبه</button><button class="btn" id="prIcs">📅 أضفه لتقويم جوالك</button></div>
+    <p class="sub"><b>مهم:</b> منبه التطبيق يشتغل والتطبيق مفتوح. عشان ينبهك حتى لو قفلت التطبيق أو الجوال، اضغط «أضفه لتقويم جوالك»: يضيف مواعيد ${Object.values(A.on).filter(Boolean).length?'الصلوات اللي فعّلتها':'الصلوات الخمس'} لـ 30 يوم بتنبيه، بحسب ${esc(where)}.</p>
+    <div class="ajbox">🕋 القبلة من ${esc(where)}: <b>${qb}°</b> (${bearing(ll,K)}) · تبعد ${esc(fmtD(qd))}</div>
+    <p class="src">الحساب على تقويم أم القرى (الفجر 18.5°، والعشاء بعد المغرب بساعة ونص، وفي رمضان ساعتين) ويتحسب على جوالك بدون نت. ممكن يختلف دقيقة أو دقيقتين عن تقويم المسجد.</p>
+  </div>`},
+ bind(){$('prClose').onclick=()=>setView('home');
+  $('prOther').onclick=()=>{const c=map.getCenter(),ll=[c.lat,c.lng];PRP={ll,n:nearName(ll)||'وسط الخريطة'};render();prPill()};
+  if($('prMe'))$('prMe').onclick=()=>{PRP=null;render();prPill()};
+  document.querySelectorAll('[data-al]').forEach(b=>b.onclick=()=>{const A=prCfg(),k=b.dataset.al;A.on[k]=!A.on[k];prSave(A);use('pr_alarm');if(A.on[k]){prUnlock();toast('🔔 بنبهك '+(A.off?'قبل '+PRN2[k]+' بـ '+A.off+' دقيقة':'وقت '+PRN2[k])+' والتطبيق مفتوح')}render()});
+  $('prOff').onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;const A=prCfg();A.off=+b.dataset.v;prSave(A);render()};
+  $('prVoice').onchange=e=>{const A=prCfg();A.voice=e.target.checked;prSave(A)};
+  $('prTest').onclick=()=>{prUnlock();prRing(prNext(prSpot()[0],Date.now()).k,true)};
+  $('prIcs').onclick=prIcs;
+  clearInterval(prTick.h);prTick.h=setInterval(prTick,1000)}},
+
 set:{html(){const t=themeGet(),bk=+LS.get('rafiq.bkAt','0'),seg=(id,cur,opts)=>`<div class="seg sset" id="${id}">${opts.map(([v,n])=>`<button type="button" data-v="${v}" class="${cur===v?'on':''}" aria-pressed="${cur===v}">${n}</button>`).join('')}</div>`;
   return`<div class="v sett">
     <div class="thead"><div class="ttl2">الإعدادات</div><button class="ib" id="stClose" aria-label="إغلاق">${ico('x')}</button></div>
@@ -3290,6 +3318,44 @@ async function permPaint(){const S={granted:['✅','مفعّل','ok'],denied:['�
   set('pmMic',await permState('microphone'));
   set('pmNot',typeof Notification==='undefined'?'':Notification.permission==='default'?'prompt':Notification.permission)}
 
+
+// ===== أوقات الصلاة: حسب موقعك، مع منبه داخل التطبيق وتصدير للتقويم =====
+let PRP=null;const PRN2={fajr:'الفجر',sun:'الشروق',dhuhr:'الظهر',asr:'العصر',maghrib:'المغرب',isha:'العشاء'};
+function prSpot(){if(PRP)return[PRP.ll,PRP.n];if(myPos)return[myPos,'موقعك'];const c=map.getCenter();return[[c.lat,c.lng],'وسط الخريطة']}
+function prNext(ll,now){const p=prayers(ll[0],ll[1],now);for(const k of['fajr','dhuhr','asr','maghrib','isha'])if(p[k]>now)return{k,n:PRN2[k],t:p[k]};return{k:'fajr',n:'الفجر',t:prayers(ll[0],ll[1],now+864e5).fajr}}
+const prLeftTx=ms=>{const s=Math.max(0,Math.floor(ms/1000)),h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return h?`باقي ${h} س ${m} د`:m>=1?`باقي ${m} د ${x} ث`:`باقي ${x} ثانية`};
+function prCfg(){const o=LSj('rafiq.pralarm',{});return{on:o.on&&typeof o.on==='object'?o.on:{},off:[0,5,10,15,30].includes(o.off)?o.off:0,voice:o.voice!==false,fired:o.fired&&typeof o.fired==='object'?o.fired:{}}}
+function prSave(A){LS.set('rafiq.pralarm',JSON.stringify(A))}
+function prTick(){if(view!=='pray'){clearInterval(prTick.h);return}const e=$('prLeft');if(!e)return;const[ll]=prSpot(),nx=prNext(ll,Date.now());if(nx.t-Date.now()<=0||e.dataset.k&&e.dataset.k!==nx.k){render();return}e.dataset.k=nx.k;e.textContent=prLeftTx(nx.t-Date.now())}
+let prAc=null;function prUnlock(){try{prAc=prAc||new(window.AudioContext||window.webkitAudioContext)();prAc.resume()}catch(e){}}
+function prChime(){try{prUnlock();const ac=prAc,t0=ac.currentTime;[[659,0],[784,.35],[988,.7],[784,1.25],[988,1.6],[1319,1.95]].forEach(([f,d])=>{const o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(0,t0+d);g.gain.linearRampToValueAtTime(.35,t0+d+.03);g.gain.exponentialRampToValueAtTime(.001,t0+d+.9);o.connect(g).connect(ac.destination);o.start(t0+d);o.stop(t0+d+1)})}catch(e){}}
+function prRing(k,test){const A=prCfg(),n=PRN2[k]||'الصلاة',msg=k==='sun'?'🌅 الشروق':A.off&&!test?`🕌 باقي ${A.off} دقيقة على ${n}`:`🕌 حان وقت صلاة ${n}`;
+  prChime();try{navigator.vibrate&&navigator.vibrate([400,200,400,200,600])}catch(e){}toast(msg+(test?' (تجربة)':''),8000);
+  if(A.voice)setTimeout(()=>{try{speak(msg.replace(/^\S+\s/,''))}catch(e){}},2200);
+  if(!test&&document.hidden&&'Notification' in window&&Notification.permission==='granted'){navigator.serviceWorker&&navigator.serviceWorker.ready.then(r=>r.showNotification('رفيق المشوار',{body:msg,tag:'pr-'+k,icon:'icon-192.png'})).catch(()=>{})}}
+function prCheck(){const A=prCfg();if(!Object.values(A.on).some(Boolean))return;const[ll]=prSpot(),now=Date.now(),p=prayers(ll[0],ll[1],now),day=new Date().toDateString();let ch=false;
+  for(const k of Object.keys(A.on)){if(!A.on[k]||!p[k])continue;const at=p[k]-A.off*60000,id=day+k;if(now>=at&&now-at<10*60000&&!A.fired[id]){A.fired[id]=1;ch=true;prRing(k)}}
+  if(ch){for(const id in A.fired)if(!id.startsWith(day))delete A.fired[id];prSave(A)}}
+setInterval(prCheck,15000);setTimeout(prCheck,4000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)prCheck()});
+function prIcs(){const A=prCfg(),[ll,where]=prSpot(),ks=Object.keys(PRN2).filter(k=>A.on[k]);const use5=ks.length?ks:['fajr','dhuhr','asr','maghrib','isha'];
+  const z=d=>d.toISOString().replace(/[-:]/g,'').replace(/\.\d+Z$/,'Z'),L0=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Rafiq Almishwar//Prayer//AR','CALSCALE:GREGORIAN','METHOD:PUBLISH','X-WR-CALNAME:أوقات الصلاة - رفيق'];
+  const now=Date.now();for(let i=0;i<30;i++){const p=prayers(ll[0],ll[1],now+i*864e5);for(const k of use5){const t=p[k];if(t<now)continue;
+    L0.push('BEGIN:VEVENT','UID:rafiq-'+k+'-'+t+'@rafiqalmishwar.com','DTSTAMP:'+z(new Date()),'DTSTART:'+z(new Date(t)),'DTEND:'+z(new Date(t+10*60000)),'SUMMARY:🕌 '+PRN2[k],'DESCRIPTION:حسب '+where+' - تقويم أم القرى','TRANSP:TRANSPARENT',
+      'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+(A.off?'باقي '+A.off+' دقيقة على '+PRN2[k]:'حان وقت صلاة '+PRN2[k]),'TRIGGER:'+(A.off?'-PT'+A.off+'M':'PT0M'),'END:VALARM','END:VEVENT')}}
+  L0.push('END:VCALENDAR');const fn='Rafiq prayer times.ics',blob=new Blob([L0.join('\r\n')],{type:'text/calendar'});use('pr_ics');
+  (async()=>{try{const fl=new File([blob],fn,{type:'text/calendar'});if(isPhone&&navigator.canShare&&navigator.canShare({files:[fl]})){await navigator.share({files:[fl],title:'أوقات الصلاة'});return}}catch(e){if(e&&e.name==='AbortError')return}
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=fn;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},5000);toast('📅 افتح الملف وأضفه للتقويم، وكل صلاة بتنبهك')})()}
+// شارة الصلاة الجاية فوق الخريطة، جنب شارة الطقس
+function prPill(){const b=$('mPr');if(!b)return;const[ll]=prSpot(),nx=prNext(ll,Date.now()),ms=nx.t-Date.now(),A=prCfg(),bell=A.on[nx.k]?'🔔':'';
+  b.innerHTML=`<i>🕌</i><b>${nx.n} ${clock(nx.t).replace(/\s?[صم]$/,'')}</b>${ms<3600000?`<small class="prs">${Math.max(1,Math.ceil(ms/60000))} د</small>`:''}${bell}`;b.hidden=false;prPlace()}
+function prPlace(){const b=$('mPr'),w=$('mWx');if(!b||b.hidden)return;['left','right','top','inset-inline-end','inset-inline-start'].forEach(k=>b.style.removeProperty(k));
+  const W=w&&!w.hidden&&getComputedStyle(w).display!=='none'?w.getBoundingClientRect():null;if(W&&W.width){b.style.setProperty('top',W.top+'px','important');b.style.setProperty('left',(W.right+8)+'px','important');b.style.setProperty('right','auto','important')}
+  // ما نخليها فوق زر ثاني: إذا تداخلت ننزلها سطر
+  for(let n=0;n<4;n++){const r=b.getBoundingClientRect();if(!r.width)return;let hit=null;for(const o of document.querySelectorAll('#hamb,.fabs,#lux,#mWx,.top')){if(o===b)continue;const s=getComputedStyle(o);if(s.display==='none'||s.visibility==='hidden'||o.hidden)continue;const q=o.getBoundingClientRect();if(q.width&&r.left<q.right&&r.right>q.left&&r.top<q.bottom&&r.bottom>q.top){hit=q;break}}
+    if(!hit)return;b.style.setProperty('top',(hit.bottom+8)+'px','important')}}
+$('mPr').onclick=()=>{use('pr_pill');setView('pray',true)};
+try{const mo=new MutationObserver(()=>setTimeout(prPlace,60));mo.observe($('mWx'),{attributes:true,childList:true,subtree:true});setTimeout(()=>{const h=$('hamb');if(h)mo.observe(h,{attributes:true,attributeFilter:['style']})},1500)}catch(e){}
+setInterval(prPill,30000);setTimeout(prPill,1200);setTimeout(prPill,3500);addEventListener('resize',()=>setTimeout(prPlace,150));
 // ===== شريط التنقل تحت =====
 const TABS=[['bsl','🧭','البوصلة'],['plc','📍','الأماكن'],['home','🗺️','الخريطة'],['wx','⛅','الأجواء'],['barr','🌱','البر']];
 (function(){const n=document.createElement('nav');n.id='tabs';n.setAttribute('aria-label','التنقل');
@@ -4584,6 +4650,11 @@ body.redm::after{content:"";position:fixed;left:0;right:0;top:0;bottom:calc(-1 *
 .fyr span,.fqr span{font-size:12.5px;color:var(--mut)}.fyr span:nth-child(2){text-align:end}.fyr .fyg,.fqr .fyg{grid-column:auto}.fyg.good{color:#4caf6a!important;font-weight:700}.fyg.mid{color:#c9a23a!important;font-weight:700}.fyg.dry{color:#b98a55!important}
 .fyr .fyg{grid-column:1/3}.fqr>span:not(.fyg){grid-column:1/3}.fqbar{height:6px;border-radius:3px;background:var(--line);position:relative;overflow:hidden}.fqbar u{position:absolute;top:0;bottom:0;right:0;background:linear-gradient(90deg,#2f6fd0,#6fb3e3);border-radius:3px}
 #brNdvi{margin-top:10px}
+/* الصلاة */
+.prnext{text-align:center;border:1px solid #D4A64A;border-radius:18px;padding:12px;margin:6px 0 10px;background:rgba(212,166,74,.1)}.prnext small{display:block;color:var(--mut)}.prnext b{font-size:24px;display:block}.prnext .num{font-size:20px;font-weight:800}.prnext em{display:block;font-style:normal;color:#C08A2E;font-weight:700;margin-top:2px}
+.prlist{display:grid;gap:4px}.prrow{display:grid;grid-template-columns:1fr auto 44px;align-items:center;gap:8px;padding:6px 10px;border:1px solid var(--line);border-radius:12px}.prrow b{font-size:15px}.prrow .num{font-weight:700}
+.prrow.cur{border-color:#D4A64A;background:rgba(212,166,74,.14)}.prrow.past{opacity:.6}.prbell{width:40px;height:36px;border-radius:10px;border:1px solid var(--line);background:none;font-size:17px;cursor:pointer}.prbell.on{border-color:#D4A64A;background:rgba(212,166,74,.2)}
+#mPr .prs{display:inline!important;font-size:11.5px;color:#C08A2E;font-weight:800;margin-inline-start:2px}.ajpr{cursor:pointer}
 /* الإعدادات */
 .sett .sh{margin:16px 0 8px;font-size:15.5px;font-weight:800}
 .sset{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px}
