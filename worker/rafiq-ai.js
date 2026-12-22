@@ -5,7 +5,7 @@
 // مفتاح GIS Cloud يُحفظ كـ Secret باسم GISCLOUD_API_KEY
 // الإصدار 4: POST /gis يضيف بلاغ كاميرا أو نقطة تفتيش من التطبيق إلى الطبقة نفسها
 // الإصدار 5: GET /vapid و POST /push لإشعارات دعوات الطلعة (مجموعتي)
-// الإصدار 6: حد يومي 30 سؤال لكل جوال (التطبيق نفسه يوقف عند 25)
+// الإصدار 6: حد يومي 120 سؤال لكل جوال (التطبيق نفسه يوقف عند 100)
 
 const ALLOWED = ['https://rafiqalmishwar.com', 'https://www.rafiqalmishwar.com'];
 const MODEL = 'claude-haiku-5-5';
@@ -14,7 +14,7 @@ const MAX_BODY = 200_000;          // أقصى حجم للطلب بالبايت
 const PER_MIN = 20;                // أقصى عدد طلبات لكل جهاز في الدقيقة
 const hits = new Map();
 const daily = new Map(); // عدّاد الأسئلة اليومية لكل جوال
-const PER_DAY = 30;
+const PER_DAY = 120;
 const GIS_LAYER = 8255667;          // طبقة «الكاميرات ونقاط التفتيش» في GIS Cloud
 const GIS_TTL = 300;                // تخزين مؤقت 5 دقائق
 

@@ -1550,7 +1550,7 @@ function aiErrText(e){const m=String(e&&e.message||e);try{errLog('ai',m)}catch(_
   if(/^HTTP 5/.test(m))return 'خادم رفيق تعطّل لحظياً، جرّب مرة ثانية.';
   return 'ما قدرت أكمل هالطلب ('+m.slice(0,80)+'). جرّب تكتبه بشكل أبسط.'}
 // ===== الحد اليومي لرفيق: يحمي الفاتورة، والمزايا الثانية تشتغل عادي =====
-const RQ={max:25,dev:(()=>{let d=LS.get('rafiq.anon','');if(!/^[a-z0-9]{12}$/.test(d)){const A='abcdefghijkmnpqrstuvwxyz23456789',b=crypto.getRandomValues(new Uint8Array(12));d='';for(const x of b)d+=A[x%A.length];LS.set('rafiq.anon',d)}return d})()};
+const RQ={max:100,dev:(()=>{let d=LS.get('rafiq.anon','');if(!/^[a-z0-9]{12}$/.test(d)){const A='abcdefghijkmnpqrstuvwxyz23456789',b=crypto.getRandomValues(new Uint8Array(12));d='';for(const x of b)d+=A[x%A.length];LS.set('rafiq.anon',d)}return d})()};
 const rqDay=()=>{const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
 function rqGet(){const o=LSj('rafiq.rq',{});return o.d===rqDay()?o:{d:rqDay(),n:0}}
 function rqLeft(){return Math.max(0,RQ.max-rqGet().n)}
@@ -1558,7 +1558,7 @@ function rqUse(){const o=rqGet();o.n++;LS.set('rafiq.rq',JSON.stringify(o));retu
 const RQ_DONE='خلصت أسئلتك لرفيق اليوم ('+RQ.max+' سؤال). ترجع بكرة إن شاء الله. باقي التطبيق كله شغّال: الخرائط، والطلعة مع الربع، واللاسلكي، والبوصلة.';
 async function aiAsk(q){if(ai.busy)return;
   if(!rqLeft()){window.unMin&&unMin($('res'));ai.thread.push({r:'u',t:q},{r:'a',t:RQ_DONE});$('q').value='';aiPaint();use('ai_limit');return}
-  rqUse();use('ai');if(rqLeft()===3)setTimeout(()=>toast('باقي لك 3 أسئلة لرفيق اليوم'),1500);window.unMin&&unMin($('res'));ai.busy=true;ai.place=null;dirTok++;askLayer.clearLayers();ai.thread.push({r:'u',t:q});
+  rqUse();use('ai');if(rqLeft()===5)setTimeout(()=>toast('باقي لك 5 أسئلة لرفيق اليوم'),1500);window.unMin&&unMin($('res'));ai.busy=true;ai.place=null;dirTok++;askLayer.clearLayers();ai.thread.push({r:'u',t:q});
   const base=ai.conv.length;ai.conv.push({role:'user',content:q});$('q').value='';$('q').placeholder='اسأل رفيق سؤال ثاني…';aiPaint();let fresh=false,tries=0;
   // طلب واحد مع إعادة محاولة تلقائية للأعطال المؤقتة (الشبكة، الخادم مشغول)
   const call=async()=>{for(;;){let r;try{r=await fetch(AI_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:ai.conv,tools:aiDefs(),dev:RQ.dev})})}catch(e){if(tries++<2){await new Promise(z=>setTimeout(z,1500*tries));continue}throw new Error('net')}
