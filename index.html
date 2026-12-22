@@ -1550,7 +1550,9 @@ function aiErrText(e){const m=String(e&&e.message||e);try{errLog('ai',m)}catch(_
   if(/^HTTP 5/.test(m))return 'خادم رفيق تعطّل لحظياً، جرّب مرة ثانية.';
   return 'ما قدرت أكمل هالطلب ('+m.slice(0,80)+'). جرّب تكتبه بشكل أبسط.'}
 // ===== الحد اليومي لرفيق: يحمي الفاتورة، والمزايا الثانية تشتغل عادي =====
-const RQ={max:100,dev:(()=>{let d=LS.get('rafiq.anon','');if(!/^[a-z0-9]{12}$/.test(d)){const A='abcdefghijkmnpqrstuvwxyz23456789',b=crypto.getRandomValues(new Uint8Array(12));d='';for(const x of b)d+=A[x%A.length];LS.set('rafiq.anon',d)}return d})()};
+// جوال صاحب التطبيق: يفتح الرابط الخاص مرة وحدة وينشال عنه حد التطبيق (حد الخادم الاحتياطي يبقى)
+if(/[#&]owner=r4f1q-7k2m/.test(location.hash)){try{localStorage.setItem('rafiq.owner','1');history.replaceState(null,'',location.pathname)}catch(e){}setTimeout(()=>{try{toast('👑 هذا جوال صاحب التطبيق: بدون حد يومي لرفيق',6000)}catch(e){}},1500)}
+const RQ={max:localStorage.getItem('rafiq.owner')==='1'?100000:50,dev:(()=>{let d=LS.get('rafiq.anon','');if(!/^[a-z0-9]{12}$/.test(d)){const A='abcdefghijkmnpqrstuvwxyz23456789',b=crypto.getRandomValues(new Uint8Array(12));d='';for(const x of b)d+=A[x%A.length];LS.set('rafiq.anon',d)}return d})()};
 const rqDay=()=>{const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
 function rqGet(){const o=LSj('rafiq.rq',{});return o.d===rqDay()?o:{d:rqDay(),n:0}}
 function rqLeft(){return Math.max(0,RQ.max-rqGet().n)}
