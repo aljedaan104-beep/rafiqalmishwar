@@ -4,6 +4,7 @@
 // الإصدار 3: أضيف مسار /gis يقرأ طبقة الكاميرات ونقاط التفتيش من GIS Cloud
 // مفتاح GIS Cloud يُحفظ كـ Secret باسم GISCLOUD_API_KEY
 // الإصدار 4: POST /gis يضيف بلاغ كاميرا أو نقطة تفتيش من التطبيق إلى الطبقة نفسها
+// الإصدار 5: GET /vapid و POST /push لإشعارات دعوات الطلعة (مجموعتي)
 
 const ALLOWED = ['https://rafiqalmishwar.com', 'https://www.rafiqalmishwar.com'];
 const MODEL = 'claude-haiku-5-5';
@@ -110,12 +111,85 @@ function cors(origin) {
 const json = (obj, status, origin) =>
   new Response(JSON.stringify(obj), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', ...cors(origin) } });
 
+
+// ===== الإصدار 5: إشعارات «مجموعتي» (Web Push) =====
+// دعوة الطلعة توصل كإشعار للجوال حتى لو التطبيق مقفول. الخادم ما يحفظ أي شي:
+// اشتراك المستلم يرسله تطبيق المرسل مع كل طلب، والرسالة مشفّرة للمستلم (RFC 8291).
+// مفتاح VAPID يُشتق من سرّ VAPID_SEED (أو من مفتاح Anthropic إذا ما فيه) فما يحتاج سرّ جديد.
+const PUSH_HOSTS = [/^fcm\.googleapis\.com$/, /^([a-z0-9-]+\.)*push\.services\.mozilla\.com$/, /^web\.push\.apple\.com$/, /^([a-z0-9-]+\.)*notify\.windows\.com$/];
+const b64u = (b) => { let s = ''; for (const x of new Uint8Array(b)) s += String.fromCharCode(x); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+const ub64 = (s) => { s = String(s).replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; return Uint8Array.from(atob(s), (c) => c.charCodeAt(0)); };
+const cat = (...a) => { const o = new Uint8Array(a.reduce((n, x) => n + x.length, 0)); let i = 0; for (const x of a) { o.set(x, i); i += x.length; } return o; };
+const tx = new TextEncoder();
+async function hmac(key, data) { const k = await crypto.subtle.importKey('raw', key, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']); return new Uint8Array(await crypto.subtle.sign('HMAC', k, data)); }
+// منحنى P-256: نحسب المفتاح العام من الخاص (WebCrypto يحتاج الاثنين)
+const P = 0xffffffff00000001000000000000000000000000ffffffffffffffffffffffffn, N = 0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551n;
+const G = [0x6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296n, 0x4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5n];
+const md = (a) => ((a % P) + P) % P;
+const inv = (a) => { let r = 1n, b = md(a), e = P - 2n; while (e) { if (e & 1n) r = r * b % P; b = b * b % P; e >>= 1n; } return r; };
+function padd(p, q) { if (!p) return q; if (!q) return p; if (p[0] === q[0] && md(p[1] + q[1]) === 0n) return null;
+  const l = p[0] === q[0] && p[1] === q[1] ? md(3n * p[0] * p[0] - 3n) * inv(2n * p[1]) % P : md(q[1] - p[1]) * inv(q[0] - p[0]) % P;
+  const x = md(l * l - p[0] - q[0]); return [x, md(l * (p[0] - x) - p[1])]; }
+function pmul(k) { let r = null, a = G; while (k) { if (k & 1n) r = padd(r, a); a = padd(a, a); k >>= 1n; } return r; }
+const big2b = (n) => { const o = new Uint8Array(32); for (let i = 31; i >= 0; i--) { o[i] = Number(n & 255n); n >>= 8n; } return o; };
+let VAPID = null;
+async function vapid(env) {
+  if (VAPID) return VAPID;
+  const seed = env.VAPID_SEED || env.ANTHROPIC_API_KEY; if (!seed) throw new Error('no seed');
+  const h = await hmac(tx.encode('rafiq-vapid-v1'), tx.encode(seed));
+  let d = 0n; for (const x of h) d = (d << 8n) | BigInt(x); d = d % (N - 1n) + 1n;
+  const [x, y] = pmul(d), db = big2b(d), xb = big2b(x), yb = big2b(y);
+  const key = await crypto.subtle.importKey('jwk', { kty: 'EC', crv: 'P-256', d: b64u(db), x: b64u(xb), y: b64u(yb), ext: true }, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+  VAPID = { key, pub: b64u(cat(new Uint8Array([4]), xb, yb)) }; return VAPID;
+}
+async function vapidJwt(env, aud) {
+  const v = await vapid(env);
+  const enc = (o) => b64u(tx.encode(JSON.stringify(o)));
+  const unsigned = enc({ typ: 'JWT', alg: 'ES256' }) + '.' + enc({ aud, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: 'https://rafiqalmishwar.com' });
+  const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, v.key, tx.encode(unsigned));
+  return { jwt: unsigned + '.' + b64u(sig), pub: v.pub };
+}
+// تشفير الرسالة للمستلم (aes128gcm)
+async function pushEncrypt(uaPub, auth, plain) {
+  const as = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+  const asPub = new Uint8Array(await crypto.subtle.exportKey('raw', as.publicKey));
+  const ua = await crypto.subtle.importKey('raw', uaPub, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+  const ecdh = new Uint8Array(await crypto.subtle.deriveBits({ name: 'ECDH', public: ua }, as.privateKey, 256));
+  const prkKey = await hmac(auth, ecdh);
+  const ikm = await hmac(prkKey, cat(tx.encode('WebPush: info\0'), uaPub, asPub, new Uint8Array([1])));
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const prk = await hmac(salt, ikm);
+  const cek = (await hmac(prk, cat(tx.encode('Content-Encoding: aes128gcm\0'), new Uint8Array([1])))).slice(0, 16);
+  const nonce = (await hmac(prk, cat(tx.encode('Content-Encoding: nonce\0'), new Uint8Array([1])))).slice(0, 12);
+  const k = await crypto.subtle.importKey('raw', cek, 'AES-GCM', false, ['encrypt']);
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: nonce }, k, cat(plain, new Uint8Array([2]))));
+  return cat(salt, new Uint8Array([0, 0, 16, 0]), new Uint8Array([asPub.length]), asPub, ct);
+}
+async function pushSend(req, env, origin) {
+  let body; try { body = JSON.parse(await req.text()); } catch { return json({ error: 'json' }, 400, origin); }
+  const sub = body && body.sub, m = body && body.msg;
+  let ep; try { ep = new URL(sub.endpoint); } catch { return json({ error: 'endpoint' }, 400, origin); }
+  if (ep.protocol !== 'https:' || !PUSH_HOSTS.some((r) => r.test(ep.hostname))) return json({ error: 'endpoint' }, 400, origin);
+  let uaPub, auth; try { uaPub = ub64(sub.keys.p256dh); auth = ub64(sub.keys.auth); } catch { return json({ error: 'keys' }, 400, origin); }
+  if (uaPub.length !== 65 || auth.length !== 16) return json({ error: 'keys' }, 400, origin);
+  // الرسالة: عنوان ونص ورابط من موقعنا بس
+  const t = String((m && m.t) || 'رفيق المشوار').slice(0, 80), b = String((m && m.b) || '').slice(0, 240), u = String((m && m.u) || '');
+  if (!/^https:\/\/(www\.)?rafiqalmishwar\.com\/[^\s]*$/.test(u) || u.length > 600) return json({ error: 'url' }, 400, origin);
+  const payload = tx.encode(JSON.stringify({ t, b, u, k: String((m && m.k) || 'inv').slice(0, 12) }));
+  try {
+    const { jwt, pub } = await vapidJwt(env, ep.origin);
+    const r = await fetch(ep.href, { method: 'POST', headers: { Authorization: `vapid t=${jwt}, k=${pub}`, 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: '86400', Urgency: 'high' }, body: await pushEncrypt(uaPub, auth, payload) });
+    return json({ ok: r.ok, status: r.status, gone: r.status === 404 || r.status === 410 }, 200, origin);
+  } catch (e) { return json({ error: 'push', message: String(e && e.message || e).slice(0, 120) }, 502, origin); }
+}
+
 export default {
   async fetch(req, env, ctx) {
     const origin = req.headers.get('Origin') || '';
     if (!ALLOWED.includes(origin)) return new Response('forbidden', { status: 403 });
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(origin) });
     if (new URL(req.url).pathname === '/gis') return req.method === 'GET' ? gis(env, origin, ctx) : gisAdd(req, env, origin);
+    if (new URL(req.url).pathname === '/vapid') { try { return json({ key: (await vapid(env)).pub }, 200, origin); } catch { return json({ error: 'vapid' }, 500, origin); } }
     if (req.method !== 'POST') return json({ error: 'method' }, 405, origin);
 
     // حد بسيط لكل جهاز في الدقيقة
@@ -125,6 +199,7 @@ export default {
     if (h && h.m === min) { if (++h.n > PER_MIN) return json({ error: 'rate' }, 429, origin); }
     else hits.set(ip, { m: min, n: 1 });
     if (hits.size > 5000) hits.clear();
+    if (new URL(req.url).pathname === '/push') return pushSend(req, env, origin);
 
     const raw = await req.text();
     if (raw.length > MAX_BODY) return json({ error: 'size' }, 413, origin);

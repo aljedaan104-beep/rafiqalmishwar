@@ -1,5 +1,5 @@
 // رفيق المشوار: يشغّل الصفحة والخرائط المحفوظة بدون إنترنت
-const APP='rafiq-app-v2',TILES='rafiq-tiles-v1';
+const APP='rafiq-app-v3',TILES='rafiq-tiles-v1';
 const PRE=['./','icon-192.png','icon-512.png','manifest.webmanifest','apple-touch-icon.png',
   'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css',
   'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js',
@@ -17,3 +17,11 @@ self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET')return;c
   // no-cache: نتحقق من الخادم كل مرة عشان التحديثات تنزل على طول
   e.respondWith((mine?fetch(r.url,{cache:'no-cache',credentials:'same-origin'}):fetch(r)).then(res=>{if(res&&(res.ok||res.type==='opaque')){const cp=res.clone();caches.open(APP).then(c=>c.put(mine&&u.pathname==='/index.html'?'./':r,cp))}return res})
     .catch(()=>caches.open(APP).then(c=>c.match(r,{ignoreSearch:mine}).then(m=>m||(mine&&r.mode==='navigate'?c.match('./'):null))).then(m=>m||Response.error())))});
+
+// إشعارات «مجموعتي»: دعوة الطلعة توصل حتى لو التطبيق مقفول، وضغطها يفتح رابط الرحلة
+self.addEventListener('push',e=>{let d={};try{d=e.data?e.data.json():{}}catch(_){d={b:e.data?e.data.text():''}}
+  e.waitUntil(self.registration.showNotification(d.t||'رفيق المشوار',{body:d.b||'',icon:'icon-192.png',badge:'icon-192.png',dir:'rtl',lang:'ar',tag:'rafiq-'+(d.k||'inv'),renotify:true,requireInteraction:true,vibrate:[120,80,120],data:{u:d.u||'./'}}))});
+self.addEventListener('notificationclick',e=>{e.notification.close();let u=(e.notification.data&&e.notification.data.u)||'./';
+  try{const x=new URL(u,self.location.origin);if(x.origin!==self.location.origin)u='./';else{x.searchParams.set('n',Date.now());u=x.href}}catch(_){u='./'}
+  e.waitUntil(self.clients.matchAll({type:'window',includeUncontrolled:true}).then(cs=>{const c=cs.find(c=>new URL(c.url).origin===self.location.origin);
+    if(c&&c.navigate)return c.navigate(u).then(w=>(w||c).focus()).catch(()=>self.clients.openWindow(u));return self.clients.openWindow(u)}))});

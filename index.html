@@ -1636,6 +1636,8 @@ function voiceInvParse(n){const m=n.match(/(?:ارسل|ابعث|ادع|ادعي|
   if(!m||/^(ي|نا)(\s|$)/.test(m[1]))return null;const names=m[1].replace(/^(كل من|كلا من)\s+/,'').split(/\s+و\s*|\s+ثم\s+/).map(x=>x.replace(/^(الي|ل\s)\s*/,'').trim()).filter(x=>x&&x.length<=24&&!/^(الربع|الكل|الجميع)$/.test(x)&&!(typeof cityHit==='function'&&(cityHit(x)||cityHit('ال'+x))));return names.length?names:null}
 function voiceCmd(t){const n=normAr(t);if(!n)return false;
   if(/(كلم|نادي|ارسل\s*(رساله\s*)?(صوتيه\s*)?(لل|ل|الي\s*ال)|رساله\s*(صوتيه\s*)?(لل|ل))\s*ربع|(ابي|ابغي)\s*اكلم\s*الربع/.test(n))return runAction('wt_talk');
+  {const ga=n.match(/^(?:ابي\s*|ابغي\s*)?(?:اضف|ضيف|اضيف|دخل)\s+(.+?)\s+(?:لل|ل|الي\s*ال|في\s*ال)?مجموعه(?:ي|تي)?$/);if(ga){grpAdd(ga[1]);speak('جهّزت رابط المجموعة ل'+ga[1]);return true}}
+  if(/^(افتح|وريني|اعرض)\s*(ال)?مجموع(ه|تي)/.test(n)){setView('grp',true);return true}
   if(/(طفي|وقف|اوقف|اقفل|الغ|سكر)\s*(الوضع\s*)?(الصوتي|الاستماع)/.test(n))return runAction('vm_off');if(/(شغل|فعل|افتح)\s*(الوضع\s*)?(الصوتي|الاستماع)/.test(n))return runAction('vm_on');
   {const sv=n.match(/^(?:احفظ|سجل|خزن)\s*(?:رقم|جوال)\s+(.+?)\s+([\d٠-٩\s+]{9,})$/);if(sv){const ok=crewSave(sv[1],sv[2]);toast(ok?'📇 حفظت رقم '+sv[1]:'ما فهمت الرقم، قله مرة ثانية');speak(ok?'حفظت رقم '+sv[1]:'ما فهمت الرقم');return true}}
   {const nm=voiceInvParse(n);if(nm){voiceInvite(nm);return true}}
@@ -1673,7 +1675,8 @@ function vmDo(said){toast('🎙 «'+said+'»',2500);if(!voiceCmd(said)){ai.voice
 const QH='rafiq.qhist';const qhGet=()=>{try{const v=JSON.parse(localStorage.getItem(QH)||'[]');return Array.isArray(v)?v.filter(x=>typeof x==='string'):[]}catch(e){return[]}};
 function qhAdd(q){try{const l=[q,...qhGet().filter(x=>x!==q)].slice(0,8);localStorage.setItem(QH,JSON.stringify(l))}catch(e){}}
 function qhClear(){try{localStorage.removeItem(QH)}catch(e){}}
-$('fSearch').onsubmit=async e=>{e.preventDefault();const q=$('q').value.trim();if(!q)return;qhAdd(q);if(AI_URL&&!e.target.dataset.noai){aiAsk(q);return}delete e.target.dataset.noai;if(await smartAsk(q))return;const R=$('res');R.hidden=false;R.innerHTML='<p>جاري البحث…</p>';
+$('fSearch').onsubmit=async e=>{e.preventDefault();const q=$('q').value.trim();if(!q)return;
+  {const lk=q.match(/#(?:g|c)=[A-Za-z0-9_.-]+/);if(lk&&/rafiqalmishwar\.com|^#/.test(q)){$('q').value='';location.hash=lk[0];location.reload();return}}qhAdd(q);if(AI_URL&&!e.target.dataset.noai){aiAsk(q);return}delete e.target.dataset.noai;if(await smartAsk(q))return;const R=$('res');R.hidden=false;R.innerHTML='<p>جاري البحث…</p>';
   const norm=s=>s.replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي');const nq=norm(q);
   const local=namesIdx.filter(x=>norm(x.n).includes(nq)).slice(0,6).map(x=>({n:x.n,lat:x.lat,lng:x.lng,d:KIND[x.k]+' · قريب'}));
   let web=[];try{const c=map.getCenter();const j=await(await nomFetch(`https://nominatim.openstreetmap.org/search?format=json&limit=8&accept-language=ar&q=${encodeURIComponent(q)}&viewbox=${c.lng-2},${c.lat+2},${c.lng+2},${c.lat-2}`)).json();
@@ -1808,8 +1811,8 @@ const impPriv=j=>crypto.subtle.importKey('jwk',j,ECDH,false,['deriveKey']);
 const pairKey=(priv,pub)=>crypto.subtle.deriveKey({name:'ECDH',public:pub},priv,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
 async function fpOf(j){const h=new Uint8Array(await crypto.subtle.digest('SHA-256',te.encode(j.x+'.'+j.y)));return b64u(h.slice(0,12))}
 // رابط الدعوة: يصنعه مدير الرحلة بس، وكل رابط لشخص واحد (لو انتقل لغيره ينرفض تلقائياً)
-function newInvite(){const c=rnd(10);live.inv.set(c,{t:Date.now(),by:''});saveTrip();return c}
-const inviteUrl=()=>location.origin+location.pathname+'#g='+live.room+'.'+live.keyStr+'.'+live.fp+'.'+newInvite();
+function newInvite(f){const c=rnd(10);live.inv.set(c,f?{t:Date.now(),by:'',f}:{t:Date.now(),by:''});saveTrip();return c}
+const inviteUrl=(f)=>location.origin+location.pathname+'#g='+live.room+'.'+live.keyStr+'.'+live.fp+'.'+newInvite(f);
 const inviteMsg=(u)=>`${myName()||'ربعك'} يدعوك لرحلة «${live.title||'طلعة'}»${live.dest?' · الوجهة: '+live.dest.n:''}\nافتح الرابط واطلب الانضمام، ولما أوافق بتشوف مواقعنا على الخريطة مباشرة:\n${u||inviteUrl()}`;
 // ===== دعوة الربع بالصوت: دفتر أرقام الربع + قائمة إرسال (ضغطة وحدة لكل شخص) =====
 let crew=LSj('rafiq.crew',[]);if(!Array.isArray(crew))crew=[];
@@ -1819,13 +1822,60 @@ const normPh=p=>{let d=String(p||'').replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩
 const crewFind=n=>{const k=normAr(n);if(!k)return null;return crew.find(c=>normAr(c.n)===k)||crew.find(c=>{const a=normAr(c.n);return a.length>2&&k.length>2&&(a.includes(k)||k.includes(a))})||null};
 function crewSave(n,p){const ph=normPh(p);n=String(n||'').trim().slice(0,24);if(!n||!ph)return false;const c=crew.find(x=>normAr(x.n)===normAr(n));if(c)c.p=ph;else crew.unshift({n,p:ph});saveCrew();return true}
 const invq={list:[],next:''};
+// ===== مجموعتي: أسماء يوصلها رابط الطلعة إشعار فوري على جوالها =====
+// تضيف الشخص مرة وحدة برابط «انضم لمجموعتي»، يفتحه ويوافق على الإشعارات، فيوصلك اشتراكه مشفّر.
+// بعدها أي دعوة طلعة له توصله إشعار، ولما يضغطه يدخل الرحلة على طول بدون انتظار موافقتك.
+const GRP={key:LS.get('rafiq.gkey',''),cli:null,t:0};
+const pushOK=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+const grpTopic=(o,j)=>'rafiq/c1/'+o+'/j/'+(j||'+');
+async function grpMq(){if(GRP.cli&&GRP.cli.connected)return GRP.cli;
+  if(!window.mqtt)await loadJS('https://cdn.jsdelivr.net/npm/mqtt@5.15.2/dist/mqtt.min.js');const M=window.mqtt.connect?window.mqtt:window.mqtt.default;
+  for(const u of BROKERS){const c=await new Promise(res=>{const cli=M.connect(u,{clientId:'rafiqg_'+myId+'_'+rnd(4),clean:true,keepalive:30,reconnectPeriod:5000,connectTimeout:9000});
+      const tm=setTimeout(()=>{try{cli.end(true)}catch(e){}res(null)},10000);cli.once('connect',()=>{clearTimeout(tm);res(cli)});cli.on('error',()=>{})});if(c){GRP.cli=c;return c}}
+  throw new Error('mqtt')}
+function grpLink(){if(!GRP.key){GRP.key=b64u(crypto.getRandomValues(new Uint8Array(16)));LS.set('rafiq.gkey',GRP.key)}
+  return location.origin+location.pathname+'#c='+myId+'.'+GRP.key+'.'+b64u(te.encode((myName()||'').slice(0,24)))}
+const grpMsg=()=>`${myName()||'ربعك'} يبي يضيفك لمجموعته في «رفيق المشوار»، عشان توصلك دعوات طلعاته بإشعار على طول.\nافتح الرابط واضغط «وافق»:\n${grpLink()}`;
+async function grpAdd(name){const c=name?crewFind(name):null;const msg=grpMsg();if(!myName()){toast('اكتب اسمك أول عشان يعرفونك');}
+  if(c&&c.p){const u=(isPhone?'whatsapp://send?phone=':'https://wa.me/')+c.p+(isPhone?'&text=':'?text=')+encodeURIComponent(msg);if(isPhone)location.href=u;else{const w=window.open(u,'_blank','noopener');if(!w)copy(msg)}}
+  else await shareText('رفيق المشوار',msg);grpSync()}
+// صاحب المجموعة: يستقبل طلبات الانضمام المحفوظة عند الوسيط ويمسحها بعد ما يقراها
+var grpSync=async function(){if(!GRP.key||document.hidden)return;try{const cli=await grpMq();if(GRP.sub)return;GRP.sub=1;const k=await impAes(GRP.key);
+    cli.on('message',async(t,buf)=>{const str=buf.toString();if(!str||!t.startsWith('rafiq/c1/'+myId+'/j/'))return;const jid=t.split('/').pop();
+      try{const d=await aesD(k,str);if(!d||d.id!==jid)return;const n=String(d.n||'').trim().slice(0,24)||'بدون اسم';
+        const s=d.s&&typeof d.s.endpoint==='string'&&d.s.keys?{endpoint:d.s.endpoint,keys:{p256dh:String(d.s.keys.p256dh),auth:String(d.s.keys.auth)}}:null;
+        let c=crew.find(x=>x.id===jid)||crew.find(x=>normAr(x.n)===normAr(n));if(!c){c={n,p:''};crew.unshift(c)}c.id=jid;if(s)c.s=s;else delete c.s;c.t=Date.now();saveCrew();
+        cli.publish(t,'',{retain:true,qos:1});toast('🔔 '+c.n+' انضم لمجموعتك'+(s?'، وتوصله دعواتك بإشعار':' (بدون إشعارات)'),6000);if(view==='grp')render()}catch(e){}});
+    cli.subscribe(grpTopic(myId),{qos:1})}catch(e){GRP.sub=0}}
+document.addEventListener('visibilitychange',()=>{if(document.hidden){GRP.sub=0;if(GRP.cli){try{GRP.cli.end(true)}catch(e){}GRP.cli=null}}else if(GRP.key)setTimeout(grpSync,600)});
+setTimeout(()=>{if(GRP.key)grpSync()},2500);
+async function grpPush(c,msg){try{const r=await fetch(AI_URL+'/push',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sub:c.s,msg})});const j=await r.json();
+    if(j.gone){delete c.s;saveCrew()}return !!j.ok}catch(e){return false}}
+// المستلم: يفعّل الإشعارات على جواله
+var pushEnable=async function(){if(!pushOK())return false;try{
+    if(Notification.permission!=='granted'&&await Notification.requestPermission()!=='granted')return false;
+    const reg=await navigator.serviceWorker.ready;let vk=LS.get('rafiq.vapid','');if(!vk){vk=(await(await fetch(AI_URL+'/vapid')).json()).key;LS.set('rafiq.vapid',vk)}
+    let sb=await reg.pushManager.getSubscription();
+    if(sb&&sb.options&&sb.options.applicationServerKey&&b64u(new Uint8Array(sb.options.applicationServerKey))!==vk){await sb.unsubscribe();sb=null}
+    if(!sb)sb=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:ub64(vk)});
+    const j=sb.toJSON();LS.set('rafiq.psub',JSON.stringify({endpoint:j.endpoint,keys:j.keys}));return true}catch(e){try{errLog('push',String(e&&e.message||e))}catch(_){}return false}}
+const gjoin={o:'',k:'',n:''};
+async function grpJoin(withPush){const nm=($('gjName')&&$('gjName').value.trim())||myName();if(!nm){toast('اكتب اسمك عشان يعرفك');return}LS.set('rafiq.name',nm.slice(0,24));
+  const b=$('gjGo');if(b)b.disabled=true;let s=null;if(withPush){if(await pushEnable())s=LSj('rafiq.psub',null);else toast('ما تفعّلت الإشعارات، بتوصلك الدعوات على الواتساب',5000)}
+  try{const cli=await grpMq();const k=await impAes(gjoin.k);cli.publish(grpTopic(gjoin.o,myId),await aesE(k,{id:myId,n:nm.slice(0,24),s,t:Date.now()}),{retain:true,qos:1});
+    const g=LSj('rafiq.groups',[]);if(!g.find(x=>x.o===gjoin.o)){g.unshift({o:gjoin.o,n:gjoin.n});LS.set('rafiq.groups',JSON.stringify(g.slice(0,30)))}
+    toast('✅ صرت في مجموعة '+(gjoin.n||'ربعك')+(s?'. أي طلعة يسويها يوصلك إشعار':''),7000);speak('صرت في مجموعة '+(gjoin.n||'ربعك'));setView('home')}
+  catch(e){if(b)b.disabled=false;toast('ما قدرت أوصل، تأكد من النت وجرّب مرة ثانية')}}
 async function voiceInvite(names){names=[...new Set((names||[]).map(x=>String(x).trim()).filter(Boolean))].slice(0,15);if(!names.length){toast('قل أسماء اللي تبي تدعوهم');return false}
   if(live.joined&&!live.owner){toast('الدعوات من مدير الرحلة بس');speak('الدعوات من مدير الرحلة بس');return false}
   if(!live.joined){if(!myName())LS.set('rafiq.name','صاحب الرحلة');wiz.title='رحلة '+myName();wiz.dest=null;toast('📍 أجهّز الرحلة…');
     let ok=false;try{ok=await createTrip()}catch(e){}if(!ok){toast('ما قدرت أجهّز الرحلة، تأكد من النت وجرّب مرة ثانية');return false}}
-  invq.list=names.map(n=>{const c=crewFind(n);return{n:c?c.n:n,p:c?c.p:'',url:inviteUrl(),sent:false}});
-  setView('invq',true);const miss=invq.list.filter(x=>!x.p).length;
-  speak('جهّزت '+(names.length===1?'رابط ':names.length+' روابط ')+'. اضغط أرسل عند كل اسم'+(miss?'، وبعض الأسماء ما عندي رقمها':''));return true}
+  invq.list=names.map(n=>{const c=crewFind(n);return{n:c?c.n:n,p:c?c.p:'',s:c&&c.s?1:0,url:inviteUrl(c&&c.id),sent:false}});
+  // أعضاء «مجموعتي»: الرابط يوصلهم إشعار على طول
+  const done=[];await Promise.all(invq.list.map(async it=>{const c=crewFind(it.n);if(!c||!c.s)return;
+    if(await grpPush(c,{t:'🚙 دعوة طلعة من '+(myName()||'ربعك'),b:'«'+(live.title||'طلعة')+'»'+(live.dest?' · الوجهة: '+live.dest.n:'')+'. اضغط هنا وانضم',u:it.url})){it.sent=true;it.push=true;done.push(it.n)}}));
+  const left=invq.list.filter(x=>!x.sent);invq.next=left.length?left[0].n:'';setView('invq',true);const miss=left.filter(x=>!x.p).length;
+  speak((done.length?'وصل إشعار الدعوة ل'+done.join(' و')+'. ':'')+(left.length?'جهّزت '+(left.length===1?'رابط ':left.length+' روابط ')+(done.length?'للباقين':'')+'. اضغط أرسل عند كل اسم'+(miss?'، وبعض الأسماء ما عندي رقمها':''):'وإذا فتحه بيدخل الرحلة على طول'));return true}
 function invSend(i){const it=invq.list[i];if(!it)return;const msg=inviteMsg(it.url);
   if(it.p){const u=(isPhone?'whatsapp://send?phone=':'https://wa.me/')+it.p+(isPhone?'&text=':'?text=')+encodeURIComponent(msg);if(isPhone)location.href=u;else{const w=window.open(u,'_blank','noopener');if(!w)copy(msg)}}
   else shareText('رفيق المشوار',msg);
@@ -1895,7 +1945,9 @@ async function onMsg(topic,payload){const parts=topic.split('/'),kind=parts[3],s
       {const c=String(d.ic||''),iv=c&&live.inv.get(c);
        if(!iv||(iv.by&&iv.by!==id)){if(!live.blk)live.blk=new Set();if(!live.blk.has(id)){live.blk.add(id);
            await sendGrant(id,{st:'fwd',to:{n,pub:d.pub}});await pubRaw('req/'+id,'');toast('🚫 '+n+' حاول يدخل برابط منقول أو قديم، ورفضته تلقائياً. إذا تبيه أرسل له رابط دعوة جديد',8000)}return}
-       if(!iv.by){iv.by=id;saveTrip()}}
+       if(!iv.by){iv.by=id;saveTrip()}
+       // عضو من «مجموعتي» ورابطه باسمه: يدخل على طول بدون انتظار موافقة
+       if(iv.f&&iv.f===id){live.reqs.set(id,{n,pub:d.pub,t:+d.t||Date.now()});await approveReq(id);return}}
       const isNew=!live.reqs.has(id);live.reqs.set(id,{n,pub:d.pub,t:+d.t||Date.now()});
       if(isNew){toast('🙋 '+n+' يطلب الانضمام للرحلة',6000);try{navigator.vibrate&&navigator.vibrate([120,80,120])}catch(e){}}
       refresh(true);return}
@@ -2171,6 +2223,7 @@ home:{html(){const saved=LSj('rafiq.trip',null);
       <button class="qa t-amber qpeek" id="hShareP"><span class="qi">${ico('share')}</span><b>شارك التطبيق</b><small>للقروبات</small></button>
       <button class="qa t-teal" id="hMeasure"><span class="qi">${ico('ruler')}</span><b>طريق ومسافة</b><small>الوقت والزحمة وساهر</small></button>
       <button class="qa t-amber" id="hClean"><span class="qi">${ico('broom')}</span><b>مسح المحفوظات</b><small>الطرق والبحث والخرائط</small></button>
+      <button class="qa t-teal" id="hGrp"><span class="qi">${ico('users')}</span><b>مجموعتي</b><small>${crew.filter(x=>x.s).length?crew.filter(x=>x.s).length+' يوصلهم إشعار':'دعوات بإشعار فوري'}</small></button>
       <button class="qa t-blue" id="hOff"><span class="qi">${ico('layers')}</span><b>خرائط بدون نت</b><small>${offAreas.length?offAreas.length+' منطقة محفوظة':'للبر بدون تغطية'}</small></button>
     </div>
     ${track.pts.length>1?`<button class="strip back" id="hBack"><span class="ic">${ico('home')}</span><span class="tx"><small>${track.on?'<i class="recdot"></i>يتسجّل · ':''}الرجوع الآمن · مشيت ${esc(fmtD(trackLen()))}</small><b>${myPos?fmtDh(hav(myPos,track.pts[0])):'—'}</b><small>${myPos?'للبداية · '+bearing(myPos,track.pts[0]):'لنقطة البداية'}</small></span><span class="go">افتح</span></button>`:''}
@@ -2189,7 +2242,7 @@ home:{html(){const saved=LSj('rafiq.trip',null);
   $('hNew').onclick=()=>startShare();
   if($('hTrack'))$('hTrack').onclick=()=>{if(track.on){stopTrack();render()}else{startTrack();render()}};
   $('hMeasure').onclick=()=>setView('measure',false);
-  $('hOff').onclick=()=>setView('offline',true);if($('hClean'))$('hClean').onclick=()=>{cleanOpen=true;setView('saved',true)};if($('hSaved'))$('hSaved').onclick=()=>setView('saved',true);
+  $('hOff').onclick=()=>setView('offline',true);if($('hGrp'))$('hGrp').onclick=()=>setView('grp',true);if($('hClean'))$('hClean').onclick=()=>{cleanOpen=true;setView('saved',true)};if($('hSaved'))$('hSaved').onclick=()=>setView('saved',true);
   if($('hBack'))$('hBack').onclick=()=>setView('back',true);
   if($('hHideTrack'))$('hHideTrack').onclick=()=>{map.removeLayer(shownTrack);shownTrack=null;render()};
   if($('hWx'))$('hWx').onclick=wxOpen;
@@ -2229,11 +2282,32 @@ w0:{html(){return`<div class="v">
     <button class="btn pri big" id="w0Go">${ico('users')}ابدأ المشاركة</button><button class="btn ghost" id="w0X">رجوع</button></div>`},
  bind(){setTimeout(()=>$('w0Name')&&$('w0Name').focus(),80);const go=()=>{const v=$('w0Name').value.trim();if(!v)return toast('اكتب اسمك');LS.set('rafiq.name',v.slice(0,24));startShare()};
   $('w0Go').onclick=go;$('w0Name').onkeydown=e=>{if(e.key==='Enter')go()};$('w0X').onclick=()=>setView('home')}},
+grp:{html(){const L0=crew;return`<div class="v">
+    <div class="thead"><div class="ttl2">مجموعتي</div><button class="ib" id="gpClose" aria-label="إغلاق">${ico('x')}</button></div>
+    <p class="sub">أضف ربعك مرة وحدة. بعدها قل: «يا رفيق أرسل رابط الطلعة لفهد» ويوصله إشعار على جواله، يضغطه ويدخل الرحلة على طول.</p>
+    <button class="btn pri big" id="gpAdd">${ico('users')}أضف شخص للمجموعة</button>
+    ${L0.length?L0.map((x,i)=>`<div class="iqr"><div class="iqn"><b>${esc(x.n)}</b><small>${x.s?'🔔 توصله الدعوات بإشعار':x.id?'انضم بدون إشعارات · '+(x.p?'واتساب':'مشاركة'):x.p?'📱 واتساب فقط · ما انضم للمجموعة بعد':'ما انضم بعد'}</small></div>
+      ${x.s?'':`<button class="btn sm" data-gpa="${i}">أرسل له رابط المجموعة</button>`}<button class="ib sm danger" data-gpd="${i}" aria-label="احذف ${esc(x.n)}">${ico('trash')}</button></div>`).join(''):'<p class="fine">ما فيه أحد بعد. اضغط «أضف شخص» وأرسل الرابط بالواتساب.</p>'}
+    <p class="fine">في الآيفون: اللي ينضم لازم يكون مضيف التطبيق لشاشته الرئيسية ويفتحه من هناك، عشان توصله الإشعارات. والأندرويد يشتغل من المتصفح.</p></div>`},
+ bind(){$('gpClose').onclick=()=>setView('home');$('gpAdd').onclick=()=>grpAdd();
+  $('cv').querySelectorAll('[data-gpa]').forEach(b=>b.onclick=()=>grpAdd(crew[+b.dataset.gpa].n));
+  $('cv').querySelectorAll('[data-gpd]').forEach(b=>b.onclick=()=>{const c=crew[+b.dataset.gpd];if(!c||!confirm('تحذف '+c.n+' من مجموعتك؟'))return;crew.splice(+b.dataset.gpd,1);saveCrew();setTimeout(render,0)})}},
+gjoin:{html(){const ios=isIOS&&!isStandalone();return`<div class="v">
+    <div class="thead"><div class="ttl2">دعوة للمجموعة</div><button class="ib" id="gjClose" aria-label="إغلاق">${ico('x')}</button></div>
+    <h2 class="ttl">${esc(gjoin.n||'واحد من ربعك')} يبي يضيفك لمجموعته</h2>
+    <p class="sub">إذا وافقت، أي طلعة يسويها يوصلك رابطها <b>إشعار على جوالك</b>، تضغطه وتدخل الرحلة على طول.</p>
+    <input class="in" id="gjName" maxlength="24" placeholder="اسمك (عشان يعرفك)" value="${esc(myName())}">
+    ${ios?`<div class="warn" style="margin:10px 0"><b>📲 في الآيفون الإشعارات تشتغل بس من التطبيق المضاف للشاشة الرئيسية.</b><br>1) اضغط زر المشاركة تحت ثم «إضافة إلى الشاشة الرئيسية». 2) افتح التطبيق من أيقونته. 3) الصق هذا الرابط في خانة البحث فوق.</div>
+    <button class="btn pri big" id="gjCopy">انسخ الرابط</button><button class="btn ghost" id="gjNo" style="margin-top:8px">وافق بدون إشعارات</button>`
+    :`<button class="btn pri big" id="gjGo">🔔 وافق وفعّل الإشعارات</button>${pushOK()?'':'<p class="fine">متصفحك ما يدعم الإشعارات. بتوصلك الدعوات على الواتساب.</p>'}`}
+    <p class="fine">ما يوصله إلا اسمك وعنوان الإشعارات المشفّر حق جوالك، لا رقم ولا موقع.</p></div>`},
+ bind(){$('gjClose').onclick=()=>setView('home');if($('gjGo'))$('gjGo').onclick=()=>grpJoin(pushOK());if($('gjNo'))$('gjNo').onclick=()=>grpJoin(false);
+  if($('gjCopy'))$('gjCopy').onclick=()=>copy(location.origin+location.pathname+'#c='+gjoin.o+'.'+gjoin.k+'.'+b64u(te.encode(gjoin.n||'')))}},
 invq:{html(){const L0=invq.list;return`<div class="v">
     <div class="thead"><div class="ttl2">أرسل الدعوات</div><button class="ib" id="iqClose" aria-label="إغلاق">${ico('x')}</button></div>
     <p class="sub">كل اسم له رابط خاص فيه. اضغط «أرسل»، يفتح واتساب والرسالة جاهزة، اضغط إرسال وارجع هنا للي بعده.</p>
-    ${L0.map((x,i)=>`<div class="iqr${x.sent?' ok':''}"><div class="iqn"><b>${esc(x.n)}</b><small>${x.p?'+'+esc(x.p):'ما عندي رقمه: بتختاره من جهات الاتصال'}</small></div>
-      <button class="btn ${x.sent?'':'pri'} sm" data-iq="${i}">${x.sent?'✓ انرسلت':'أرسل'}</button></div>
+    ${L0.map((x,i)=>`<div class="iqr${x.sent?' ok':''}"><div class="iqn"><b>${esc(x.n)}</b><small>${x.push?'🔔 وصله إشعار في التطبيق':x.p?'+'+esc(x.p):'ما عندي رقمه: بتختاره من جهات الاتصال'}</small></div>
+      <button class="btn ${x.sent?'':'pri'} sm" data-iq="${i}">${x.push?'🔔 وصلته':x.sent?'✓ انرسلت':'أرسل'}</button></div>
       ${x.p||x.sent?'':`<div class="iqp"><input class="in" inputmode="tel" data-iqp="${i}" placeholder="رقم جوال ${esc(x.n)} (اختياري، ينحفظ للمرات الجاية)"></div>`}`).join('')}
     <p class="fine">تقدر تحفظ أرقام الربع بالصوت: «احفظ رقم سعد 0555123456». والمرة الجاية قل: «أرسل الرابط لسعد وفهد».</p></div>`},
  bind(){$('iqClose').onclick=()=>setView(live.joined?'trip':'home');
@@ -2765,7 +2839,7 @@ try{if(sessionStorage.getItem('rafiq.moved')){sessionStorage.removeItem('rafiq.m
 const WEL=[['search','اسأل رفيق','ابحث عن أي مكان أو اضغط المايك وتكلّم. رفيق يدلك ويرسم لك المسار، حتى البري بين نقطتين.'],
   ['users','طلعة مع الربع','شارك موقعك المباشر مع ربعك، حطوا نقطة تجمّع، وتكلموا باللاسلكي. كل شي مشفّر وبموافقة صاحب الطلعة.'],
   ['compass','أمانك في البر','احفظ الخرائط قبل تطلع، وأثرك يتحفظ تلقائياً عشان ترجع على نفس طريقك، مع تنبيهات الطقس والغروب.']];
-function welcome(force){if(!force&&(!NEWUSER||navigator.webdriver||LS.get('rafiq.welcome','')==='1'||/[#&](g|trip|import)=|RM1:|#install/.test(location.hash)))return;
+function welcome(force){if(!force&&(!NEWUSER||navigator.webdriver||LS.get('rafiq.welcome','')==='1'||/[#&](g|c|trip|import)=|RM1:|#install/.test(location.hash)))return;
   let i=0;const W=document.createElement('div');W.id='wel';W.setAttribute('role','dialog');W.setAttribute('aria-modal','true');W.setAttribute('aria-label','مرحباً برفيق المشوار');
   const paint=()=>{const [ic,t,d]=WEL[i];W.innerHTML=`<div class="wcard"><button class="wskip" id="wSkip">تخطّي</button>
       <div class="wico">${ico(ic)}</div><h2>${t}</h2><p>${d}</p>
@@ -2777,6 +2851,9 @@ function welcome(force){if(!force&&(!NEWUSER||navigator.webdriver||LS.get('rafiq
     if(Math.abs(dx)>50){if(dx>0&&i<WEL.length-1){i++;paint()}else if(dx<0&&i>0){i--;paint()}}},{passive:true});
   document.body.appendChild(W);paint()}
 setTimeout(()=>welcome(false),900);
+{const c=String(location.hash).match(/[#&]c=([a-z0-9]{8,16})\.([A-Za-z0-9_-]{20,24})(?:\.([A-Za-z0-9_-]{0,80}))?/);
+  if(c){gjoin.o=c[1];gjoin.k=c[2];try{gjoin.n=td.decode(ub64(c[3]||''))}catch(e){gjoin.n=''}try{history.replaceState(null,'',location.pathname)}catch(e){}
+    setTimeout(()=>{if(gjoin.o===myId)return toast('هذا رابط مجموعتك أنت. أرسله لربعك');setView('gjoin',true)},700)}}
 {const m=String(location.hash).match(/[#&]g=([a-z0-9]{8,16})\.([A-Za-z0-9_-]{16,32})\.([A-Za-z0-9_-]{16})(?:\.([a-z0-9]{6,16}))?/),old=/trip=[a-z0-9]{8,16}\./.test(location.hash);let saved=LSj('rafiq.trip',null);
   if(saved&&saved.v!==3){LS.del('rafiq.trip');saved=null}
   if(old&&!m){setTimeout(()=>toast('هذا رابط رحلة من النسخة القديمة. اطلب من صاحب الرحلة يرسل رابط جديد',8000),900);try{history.replaceState(null,'',location.pathname)}catch(e){}}
