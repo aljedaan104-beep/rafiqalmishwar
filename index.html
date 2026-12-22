@@ -2358,7 +2358,7 @@ async function startShare(){if(live.joined&&live.owner)return setView('w3',true)
   if(!myName())return setView('w0',true);
   shareBusy=true;wiz.title='رحلة '+myName();wiz.dest=null;
   try{if(await createTrip())setView('w3',true);else toast('ما قدرت أبدأ المشاركة، جرّب مرة ثانية')}finally{shareBusy=false}}
-function setView(v,open){if(v==='sos')v='home';if(v!==view)use('v_'+v);if(view==='measure'&&v==='home'&&!drv.on&&pts.length)clearRoute();if(document.body.classList.contains('asking')){$('res').hidden=true;askMode(false)}if(v!==view&&(v==='back'||v==='measure'||v==='saved'))prevView=(view==='back'||view==='measure'||view==='saved')?prevView:view;
+function setView(v,open){if(v==='sos')v='home';if(v==='home'&&view!=='home')document.body.classList.remove('hmOpen');if(v!==view)use('v_'+v);if(view==='measure'&&v==='home'&&!drv.on&&pts.length)clearRoute();if(document.body.classList.contains('asking')){$('res').hidden=true;askMode(false)}if(v!==view&&(v==='back'||v==='measure'||v==='saved'))prevView=(view==='back'||view==='measure'||view==='saved')?prevView:view;
   if(view==='measure'&&v!=='measure'){/* نخلي القياس ظاهر على الخريطة */}
   view=v;menuOpen=false;tripEdit=false;tripSure='';render();if(open!==undefined)card.classList.toggle('open',!!open);if(v==='home'&&isMob())card.classList.remove('open')}
 function goBack(){setView(live.joined?'trip':prevView==='trip'&&!live.joined?'home':prevView)}
@@ -3773,7 +3773,7 @@ body{font-size:15.5px;letter-spacing:0}
   drag(document.getElementById('dvVoice'),'rafiq.pos.mic');drag(document.getElementById('minDock'),'rafiq.pos.dock');
   // لوحة الأوامر في الصفحة الرئيسية بس (باقي الصفحات لازم تنسحب للأسفل وتتمرر عادي)
   const homeCard=()=>document.body.dataset.view==='home'&&!document.getElementById('card').classList.contains('open')&&!document.body.classList.contains('driving');
-  drag(document.getElementById('card'),'rafiq.pos.card',homeCard);
+  try{localStorage.removeItem('rafiq.pos.card')}catch(_){}
   window.makeDrag=drag;window.resetPos=()=>{['rafiq.pos.mic','rafiq.pos.dock','rafiq.pos.card','rafiq.pos.lux'].forEach(k=>{try{localStorage.removeItem(k)}catch(_){}});
     ['dvVoice','minDock','card','lux'].forEach(id=>{const el=document.getElementById(id);if(el)['left','top','right','bottom','transform'].forEach(p=>el.style.removeProperty(p))})};
 })();
@@ -3798,6 +3798,44 @@ body{font-size:15.5px;letter-spacing:0}
 #lux.qok #lxQg{filter:url(#lxGlow)}
 @media(prefers-reduced-motion:reduce){#lux{transition:none}}
 </style>
+<style>
+/* ===== قائمة الأوامر خلف زر ☰ قابل للسحب ===== */
+.hamb{gap:0!important;width:44px;height:44px!important;padding:0!important;justify-content:center;border-radius:14px!important;cursor:pointer;touch-action:none;z-index:1310!important;
+  background:linear-gradient(160deg,#0f1630,#1b2a5c)!important;color:#e9d28f!important;border:1px solid rgba(217,188,106,.55)!important;box-shadow:0 6px 16px rgba(8,12,30,.35)!important}
+.hamb svg{width:22px;height:22px}.hamb .x{display:none}body.hmOpen .hamb .l{display:none}body.hmOpen .hamb .x{display:block}
+body.driving .hamb,body:not([data-view="home"]) .hamb{display:none!important}
+body.hmOn .mwx:not(.hamb){inset-inline-end:62px!important}
+body.hmOn[data-view="home"]:not(.driving) #card{display:none!important}
+body.hmOn.hmOpen[data-view="home"]:not(.driving) #card{display:block!important;position:fixed!important;left:var(--hx,10px)!important;top:var(--hy,120px)!important;right:auto!important;bottom:auto!important;
+  width:min(300px,calc(100vw - 20px))!important;max-height:var(--hh,70vh)!important;overflow:auto!important;transform:none!important;border-radius:18px!important;z-index:1300!important;
+  box-shadow:0 14px 36px rgba(8,12,30,.35)!important;animation:hmIn .18s ease-out}
+body.hmOn.hmOpen[data-view="home"] #card .minb.hm,body.hmOn.hmOpen[data-view="home"] #grab{display:none!important}
+@keyframes hmIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){body.hmOn.hmOpen #card{animation:none!important}}
+</style>
+<script>
+(function(){
+  const b=document.createElement('button');b.id='hamb';b.className='mwx hamb';b.type='button';b.setAttribute('aria-label','قائمة الأوامر');b.setAttribute('aria-expanded','false');
+  b.innerHTML='<svg class="l" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg class="x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+  document.body.appendChild(b);document.body.classList.add('hmOn');const card=document.getElementById('card');
+  function place(){const r=b.getBoundingClientRect(),W=innerWidth,H=innerHeight,w=Math.min(300,W-20);
+    let x=Math.min(Math.max(8,r.left+r.width/2-w/2),W-w-8);if(r.left<W/2)x=Math.min(Math.max(8,r.left),W-w-8);else x=Math.min(Math.max(8,r.right-w),W-w-8);
+    const below=H-r.bottom-16,above=r.top-16,up=below<260&&above>below;const hh=Math.max(200,Math.min(560,(up?above:below)));
+    document.body.style.setProperty('--hx',x+'px');document.body.style.setProperty('--hh',hh+'px');
+    requestAnimationFrame(()=>{const ch=Math.min(card.scrollHeight,hh);document.body.style.setProperty('--hy',(up?Math.max(8,r.top-8-ch):r.bottom+8)+'px')})}
+  function setOpen(v){document.body.classList.toggle('hmOpen',v);b.setAttribute('aria-expanded',String(v));if(v){place();window.use&&use('menu_open')}}
+  window.hmOpen=setOpen;
+  setTimeout(()=>{try{if(card.classList.contains('mzd')&&window.unMin)unMin(card)}catch(e){}},800);
+  b.addEventListener('click',()=>setOpen(!document.body.classList.contains('hmOpen')));
+  // يقفل لما تلمس الخريطة أو تضغط Esc
+  document.addEventListener('pointerdown',e=>{if(!document.body.classList.contains('hmOpen'))return;if(b.contains(e.target)||card.contains(e.target))return;if(document.body.dataset.view==='home')setOpen(false)},true);
+  addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('hmOpen'))setOpen(false)});
+  addEventListener('resize',()=>{if(document.body.classList.contains('hmOpen'))place()});
+  new MutationObserver(()=>{if(document.body.classList.contains('hmOpen'))place()}).observe(b,{attributes:true,attributeFilter:['style']});
+  if(window.makeDrag)makeDrag(b,'rafiq.pos.hamb');
+  if(window.resetPos){const o=window.resetPos;window.resetPos=()=>{o();try{localStorage.removeItem('rafiq.pos.hamb')}catch(e){}['left','top','right','bottom','transform'].forEach(p=>b.style.removeProperty(p))}}
+})();
+</script>
 <script>
 (function(){
   const NS='http://www.w3.org/2000/svg',K=[21.422487,39.826206];
