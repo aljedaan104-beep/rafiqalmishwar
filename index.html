@@ -1864,7 +1864,8 @@ async function grpMq(){if(GRP.cli&&GRP.cli.connected)return GRP.cli;
 function grpLink(){if(!GRP.key){GRP.key=b64u(crypto.getRandomValues(new Uint8Array(16)));LS.set('rafiq.gkey',GRP.key)}
   return location.origin+location.pathname+'#c='+myId+'.'+GRP.key+'.'+b64u(te.encode((myName()||'').slice(0,24)))}
 const grpMsg=()=>`${myName()||'ربعك'} يبي يضيفك لمجموعته في «رفيق المشوار»، عشان توصلك دعوات طلعاته بإشعار على طول.\nافتح الرابط واضغط «وافق»:\n${grpLink()}`;
-async function grpAdd(name){const c=name?crewFind(name):null;const msg=grpMsg();if(!myName()){toast('اكتب اسمك أول عشان يعرفونك');}
+async function grpAdd(name){if(!myName()){if(view!=='grp')setView('grp',true);setTimeout(()=>{const f=$('gpMe');if(f){f.focus();f.classList.add('need')}},250);toast('اكتب اسمك في خانة «اسمك» أول، عشان يعرف ربعك مين اللي يدعوهم');speak('اكتب اسمك أول');return}
+  const c=name?crewFind(name):null;const msg=grpMsg();
   if(c&&c.p){const u=(isPhone?'whatsapp://send?phone=':'https://wa.me/')+c.p+(isPhone?'&text=':'?text=')+encodeURIComponent(msg);if(isPhone)location.href=u;else{const w=window.open(u,'_blank','noopener');if(!w)copy(msg)}}
   else await shareText('رفيق المشوار',msg);grpSync()}
 // صاحب المجموعة: يستقبل طلبات الانضمام المحفوظة عند الوسيط ويمسحها بعد ما يقراها
@@ -2336,11 +2337,13 @@ sugg:{html(){const d=LSj('rafiq.suggd',{});return`<div class="v">
 grp:{html(){const L0=crew;return`<div class="v">
     <div class="thead"><div class="ttl2">مجموعتي</div><button class="ib" id="gpClose" aria-label="إغلاق">${ico('x')}</button></div>
     <p class="sub">أضف ربعك مرة وحدة. بعدها قل: «يا رفيق أرسل رابط الطلعة لفهد» ويوصله إشعار على جواله، يضغطه ويدخل الرحلة على طول.</p>
+    <label class="fine" for="gpMe" style="margin:0">اسمك (هذا اللي يشوفه ربعك في الدعوة)</label>
+    <input class="in" id="gpMe" maxlength="24" placeholder="اكتب اسمك هنا، مثل: أبو فهد" value="${esc(myName())}">
     <button class="btn pri big" id="gpAdd">${ico('users')}أضف شخص للمجموعة</button>
     ${L0.length?L0.map((x,i)=>`<div class="iqr"><div class="iqn"><b>${esc(x.n)}</b><small>${x.s?'🔔 توصله الدعوات بإشعار':x.id?'انضم بدون إشعارات · '+(x.p?'واتساب':'مشاركة'):x.p?'📱 واتساب فقط · ما انضم للمجموعة بعد':'ما انضم بعد'}</small></div>
       ${x.s?'':`<button class="btn sm" data-gpa="${i}">أرسل له رابط المجموعة</button>`}<button class="ib sm danger" data-gpd="${i}" aria-label="احذف ${esc(x.n)}">${ico('trash')}</button></div>`).join(''):'<p class="fine">ما فيه أحد بعد. اضغط «أضف شخص» وأرسل الرابط بالواتساب.</p>'}
     <p class="fine">في الآيفون: اللي ينضم لازم يكون مضيف التطبيق لشاشته الرئيسية ويفتحه من هناك، عشان توصله الإشعارات. والأندرويد يشتغل من المتصفح.</p></div>`},
- bind(){$('gpClose').onclick=()=>setView('home');$('gpAdd').onclick=()=>grpAdd();
+ bind(){$('gpClose').onclick=()=>setView('home');$('gpMe').oninput=e=>{const v=e.target.value.trim().slice(0,24);LS.set('rafiq.name',v);e.target.classList.remove('need')};$('gpAdd').onclick=()=>grpAdd();
   $('cv').querySelectorAll('[data-gpa]').forEach(b=>b.onclick=()=>grpAdd(crew[+b.dataset.gpa].n));
   $('cv').querySelectorAll('[data-gpd]').forEach(b=>b.onclick=()=>{const c=crew[+b.dataset.gpd];if(!c||!confirm('تحذف '+c.n+' من مجموعتك؟'))return;crew.splice(+b.dataset.gpd,1);saveCrew();setTimeout(render,0)})}},
 gjoin:{html(){const ios=isIOS&&!isStandalone();return`<div class="v">
@@ -3664,6 +3667,7 @@ body{font-size:15.5px;letter-spacing:0}
 .thead .minb{margin-inline-start:auto}.thead .minb+.ib{margin-inline-start:6px}
 .ansh .minb{margin-inline-start:auto}.ansh .minb+.ib{margin-inline-start:6px}
 body[data-view="home"]:not(.driving) #card:not(.open),body[data-view="home"]:not(.driving) #card:not(.open) #cv{overflow:visible!important}
+#gpMe.need{border-color:#d93025!important;box-shadow:0 0 0 3px rgba(217,48,37,.18)!important}
 #card .minb.hm{position:absolute;top:-13px;left:-13px;z-index:6;width:32px!important;height:32px!important;border-radius:50%!important;background:#fff!important;color:var(--ink,#1F1F1F)!important;box-shadow:0 2px 8px rgba(15,22,48,.28)!important}
 #card .minb.hm svg{width:16px;height:16px}
 @media(min-width:900px){html body:not(.driving) .dvvoice{left:88px!important;right:auto!important;bottom:24px!important}}
