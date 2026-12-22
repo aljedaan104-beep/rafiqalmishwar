@@ -233,6 +233,7 @@ body.playing #card,body.playing .fabs{opacity:0;pointer-events:none;transition:o
   <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol>
   <symbol id="i-save" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4Z"/></symbol>
   <symbol id="i-car" viewBox="0 0 24 24"><path d="M5 16V11l2-5h10l2 5v5M3 16h18v3H3zM7 19v2M17 19v2"/><circle cx="7.5" cy="13.5" r="1"/><circle cx="16.5" cy="13.5" r="1"/></symbol>
+  <symbol id="i-leaf" viewBox="0 0 24 24"><path d="M5 19c0-8 5-13 14-14 0 9-5 14-13 14M5 19l7-7"/></symbol>
   <symbol id="i-dune" viewBox="0 0 24 24"><path d="M2 18c3-5 6-7 9-7s5 2 6 4c1-1 3-2 5-1M2 21h20"/><circle cx="17" cy="6" r="2"/></symbol>
   <symbol id="i-walk" viewBox="0 0 24 24"><circle cx="13" cy="4" r="1.8"/><path d="M11 21l2-6-3-3 1-5 3 3 3 1M9 12l-2 3M13 15l3 6"/></symbol>
   <symbol id="i-rain" viewBox="0 0 24 24"><path d="M7 14a4 4 0 1 1 1-7.9A5 5 0 0 1 18 8a3 3 0 0 1 0 6z"/><path d="M8 17l-1 3M12 17l-1 3M16 17l-1 3"/></symbol>
@@ -1832,6 +1833,59 @@ function ruSync(){LS.set('rafiq.ruler',JSON.stringify(RU.pts.slice(0,200)));if(R
   const g=[L.polyline(RU.pts,{color:'#0F1B3D',weight:7,opacity:.5,interactive:false}),L.polyline(RU.pts,{color:'#D4A64A',weight:4,dashArray:'8 7',interactive:false})];
   RU.pts.forEach((p,i)=>g.push(L.circleMarker(p,{radius:i===RU.pts.length-1?7:5,color:'#0F1B3D',weight:2,fillColor:i?'#D4A64A':'#fff',fillOpacity:1,interactive:false})));
   RU.lay=L.layerGroup(g).addTo(map)}
+
+// ===== البر: حالة الربيع حولك، الفياض القريبة، مؤشر الفقع (كلها من بيانات مفتوحة: OpenStreetMap و Open-Meteo) =====
+const BR={tab:LS.get('rafiq.brt','now'),d:{},at:{},busy:{},mk:null};if(!['now','fy','fq','tools'].includes(BR.tab))BR.tab='now';
+const FQ=[{n:'الصمان',r:'الشرقية',ll:[26.3,47.3]},{n:'حفر الباطن',r:'الشرقية',ll:[28.4,46.0]},{n:'رفحاء',r:'الحدود الشمالية',ll:[29.6,43.5]},{n:'عرعر',r:'الحدود الشمالية',ll:[30.95,41.0]},
+  {n:'طريف',r:'الحدود الشمالية',ll:[31.6,38.7]},{n:'الجوف',r:'الجوف',ll:[29.8,39.9]},{n:'الأرطاوية',r:'الرياض',ll:[26.5,45.35]},{n:'الزلفي',r:'الرياض',ll:[26.3,44.8]}];
+function wasmStart(){const n=new Date(),y=n.getMonth()>=9&&!(n.getMonth()===9&&n.getDate()<16)?n.getFullYear():n.getFullYear()-1;return new Date(y,9,16)}
+async function rainDaily(lls){// مطر يومي من بداية الوسم (16 أكتوبر) لكل موقع
+  const st=wasmStart(),days=Math.ceil((Date.now()-st)/864e5)+1,la=lls.map(p=>(+p[0]).toFixed(2)).join(','),lo=lls.map(p=>(+p[1]).toFixed(2)).join(',');
+  let u;if(days<=92)u=`https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&daily=precipitation_sum&timezone=auto&timeformat=unixtime&past_days=${days}&forecast_days=1`;
+  else{const e=new Date(Date.now()-3*864e5).toISOString().slice(0,10),s0=new Date(st.getTime()-st.getTimezoneOffset()*6e4).toISOString().slice(0,10);u=`https://archive-api.open-meteo.com/v1/archive?latitude=${la}&longitude=${lo}&daily=precipitation_sum&timezone=auto&timeformat=unixtime&start_date=${s0}&end_date=${e}`}
+  try{const r=await fetch(u);if(!r.ok)return null;let j=await r.json();j=Array.isArray(j)?j:[j];
+    return j.map(x=>x&&x.daily?x.daily.time.map((t,i)=>[t*1000,x.daily.precipitation_sum[i]||0]).filter(([t])=>t>=st.getTime()-864e5&&t<=Date.now()):null)}catch(e){return null}}
+function rainSum(a,from){return a?a.filter(([t])=>t>=from).reduce((s,[,v])=>s+v,0):0}
+async function brLoad(force){const k=BR.tab;if(k==='tools'||BR.busy[k])return;const[ll]=brSpot(),key=k+wxKey(ll);if(!force&&BR.at[k]&&BR.at[k].key===key&&Date.now()-BR.at[k].t<3600000)return;if(!force&&BR.at[k]&&BR.at[k].key===key&&BR.at[k].fail&&Date.now()-BR.at[k].t<60000)return;
+  BR.busy[k]=true;let ok=false;
+  try{if(k==='now'){const[r]=(await rainDaily([ll]))||[];if(r){BR.d.now={r};ok=true}}
+    else if(k==='fq'){const rs=await rainDaily(FQ.map(x=>x.ll));if(rs){BR.d.fq=rs;ok=true}}
+    else if(k==='fy'){const R=100000,q=`[out:json][timeout:25];(node["name"~"^(ال)?(روض|فيض|خبرا|خبراء)"](around:${R},${ll[0]},${ll[1]});way["name"~"^(ال)?(روض|فيض|خبرا|خبراء)"](around:${R},${ll[0]},${ll[1]}););out center 120;`;
+      const els=await overpass(q);if(els){const bad=/^(suburb|neighbourhood|quarter|city_block|city|town|village|plot)$/;
+        let fy=els.filter(e=>{const t=e.tags||{};return!(t.amenity||t.shop||t.building||t.highway||t.office||t.tourism==='hotel'||t.leisure==='park'||bad.test(t.place||'')||t.landuse==='residential')}).map(e=>{const t=e.tags||{},p=e.lat!=null?[e.lat,e.lon]:e.center?[e.center.lat,e.center.lon]:null;return p&&{n:t['name:ar']||t.name,ll:p,d:hav(ll,p)}}).filter(Boolean);
+        const seen={};fy=fy.sort((a,b)=>a.d-b.d).filter(f=>{const z=f.n+Math.round(f.ll[0]*50)+Math.round(f.ll[1]*50);if(seen[z])return false;seen[z]=1;return true}).slice(0,25);
+        if(fy.length){const rs=await rainDaily(fy.map(f=>f.ll));const m30=Date.now()-30*864e5;fy.forEach((f,i)=>{f.r30=rs&&rs[i]?rainSum(rs[i],m30):null;f.rs=rs&&rs[i]?rainSum(rs[i],0):null})}
+        BR.d.fy=fy;ok=true}}}catch(e){}
+  BR.busy[k]=false;BR.at[k]={key,t:Date.now(),fail:!ok};if(view==='barr'&&BR.tab===k)render()}
+function brSpot(){if(myPos)return[myPos,'حولك'];const c=map.getCenter();return[[c.lat,c.lng],'حول وسط الخريطة']}
+function brMark(ll,n){if(BR.mk)map.removeLayer(BR.mk);BR.mk=L.marker(ll,{icon:L.divIcon({className:'',html:`<div class="bsmk pt">🌱</div>`,iconSize:[30,30],iconAnchor:[15,15]}),title:n,zIndexOffset:800}).bindTooltip(esc(n),{permanent:true,direction:'top',offset:[0,-14]}).addTo(map)}
+const brWait=k=>`<div class="empty">${BR.at[k]&&BR.at[k].fail?'ما قدرت أجيب البيانات، تأكد من النت واضغط ↻ <button class="btn sm" id="brRef">↻ حاول مرة ثانية</button>':'جاري التحميل…'}</div>`;
+const ndviBtn=()=>`<button class="btn ${OV.ndvi?'':'pri'}" id="brNdvi">${ico('leaf')}${OV.ndvi?'أطفي طبقة الربيع':'وريني الربيع على الخريطة'}</button>`;
+function brNow(){const D=BR.d.now;if(!D)return brWait('now')+ndviBtn();const r=D.r,now=Date.now(),r30=rainSum(r,now-30*864e5),rs=rainSum(r,0),last=[...r].reverse().find(([,v])=>v>=1),ago=last?Math.floor((now-last[0])/864e5):null;
+  const lv=r30>=25?['الربيع متوقع يكون حلو','good','نزل مطر زين بالشهر الأخير، والأرض غالباً بدت تخضر. شوف طبقة الربيع وتأكد.']:r30>=8?['بداية ربيع','mid','نزل شوي مطر، ممكن تشوف خضرة خفيفة في الفياض والشعاب.']:['الأرض ناشفة غالباً','dry','المطر قليل بالشهر الأخير، الخضرة إن وجدت تكون في الفياض بس.'];
+  return`<div class="ajbox brst ${lv[1]}"><b>🌱 ${lv[0]}</b><small>${brSpot()[1]} · ${lv[2]}</small></div>
+    <div class="tstat"><div><small>مطر آخر 30 يوم</small><b>${r30.toFixed(r30<10?1:0)} ملم</b></div><div><small>من بداية الوسم</small><b>${rs.toFixed(rs<10?1:0)} ملم</b></div><div><small>آخر مطر</small><b>${ago==null?'ما نزل':ago===0?'اليوم':ago===1?'أمس':'قبل '+ago+' يوم'}</b></div><div><small>صورة القمر</small><b>${ndviLabel()}</b></div></div>
+    ${ndviBtn()}
+    <p class="sub">الخضرة من صور القمر الصناعي MODIS (ناسا)، دقتها 250 م وتتحدث كل 8 أيام تقريباً. المطر من Open-Meteo (محسوب، مو رصد محطة).</p>`}
+function brFy(){const F=BR.d.fy;if(!F)return brWait('fy');if(!F.length)return`<div class="empty">ما لقيت فياض أو رياض مسجّلة في الخريطة المفتوحة لحد 100 كم ${brSpot()[1]}.</div>`+ndviBtn();
+  return`<p class="sub">أقرب ${F.length} روضة وفيضة لحد 100 كم ${brSpot()[1]}، مرتّبة بالأقرب. اضغط وحدة عشان أوديك لها على الخريطة مع طبقة الربيع.</p>
+    <div class="ajd">${F.map((f,i)=>{const g=f.r30==null?['—','']:f.r30>=25?['مطر زين','good']:f.r30>=8?['مطر خفيف','mid']:['ناشفة غالباً','dry'];
+      return`<button class="ajr fyr" data-fy="${i}"><b>${esc(f.n)}</b><span>${esc(fmtD(f.d))} · ${bearing(brSpot()[0],f.ll)}</span><span class="fyg ${g[1]}">${f.r30!=null?'💧 '+f.r30.toFixed(f.r30<10?1:0)+' ملم بالشهر · ':''}${g[0]}</span></button>`}).join('')}</div>
+    <p class="sub">الأسماء من OpenStreetMap، والمطر من Open-Meteo. «مطر زين» يعني نزل عليها 25 ملم أو أكثر بآخر 30 يوم، وهذا تقدير مو تأكيد اخضرار. الطبقة الخضراء هي اللي تأكد.</p>`}
+function brFq(){const R=BR.d.fq;if(!R)return brWait('fq');const st=wasmStart().getTime();
+  const rows=FQ.map((x,i)=>{const r=R[i];if(!r)return null;const s=rainSum(r,0);let c=0,hit=null;for(const[t,v]of r){c+=v;if(c>=10&&!hit)hit=t}return{...x,i,s,hit}}).filter(Boolean).sort((a,b)=>b.s-a.s);
+  const mx=Math.max(20,...rows.map(r=>r.s)),fd=t=>new Date(t).toLocaleDateString('ar-SA-u-nu-latn',{day:'numeric',month:'long'});
+  return`<p class="sub">ترتيب مناطق الفقع حسب مطر الوسم من ${fd(st)}. الفقع يحتاج مطر الوسم، ويطلع عادةً بعد شهرين لثلاثة من أول مطرة زينة.</p>
+    <div class="ajd">${rows.map((r,k)=>{const lv=r.s>=50?['مطر ممتاز','good']:r.s>=30?['مطر جيد','good']:r.s>=15?['مطر متوسط','mid']:['مطر ضعيف','dry'];
+      return`<button class="ajr fqr" data-fq="${r.i}"><b>${k+1}. ${esc(r.n)}</b><span class="fyg ${lv[1]}">${lv[0]}</span><span class="fqbar"><u style="width:${Math.min(100,r.s/mx*100)}%"></u></span>
+        <span>${esc(r.r)} · ${r.s.toFixed(0)} ملم${myPos?' · '+esc(fmtD(hav(myPos,r.ll))):''}</span><span>${!r.hit?'⏳ ما نزل مطر كافي للحين':Date.now()>r.hit+80*864e5?'📅 وقته عدّى ('+fd(r.hit+60*864e5)+' – '+fd(r.hit+80*864e5)+')':Date.now()>=r.hit+60*864e5?'📅 وقته الحين تقريباً (لين '+fd(r.hit+80*864e5)+')':'📅 يُتوقع يطلع تقريباً: '+fd(r.hit+60*864e5)+' – '+fd(r.hit+80*864e5)}</span></button>`}).join('')}</div>
+    <p class="sub"><b>تقديري:</b> محسوب من نماذج المطر (Open-Meteo) لنقطة وسط كل منطقة، مو من محطات رصد ولا من ناس شافوه. أكّد من طبقة الربيع وأهل المنطقة.</p>`}
+function brTools(){const C=BS.camp,ck=C&&C.chk;return`<div class="qgrid">
+      <button class="qa t-amber" id="brCamp"><span class="qi">⛺</span><b>مخيمي</b><small>${C?(ck?esc(ck.msg||'تم الفحص'):'محفوظ'):'احفظه وافحص السيول'}</small></button>
+      <button class="qa t-teal" id="brBack"><span class="qi">${ico('home')}</span><b>الرجوع الآمن</b><small>${track.on?'يتسجّل الحين':track.pts.length>1?'مشيت '+esc(fmtD(trackLen())):'سجّل مسارك'}</small></button>
+      <button class="qa t-blue" id="brOff"><span class="qi">${ico('layers')}</span><b>خرائط بدون نت</b><small>${offAreas.length?offAreas.length+' منطقة محفوظة':'للبر بدون تغطية'}</small></button>
+      <button class="qa t-teal" id="brRuler"><span class="qi">${ico('ruler')}</span><b>المسطرة</b><small>قيس مسافة واتجاه</small></button>
+    </div>${ndviBtn()}`}
 function trkStats(){const P=track.pts;if(P.length<2)return'';const t0=P[0][2],t1=P[P.length-1][2],dur=t0&&t1?Math.max(0,t1-t0):0,d=trackLen(),v=dur>60000?d/(dur/3600000)/1000:0;
   const hm=ms=>{const m=Math.round(ms/60000);return m<60?m+' د':Math.floor(m/60)+' س '+(m%60)+' د'};
   return`<div class="tstat"><div><small>المسافة</small><b>${esc(fmtD(d))}</b></div><div><small>المدة</small><b>${dur?hm(dur):'—'}</b></div><div><small>متوسط السرعة</small><b>${v?v.toFixed(v<10?1:0)+' كم/س':'—'}</b></div><div><small>النقاط</small><b>${P.length}</b></div></div>`}
@@ -2566,18 +2620,21 @@ rul:{html(){const P=RU.pts,n=P.length,tot=lineLen(P),seg=n>1?hav(P[n-2],P[n-1]):
   $('ruGpx').onclick=()=>saveGpx('قياس '+new Date().toISOString().slice(0,10),RU.pts.length>1?RU.pts:null,RU.pts.map((p,i)=>[p[0],p[1],'نقطة '+(i+1)]));
   if($('ruClr'))$('ruClr').onclick=()=>{RU.pts=[];ruSync();render()}}},
 
-barr:{html(){const C=BS.camp,ck=C&&C.chk;return`<div class="v">
+barr:{html(){const T=BR.tab,tb=[['now','حالة الربيع'],['fy','الفياض'],['fq','الفقع'],['tools','أدوات']];
+  return`<div class="v ajw">
     <div class="thead"><div class="ttl2">البر</div><button class="ib" id="brClose" aria-label="إغلاق">${ico('x')}</button></div>
-    <div class="qgrid">
-      <button class="qa t-amber" id="brCamp"><span class="qi">⛺</span><b>مخيمي</b><small>${C?(ck?esc(ck.msg||'تم الفحص'):'محفوظ'):'احفظه وافحص السيول'}</small></button>
-      <button class="qa t-teal" id="brBack"><span class="qi">${ico('home')}</span><b>الرجوع الآمن</b><small>${track.on?'يتسجّل الحين':track.pts.length>1?'مشيت '+esc(fmtD(trackLen())):'سجّل مسارك'}</small></button>
-      <button class="qa t-blue" id="brOff"><span class="qi">${ico('layers')}</span><b>خرائط بدون نت</b><small>${offAreas.length?offAreas.length+' منطقة محفوظة':'للبر بدون تغطية'}</small></button>
-      <button class="qa t-teal" id="brRuler"><span class="qi">${ico('ruler')}</span><b>المسطرة</b><small>قيس مسافة واتجاه</small></button>
-    </div>
-    <div class="empty">🌱 الربيع والفياض والفقع جاية هنا في المرحلة الجاية، من صور الأقمار الصناعية وبيانات المطر المفتوحة.</div>
+    <div class="seg sset" id="brTabs">${tb.map(([k,n])=>`<button type="button" data-v="${k}" class="${T===k?'on':''}" aria-pressed="${T===k}">${n}</button>`).join('')}</div>
+    ${T==='tools'?brTools():T==='fy'?brFy():T==='fq'?brFq():brNow()}
   </div>`},
- bind(){$('brClose').onclick=()=>setView('home');$('brCamp').onclick=()=>setView('bsl',true);$('brBack').onclick=()=>setView('back',true);
-  $('brOff').onclick=()=>setView('offline',true);$('brRuler').onclick=()=>rulerStart()}},
+ bind(){$('brClose').onclick=()=>setView('home');
+  $('brTabs').onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;BR.tab=b.dataset.v;LS.set('rafiq.brt',BR.tab);use('barr_'+BR.tab);render()};
+  const on=(id,f)=>{const x=$(id);if(x)x.onclick=f};
+  on('brCamp',()=>setView('bsl',true));on('brBack',()=>setView('back',true));on('brOff',()=>setView('offline',true));on('brRuler',()=>rulerStart());
+  on('brNdvi',()=>{OV.ndvi=!OV.ndvi;ovSave();ovApply();if(OV.ndvi){map.setZoom(Math.min(map.getZoom(),9));card.classList.remove('open')}render()});
+  on('brRef',()=>{BR.at={};BR.d={};brLoad(true);render()});
+  document.querySelectorAll('[data-fy]').forEach(x=>x.onclick=()=>{const f=(BR.d.fy||[])[+x.dataset.fy];if(!f)return;if(!OV.ndvi){OV.ndvi=true;ovSave();ovApply()}brMark(f.ll,f.n);map.setView(f.ll,11);card.classList.remove('open')});
+  document.querySelectorAll('[data-fq]').forEach(x=>x.onclick=()=>{const r=FQ[+x.dataset.fq];if(!r)return;if(!OV.ndvi){OV.ndvi=true;ovSave();ovApply()}brMark(r.ll,r.n);map.setView(r.ll,8);card.classList.remove('open')});
+  brLoad()}},
 w0:{html(){return`<div class="v">
     <h2 class="ttl">وش اسمك؟</h2><p class="sub">عشان يعرفك الربع على الخريطة.</p>
     <input class="in lg" id="w0Name" maxlength="24" placeholder="اكتب اسمك" autocomplete="nickname">
@@ -3246,7 +3303,7 @@ function tabOf(v){return{bsl:'bsl',plc:'plc',wx:'wx',barr:'barr',set:'set'}[v]||
 function tabPaint(){const c=tabOf(view);document.querySelectorAll('#tabs [data-tab]').forEach(b=>{const on=b.dataset.tab===c;b.classList.toggle('on',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')})}
 
 // ================= طبقات فوق الخريطة: مطر، سحب، زحمة، تضاريس، رمال =================
-const OV=Object.assign({rain:false,cloud:false,traffic:false,relief:false,sand:false,cams:false,chk:false,h:0},LSj('rafiq.ovl',{}));
+const OV=Object.assign({ndvi:false,rain:false,cloud:false,traffic:false,relief:false,sand:false,cams:false,chk:false,h:0},LSj('rafiq.ovl',{}));
 const ovSave=()=>LS.set('rafiq.ovl',JSON.stringify(OV));
 for(const[n,z]of[['relief',260],['sandp',380],['wxp',390]]){const p=map.createPane(n);p.style.zIndex=z;if(n!=='sandp')p.style.pointerEvents='none';p.classList.add('pn-'+n)}
 const wxGrid=L.layerGroup().addTo(map),sandL=L.layerGroup().addTo(map);
@@ -3309,17 +3366,28 @@ function confirmDel(c){if(confirmDel.id!==c.id){confirmDel.id=c.id;toast('اضغ
   const end=()=>{st=null};b.addEventListener('pointerup',end);b.addEventListener('pointercancel',end);
   b.addEventListener('click',e=>{if(moved){e.preventDefault();e.stopPropagation();moved=false}},true)})();
 function ovBusy(on){const b=$('ovBar');if(b)b.classList.toggle('busy',on)}
-function ovApply(){reliefL[OV.relief?'addTo':'remove'](map);if(!OV.relief)map.removeLayer(reliefL);
+function ovApply(){ndviApply();reliefL[OV.relief?'addTo':'remove'](map);if(!OV.relief)map.removeLayer(reliefL);
   if(OV.traffic){if(!map.hasLayer(trafficL))trafficL.addTo(map)}else map.removeLayer(trafficL);
   paintGrid();paintSand();paintPts();ovPaint()}
-const OVL=[['rain','rain','المطر'],['cloud','cloud','السحب'],['traffic','traffic','الزحمة'],['cams','cam','الكاميرات'],['chk','shield','التفتيش'],['relief','mount','الجبال'],['sand','dune','الرمال']];
+
+// ===== طبقة الربيع: الغطاء النباتي (NDVI) من صور القمر الصناعي MODIS عبر خدمة NASA GIBS المفتوحة، دقة 250 م، كل 8 أيام =====
+const ndvi={back:0,lay:null,err:0,ok:0};
+function ndviDate(){const d=new Date(Date.now()-(12+ndvi.back*8)*864e5),y=d.getUTCFullYear(),doy=Math.floor((d-Date.UTC(y,0,1))/864e5)+1,s=Math.floor((doy-1)/8)*8+1;return new Date(Date.UTC(y,0,s))}
+const ndviLabel=()=>ndviDate().toLocaleDateString('ar-SA-u-nu-latn',{day:'numeric',month:'long',timeZone:'UTC'});
+function ndviUrl(){return`https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/MODIS_Terra_NDVI_8Day/default/${ndviDate().toISOString().slice(0,10)}/GoogleMapsCompatible_Level9/{z}/{y}/{x}.png`}
+function ndviApply(){if(!OV.ndvi){if(ndvi.lay)map.removeLayer(ndvi.lay);return}
+  if(!ndvi.lay){map.createPane('ndvip').style.zIndex=255;
+    ndvi.lay=L.tileLayer(ndviUrl(),{pane:'ndvip',maxNativeZoom:9,maxZoom:19,opacity:.72,attribution:'الربيع: NASA GIBS / MODIS'});
+    ndvi.lay.on('tileload',()=>{ndvi.ok++});ndvi.lay.on('tileerror',()=>{ndvi.err++;if(!ndvi.ok&&ndvi.err>=4&&ndvi.back<4){ndvi.back++;ndvi.err=0;ndvi.lay.setUrl(ndviUrl());ovPaint()}})}
+  if(!map.hasLayer(ndvi.lay))ndvi.lay.addTo(map);if(map.getZoom()>11&&ndviApply.told!==1){ndviApply.told=1;toast('🌱 طبقة الربيع أوضح لما تبعّد الخريطة شوي (دقتها 250 م)')}}
+const OVL=[['ndvi','leaf','الربيع'],['rain','rain','المطر'],['cloud','cloud','السحب'],['traffic','traffic','الزحمة'],['cams','cam','الكاميرات'],['chk','shield','التفتيش'],['relief','mount','الجبال'],['sand','dune','الرمال']];
 // كل الطبقات صارت داخل زر «نوع الخريطة»، والشريط فوق يعرض بس الشغّال منها عشان تطفيه بلمسة
 function ovPaint(){const b=$('ovBar');if(!b)return;const any=OV.rain||OV.cloud,btn=([k,e,n])=>`<button class="ovc${OV[k]?' on':''}" data-ov="${k}" aria-pressed="${!!OV[k]}">${ico(e)}${n}</button>`;
   const g=$('layOv');if(g){g.innerHTML=OVL.map(btn).join('');}
   b.innerHTML=OVL.filter(([k])=>OV[k]).map(btn).join('')+(any?`<button class="ovc tm" id="ovH">🕒 ${OV.h?'بعد '+OV.h+' س':'الحين'}</button>`:'')
     +(OV.cams?`<button class="ovc add" id="ovCamAdd">＋ كاميرا</button>`:'')
     +(OV.rain?'<span class="ovlg" aria-label="شدة المطر"><i style="background:#7cc0ff"></i><i style="background:#3d9bff"></i><i style="background:#1662d8"></i><i style="background:#7a2fe0"></i><small>خفيف ← غزير</small></span>':'')
-    +(OV.traffic?'<span class="ovlg"><i style="background:#1fae5b"></i><i style="background:#f5aa28"></i><i style="background:#e5253a"></i><small>سالك ← زحمة</small></span>':'');
+    +(OV.ndvi?`<span class="ovlg" aria-label="الغطاء النباتي"><i style="background:#c8a46e"></i><i style="background:#d9d98a"></i><i style="background:#8fc35a"></i><i style="background:#2f8a3a"></i><small>ناشف ← مخضر · صورة ${ndviLabel()}</small></span>`:'')+(OV.traffic?'<span class="ovlg"><i style="background:#1fae5b"></i><i style="background:#f5aa28"></i><i style="background:#e5253a"></i><small>سالك ← زحمة</small></span>':'');
   document.querySelectorAll('#ovBar [data-ov],#layOv [data-ov]').forEach(x=>x.onclick=()=>{const k=x.dataset.ov;OV[k]=!OV[k];ovSave();ovNote.k=null;
     if(k==='traffic'&&OV.traffic&&map.getZoom()<7)toast('🚦 قرّب على مدينة عشان تشوف الزحمة');if(k==='relief'&&OV.relief&&LS.get('rafiq.base','topo')==='topo')toast('⛰️ أوضح شي على الخريطة العامة أو الفضائية');ovApply()});
   if($('ovCamAdd'))$('ovCamAdd').onclick=()=>{live.pickCam=true;pickHintTx('📷 اضغط على مكان الكاميرا في الخريطة');$('pickHint').hidden=false;if(!wide())card.classList.remove('open')};
@@ -4491,6 +4559,12 @@ body.redm::after{content:"";position:fixed;left:0;right:0;top:0;bottom:calc(-1 *
 .ajwind{display:flex;align-items:center;gap:16px;margin:6px 0 10px}.ajwind small{display:block;color:var(--mut)}.ajwind b{font-size:24px}
 .ajrose{width:84px;height:84px;border-radius:50%;border:2px solid #D4A64A;position:relative;display:grid;place-items:center}.ajrose span{position:absolute;top:2px;font-size:12px;color:#D4A64A;font-weight:800}.ajrose svg{color:#D4A64A}
 .ajpr{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin:10px 0}.ajpr span{text-align:center;border:1px solid var(--line);border-radius:10px;padding:5px 2px}.ajpr small{display:block;font-size:11px;color:var(--mut)}.ajpr b{font-size:12.5px}.ajpr .nx{border-color:#D4A64A;background:rgba(212,166,74,.14)}
+/* البر */
+.brst{display:grid;gap:4px}.brst b{font-size:16px}.brst small{color:var(--mut);font-size:13px}.brst.good{border-color:#4caf6a}.brst.mid{border-color:#c9b04a}.brst.dry{border-color:#b98a55}
+.fyr,.fqr{width:100%;text-align:start;background:none;border:0;border-bottom:1px solid var(--line);color:inherit;font:inherit;cursor:pointer;grid-template-columns:1fr auto!important}
+.fyr span,.fqr span{font-size:12.5px;color:var(--mut)}.fyr span:nth-child(2){text-align:end}.fyr .fyg,.fqr .fyg{grid-column:auto}.fyg.good{color:#4caf6a!important;font-weight:700}.fyg.mid{color:#c9a23a!important;font-weight:700}.fyg.dry{color:#b98a55!important}
+.fyr .fyg{grid-column:1/3}.fqr>span:not(.fyg){grid-column:1/3}.fqbar{height:6px;border-radius:3px;background:var(--line);position:relative;overflow:hidden}.fqbar u{position:absolute;top:0;bottom:0;right:0;background:linear-gradient(90deg,#2f6fd0,#6fb3e3);border-radius:3px}
+#brNdvi{margin-top:10px}
 /* الإعدادات */
 .sett .sh{margin:16px 0 8px;font-size:15.5px;font-weight:800}
 .sset{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px}
