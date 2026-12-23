@@ -24,3 +24,6 @@
   window.makeDrag=drag;window.resetPos=()=>{['rafiq.pos.mic','rafiq.pos.dock','rafiq.pos.card','rafiq.pos.lux'].forEach(k=>{try{localStorage.removeItem(k)}catch(_){}});
     ['dvVoice','minDock','card','lux'].forEach(id=>{const el=document.getElementById(id);if(el)['left','top','right','bottom','transform'].forEach(p=>el.style.removeProperty(p))})};
 })();
+
+// عجلة الماوس على صف أزرار أفقي: تحرّكه يمين ويسار
+document.addEventListener('wheel',e=>{if(e.ctrlKey||Math.abs(e.deltaX)>Math.abs(e.deltaY))return;const r=e.target.closest&&e.target.closest('.plF,.mchips,.tabsx,.chips,.ovBar');if(!r||r.scrollWidth<=r.clientWidth+2)return;r.scrollLeft-=e.deltaY;e.preventDefault()},{passive:false});
