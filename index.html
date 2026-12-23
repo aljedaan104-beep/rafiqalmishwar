@@ -2137,13 +2137,13 @@ async function voiceInvite(names){names=[...new Set((names||[]).map(x=>String(x)
   if(live.joined&&!live.owner){toast('الدعوات من مدير الرحلة بس');speak('الدعوات من مدير الرحلة بس');return false}
   if(!live.joined){if(!myName())LS.set('rafiq.name','صاحب الرحلة');wiz.title='رحلة '+myName();wiz.dest=null;toast('📍 أجهّز الرحلة…');
     let ok=false;try{ok=await createTrip()}catch(e){}if(!ok){toast('ما قدرت أجهّز الرحلة، تأكد من النت وجرّب مرة ثانية');return false}}
-  invq.list=names.map(n=>{const c=crewFind(n);return{n:c?c.n:n,p:c?c.p:'',s:c&&c.s?1:0,url:inviteUrl(c&&c.id),sent:false}});
+  invq.grp=0;invq.list=names.map(n=>{const c=crewFind(n);return{n:c?c.n:n,p:c?c.p:'',s:c&&c.s?1:0,url:inviteUrl(c&&c.id),sent:false}});
   // أعضاء «مجموعتي»: الرابط يوصلهم إشعار على طول
   const done=[];await Promise.all(invq.list.map(async it=>{const c=crewFind(it.n);if(!c||!c.s)return;
     use('grp_invite');if(await grpPush(c,{t:'🚙 دعوة طلعة من '+(myName()||'ربعك'),b:'«'+(live.title||'طلعة')+'»'+(live.dest?' · الوجهة: '+live.dest.n:'')+'. اضغط هنا وانضم',u:it.url})){it.sent=true;it.push=true;done.push(it.n)}}));
   const left=invq.list.filter(x=>!x.sent);invq.next=left.length?left[0].n:'';setView('invq',true);const miss=left.filter(x=>!x.p).length;
   speak((done.length?'وصل إشعار الدعوة ل'+done.join(' و')+'. ':'')+(left.length?'جهّزت '+(left.length===1?'رابط ':left.length+' روابط ')+(done.length?'للباقين':'')+'. اضغط أرسل عند كل اسم'+(miss?'، وبعض الأسماء ما عندي رقمها':''):'وإذا فتحه بيدخل الرحلة على طول'));return true}
-function invSend(i){const it=invq.list[i];if(!it)return;const msg=inviteMsg(it.url);
+function invSend(i){const it=invq.list[i];if(!it)return;const msg=it.msg||inviteMsg(it.url);
   if(it.p){const u=(isPhone?'whatsapp://send?phone=':'https://wa.me/')+it.p+(isPhone?'&text=':'?text=')+encodeURIComponent(msg);if(isPhone)location.href=u;else{const w=window.open(u,'_blank','noopener');if(!w)copy(msg)}}
   else shareText('رفيق المشوار',msg);
   it.sent=true;const nx=invq.list.find(x=>!x.sent);invq.next=nx?nx.n:'';render()}
@@ -2815,18 +2815,43 @@ sugg:{html(){const d=LSj('rafiq.suggd',{});return`<div class="v">
         body:JSON.stringify({txt,kind:k,contact:$('sgCt').value.trim().slice(0,80)||null,dev:RQ.dev,v:'web-1'})});if(!r.ok)throw 0;
       LS.del?LS.del('rafiq.suggd'):localStorage.removeItem('rafiq.suggd');use('feedback_'+k);toast('✅ وصلت، شكراً لك. كل اقتراح نقراه',5000);speak('وصل اقتراحك، شكراً لك');setView('home')}
     catch(e){b.disabled=false;b.textContent='أرسل';toast('ما وصلت، تأكد من النت وجرّب مرة ثانية. كلامك محفوظ')}}}},
-grp:{html(){const L0=crew;return`<div class="v">
+grp:{html(){const L0=crew,sel=L0.filter(x=>x.sel!==false),selP=sel.filter(x=>x.s),selN=sel.filter(x=>!x.s);
+  return`<div class="v gpv">
     <div class="thead"><div class="ttl2">مجموعتي</div><button class="ib" id="gpClose" aria-label="إغلاق">${ico('x')}</button></div>
-    <p class="sub">أضف ربعك مرة وحدة. بعدها قل: «يا رفيق أرسل رابط الطلعة لفهد» ويوصله إشعار على جواله، يضغطه ويدخل الرحلة على طول.</p>
     <label class="fine" for="gpMe" style="margin:0">اسمك (هذا اللي يشوفه ربعك في الدعوة)</label>
     <input class="in" id="gpMe" maxlength="24" placeholder="اكتب اسمك هنا، مثل: أبو فهد" value="${esc(myName())}">
-    <button class="btn pri big" id="gpAdd">${ico('users')}أضف شخص للمجموعة</button>
-    ${L0.length?L0.map((x,i)=>`<div class="iqr"><div class="iqn"><b>${esc(x.n)}</b><small>${x.s?'🔔 توصله الدعوات بإشعار':x.id?'انضم بدون إشعارات · '+(x.p?'واتساب':'مشاركة'):x.p?'📱 واتساب فقط · ما انضم للمجموعة بعد':'ما انضم بعد'}</small></div>
-      ${x.s?'':`<button class="btn sm" data-gpa="${i}">أرسل له رابط المجموعة</button>`}<button class="ib sm danger" data-gpd="${i}" aria-label="احذف ${esc(x.n)}">${ico('trash')}</button></div>`).join(''):'<p class="fine">ما فيه أحد بعد. اضغط «أضف شخص» وأرسل الرابط بالواتساب.</p>'}
-    <p class="fine">في الآيفون: اللي ينضم لازم يكون مضيف التطبيق لشاشته الرئيسية ويفتحه من هناك، عشان توصله الإشعارات. والأندرويد يشتغل من المتصفح.</p></div>`},
- bind(){$('gpClose').onclick=()=>setView('home');$('gpMe').oninput=e=>{const v=e.target.value.trim().slice(0,24);LS.set('rafiq.name',v);e.target.classList.remove('need')};$('gpAdd').onclick=()=>grpAdd();
-  $('cv').querySelectorAll('[data-gpa]').forEach(b=>b.onclick=()=>grpAdd(crew[+b.dataset.gpa].n));
-  $('cv').querySelectorAll('[data-gpd]').forEach(b=>b.onclick=()=>{const c=crew[+b.dataset.gpd];if(!c||!confirm('تحذف '+c.n+' من مجموعتك؟'))return;crew.splice(+b.dataset.gpd,1);saveCrew();setTimeout(render,0)})}},
+    <h3 class="sh">➕ أضف ربعك</h3>
+    <div class="gpadd"><input class="in" id="gpN" maxlength="24" placeholder="الاسم" autocomplete="off"><input class="in" id="gpP" inputmode="tel" maxlength="16" placeholder="رقم الجوال" autocomplete="off"><button class="btn pri" id="gpSave">أضف</button></div>
+    ${L0.length?`<div class="gpbar"><b>${L0.length} في المجموعة · محدد ${sel.length}</b><button class="btn sm" id="gpAll">${sel.length===L0.length?'إلغاء الكل':'✓ تحديد الكل'}</button></div>
+    <div class="gplist">${L0.map((x,i)=>{const on=x.sel!==false;return`<div class="gprow${on?' on':''}">
+      <div class="gpyn" role="group" aria-label="${esc(x.n)}"><button type="button" data-gy="${i}" class="${on?'y':''}" aria-pressed="${on}">نعم</button><button type="button" data-gn="${i}" class="${on?'':'n'}" aria-pressed="${!on}">لا</button></div>
+      <div class="gpi"><b>${esc(x.n)}</b><small>${x.p?'+'+esc(x.p)+' · ':''}${x.s?'<span class="gok">✅ يوصله إشعار</span>':'<span class="gnd">📩 يحتاج الرابط أول مرة</span>'}</small>
+        ${x.p?'':`<input class="in sm" inputmode="tel" data-gpp="${i}" placeholder="أضف رقم ${esc(x.n)}">`}</div>
+      <button class="ib sm danger" data-gpd="${i}" aria-label="احذف ${esc(x.n)}">${ico('trash')}</button></div>`}).join('')}</div>
+    <h3 class="sh">📨 الإرسال للمحددين (${sel.length})</h3>
+    <button class="btn pri big" id="gpTrip"${sel.length?'':' disabled'}>🚙 أرسل دعوة الطلعة</button>
+    <p class="fine">${selP.length?'يوصل إشعار على طول لـ '+selP.length+' ('+selP.map(x=>esc(x.n)).join('، ')+').':''}${selN.length?' والباقين ('+selN.length+') تنفتح لك محادثة واتساب كل واحد والرسالة جاهزة، لأن كل واحد له رابط خاص فيه.':''}</p>
+    ${selN.length?`<div class="grid2"><button class="btn" id="gpSms">💬 رابط المجموعة برسالة وحدة</button><button class="btn" id="gpWa">🟢 رابط المجموعة بالواتساب</button></div>
+    <p class="fine">رابط المجموعة يروح لـ ${selN.length} اللي ما انضموا. «رسالة وحدة» تفتح الرسائل وفيها أرقامهم كلهم، تضغط إرسال مرة وحدة${isIOS?' (في الآيفون تطلع رسالة جماعية)':''}. بعد ما يفتحه الواحد ويوافق، يصير يوصله إشعار.</p>`:''}`
+    :'<p class="fine">ما فيه أحد بعد. اكتب الاسم والرقم واضغط «أضف».</p>'}
+    <p class="fine">الأرقام تنحفظ في جوالك بس. في الآيفون: اللي ينضم لازم يكون مضيف التطبيق لشاشته الرئيسية ويفتحه من هناك عشان توصله الإشعارات.</p></div>`},
+ bind(){$('gpClose').onclick=()=>setView('home');$('gpMe').oninput=e=>{const v=e.target.value.trim().slice(0,24);LS.set('rafiq.name',v);e.target.classList.remove('need')};
+  const add=()=>{const n=$('gpN').value.trim().slice(0,24),raw=$('gpP').value.trim(),ph=raw?normPh(raw):'';if(!n){$('gpN').focus();return toast('اكتب الاسم')}if(raw&&!ph){$('gpP').focus();return toast('الرقم مو صحيح، اكتبه مثل 0555123456')}
+    let c=crew.find(x=>normAr(x.n)===normAr(n));if(c){if(ph)c.p=ph;c.sel=true;toast('حدّثت '+c.n)}else{crew.push({n,p:ph,sel:true});toast('➕ أضفت '+n)}saveCrew();use('grp_add');render();setTimeout(()=>{const f=$('gpN');f&&f.focus()},60)};
+  $('gpSave').onclick=add;$('gpN').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('gpP').focus()}};$('gpP').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();add()}};
+  const cv=$('cv'),setSel=(i,v)=>{const c=crew[i];if(!c)return;c.sel=v;saveCrew();render()};
+  cv.querySelectorAll('[data-gy]').forEach(b=>b.onclick=()=>setSel(+b.dataset.gy,true));cv.querySelectorAll('[data-gn]').forEach(b=>b.onclick=()=>setSel(+b.dataset.gn,false));
+  if($('gpAll'))$('gpAll').onclick=()=>{const all=crew.every(x=>x.sel!==false);crew.forEach(x=>x.sel=!all);saveCrew();render()};
+  cv.querySelectorAll('[data-gpp]').forEach(inp=>inp.onchange=()=>{const c=crew[+inp.dataset.gpp],ph=normPh(inp.value);if(!c)return;if(!ph)return toast('الرقم مو صحيح');c.p=ph;saveCrew();toast('📇 حفظت رقم '+c.n);setTimeout(render,0)});
+  cv.querySelectorAll('[data-gpd]').forEach(b=>b.onclick=()=>{const c=crew[+b.dataset.gpd];if(!c||!confirm('تحذف '+c.n+' من مجموعتك؟'))return;crew.splice(+b.dataset.gpd,1);saveCrew();setTimeout(render,0)});
+  const needName=()=>{if(myName())return false;const f=$('gpMe');f.focus();f.classList.add('need');toast('اكتب اسمك أول، عشان يعرف ربعك مين اللي يدعوهم');return true};
+  if($('gpTrip'))$('gpTrip').onclick=async()=>{if(needName())return;const L=crew.filter(x=>x.sel!==false).map(x=>x.n);if(!L.length)return;use('grp_trip_batch');$('gpTrip').disabled=true;try{await voiceInvite(L)}finally{const b=$('gpTrip');if(b)b.disabled=false}};
+  if($('gpSms'))$('gpSms').onclick=()=>{if(needName())return;const L=crew.filter(x=>x.sel!==false&&!x.s),ph=L.filter(x=>x.p).map(x=>'+'+x.p),miss=L.filter(x=>!x.p).map(x=>x.n);
+    if(!ph.length)return toast('ما عندي أرقامهم. أضف أرقامهم أول');use('grp_sms');const body=encodeURIComponent(grpMsg());
+    location.href=isIOS?'sms:/open?addresses='+ph.join(',')+'&body='+body:'sms:'+ph.join(',')+'?body='+body;grpSync();
+    if(miss.length)setTimeout(()=>toast('ما عندي رقم: '+miss.join('، ')+'. أضف أرقامهم أو أرسل لهم بالواتساب',7000),800)};
+  if($('gpWa'))$('gpWa').onclick=()=>{if(needName())return;const L=crew.filter(x=>x.sel!==false&&!x.s);if(!L.length)return;use('grp_wa');const m=grpMsg();
+    invq.list=L.map(x=>({n:x.n,p:x.p||'',s:0,msg:m,sent:false}));invq.next=invq.list[0].n;invq.grp=1;setView('invq',true);grpSync()}}},
 gjoin:{html(){const ios=isIOS&&!isStandalone();return`<div class="v">
     <div class="thead"><div class="ttl2">دعوة للمجموعة</div><button class="ib" id="gjClose" aria-label="إغلاق">${ico('x')}</button></div>
     <h2 class="ttl">${esc(gjoin.n||'واحد من ربعك')} يبي يضيفك لمجموعته</h2>
@@ -2840,12 +2865,12 @@ gjoin:{html(){const ios=isIOS&&!isStandalone();return`<div class="v">
   if($('gjCopy'))$('gjCopy').onclick=()=>copy(location.origin+location.pathname+'#c='+gjoin.o+'.'+gjoin.k+'.'+b64u(te.encode(gjoin.n||'')))}},
 invq:{html(){const L0=invq.list;return`<div class="v">
     <div class="thead"><div class="ttl2">أرسل الدعوات</div><button class="ib" id="iqClose" aria-label="إغلاق">${ico('x')}</button></div>
-    <p class="sub">كل اسم له رابط خاص فيه. اضغط «أرسل»، يفتح واتساب والرسالة جاهزة، اضغط إرسال وارجع هنا للي بعده.</p>
+    <p class="sub">${invq.grp?'رابط المجموعة':'كل اسم له رابط خاص فيه'}. اضغط «أرسل»، يفتح واتساب والرسالة جاهزة، اضغط إرسال وارجع هنا للي بعده.</p>
     ${L0.map((x,i)=>`<div class="iqr${x.sent?' ok':''}"><div class="iqn"><b>${esc(x.n)}</b><small>${x.push?'🔔 وصله إشعار في التطبيق':x.p?'+'+esc(x.p):'ما عندي رقمه: بتختاره من جهات الاتصال'}</small></div>
       <button class="btn ${x.sent?'':'pri'} sm" data-iq="${i}">${x.push?'🔔 وصلته':x.sent?'✓ انرسلت':'أرسل'}</button></div>
       ${x.p||x.sent?'':`<div class="iqp"><input class="in" inputmode="tel" data-iqp="${i}" placeholder="رقم جوال ${esc(x.n)} (اختياري، ينحفظ للمرات الجاية)"></div>`}`).join('')}
     <p class="fine">تقدر تحفظ أرقام الربع بالصوت: «احفظ رقم سعد 0555123456». والمرة الجاية قل: «أرسل الرابط لسعد وفهد».</p></div>`},
- bind(){$('iqClose').onclick=()=>setView(live.joined?'trip':'home');
+ bind(){$('iqClose').onclick=()=>{if(invq.grp){invq.grp=0;setView('grp',true)}else setView(live.joined?'trip':'home')};
   $('cv').querySelectorAll('[data-iq]').forEach(b=>b.onclick=()=>invSend(+b.dataset.iq));
   $('cv').querySelectorAll('[data-iqp]').forEach(inp=>inp.onchange=()=>{const it=invq.list[+inp.dataset.iqp],ph=normPh(inp.value);if(!ph)return toast('الرقم مو صحيح');it.p=ph;crewSave(it.n,ph);toast('📇 حفظت رقم '+it.n);setTimeout(render,0)})}},
 w3:{html(){return`<div class="v">
@@ -4750,6 +4775,14 @@ body.redm::after{content:"";position:fixed;left:0;right:0;top:0;bottom:calc(-1 *
 .fyr span,.fqr span{font-size:12.5px;color:var(--mut)}.fyr span:nth-child(2){text-align:end}.fyr .fyg,.fqr .fyg{grid-column:auto}.fyg.good{color:#4caf6a!important;font-weight:700}.fyg.mid{color:#c9a23a!important;font-weight:700}.fyg.dry{color:#b98a55!important}
 .fyr .fyg{grid-column:1/3}.fqr>span:not(.fyg){grid-column:1/3}.fqbar{height:6px;border-radius:3px;background:var(--line);position:relative;overflow:hidden}.fqbar u{position:absolute;top:0;bottom:0;right:0;background:linear-gradient(90deg,#2f6fd0,#6fb3e3);border-radius:3px}
 #brNdvi{margin-top:10px}
+/* مجموعتي */
+.gpadd{display:grid;grid-template-columns:1fr 1.2fr auto;gap:6px}.gpadd .btn{min-height:44px;padding:0 16px;width:auto}
+.gpbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0 6px}.gpbar .btn.sm{width:auto;min-height:36px;padding:0 12px}
+.gplist{display:grid;gap:6px}.gprow{display:grid;grid-template-columns:auto 1fr 36px;align-items:center;gap:8px;padding:7px 8px;border:1px solid var(--line);border-radius:14px}.gprow.on{border-color:#D4A64A}
+.gpyn{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}.gpyn button{min-width:44px;min-height:36px;border:0;background:none;color:inherit;font:700 13.5px Tajawal,system-ui,sans-serif;cursor:pointer}
+.gpyn button.y{background:#2e8b57;color:#fff}.gpyn button.n{background:#8a3b3b;color:#fff}
+.gpi{display:grid;gap:2px;min-width:0}.gpi b{font-size:15px}.gpi small{font-size:12px;color:var(--mut)}.gok{color:#2e8b57;font-weight:700}.gnd{color:#b7791f;font-weight:700}.gpi .in.sm{min-height:36px;font-size:14px;margin-top:4px}
+@media(max-width:380px){.gpadd{grid-template-columns:1fr 1fr}.gpadd .btn{grid-column:1/3}}
 /* الصلاة */
 .allist{display:grid;gap:6px}.alrow{display:grid;grid-template-columns:44px auto 1fr 36px;align-items:center;gap:8px;padding:6px 8px;border:1px solid var(--line);border-radius:12px}
 .alrow .num{font-weight:800;font-size:16px}.alrow b{font-size:14.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.alrow small{grid-column:2/4;color:var(--mut);font-size:12px;margin-top:-4px}.alrow.off{opacity:.55}
