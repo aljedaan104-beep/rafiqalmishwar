@@ -1,16 +1,16 @@
 {
  "release": "2026-12-16.0",
- "count": 238938,
- "tiles": 2316,
+ "count": 220316,
+ "tiles": 2327,
  "kinds": {
-  "food": 104590,
-  "bank": 9106,
-  "fix": 9577,
-  "store": 77043,
-  "fuel": 3858,
-  "shop": 1320,
-  "pharm": 26486,
-  "mosque": 6958
+  "food": 95592,
+  "bank": 8866,
+  "store": 67612,
+  "fix": 9343,
+  "fuel": 3775,
+  "shop": 1315,
+  "mosque": 6788,
+  "pharm": 27025
  },
  "unmapped_top": [
   [
@@ -106,10 +106,6 @@
    2475
   ],
   [
-   "outpatient_care_facility",
-   2459
-  ],
-  [
    "education",
    2167
   ],
@@ -136,10 +132,6 @@
   [
    "specialty_school",
    1697
-  ],
-  [
-   "casual_eatery",
-   1594
   ],
   [
    "airport",
@@ -252,6 +244,14 @@
   [
    "b2b_office_and_professional_service",
    738
+  ],
+  [
+   "swimming_pool",
+   733
+  ],
+  [
+   "mountain",
+   720
   ]
  ],
  "attribution": "Overture Maps Foundation — places: CDLA-Permissive-2.0 (Meta, Microsoft, others) and Apache-2.0 (Foursquare). https://docs.overturemaps.org/attribution/"
