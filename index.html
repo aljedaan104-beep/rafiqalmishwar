@@ -3379,7 +3379,9 @@ const prLeftTx=ms=>{const s=Math.max(0,Math.floor(ms/1000)),h=Math.floor(s/3600)
 function prCfg(){const o=LSj('rafiq.pralarm',{});return{on:o.on&&typeof o.on==='object'?o.on:{},off:[0,5,10,15,30].includes(o.off)?o.off:0,voice:o.voice!==false,snd:o.snd==='siren'?'siren':'chime',fired:o.fired&&typeof o.fired==='object'?o.fired:{}}}
 function prSave(A){LS.set('rafiq.pralarm',JSON.stringify(A))}
 function prTick(){if(view!=='pray'){clearInterval(prTick.h);return}const e=$('prLeft');if(!e)return;const[ll]=prSpot(),nx=prNext(ll,Date.now());if(nx.t-Date.now()<=0||e.dataset.k&&e.dataset.k!==nx.k){render();return}e.dataset.k=nx.k;e.textContent=prLeftTx(nx.t-Date.now())}
-let prAc=null;function prUnlock(){try{prAc=prAc||new(window.AudioContext||window.webkitAudioContext)();prAc.resume()}catch(e){}}
+let prAc=null,prBusy=0;function prUnlock(){try{prAc=prAc||new(window.AudioContext||window.webkitAudioContext)();prAc.resume().catch(()=>{});prIdle(4000)}catch(e){}}
+// نوقف محرك الصوت إذا ما فيه منبه يرن، عشان ما يمسك سماعة الجوال ويخرب صوت رفيق والمايك
+function prIdle(ms){clearTimeout(prIdle.h);prIdle.h=setTimeout(()=>{if(!prBusy&&prAc&&prAc.state==='running')prAc.suspend().catch(()=>{})},ms)}
 function prChime(){try{prUnlock();const ac=prAc,t0=ac.currentTime;[[659,0],[784,.35],[988,.7],[784,1.25],[988,1.6],[1319,1.95]].forEach(([f,d])=>{const o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(0,t0+d);g.gain.linearRampToValueAtTime(.35,t0+d+.03);g.gain.exponentialRampToValueAtTime(.001,t0+d+.9);o.connect(g).connect(ac.destination);o.start(t0+d);o.stop(t0+d+1)})}catch(e){}}
 function prRing(k,test){const A=prCfg(),n=PRN2[k]||'الصلاة',msg=k==='sun'?'🌅 الشروق':A.off&&!test?`🕌 باقي ${A.off} دقيقة على ${n}`:`🕌 حان وقت صلاة ${n}`;
   if(A.snd==='siren'){alRingUI({label:msg.replace(/^\S+\s/,''),snd:'siren',test:!!test})}else{prChime();try{navigator.vibrate&&navigator.vibrate([400,200,400,200,600])}catch(e){}}toast(msg+(test?' (تجربة)':''),8000);
@@ -3409,9 +3411,9 @@ function alSiren(){prUnlock();const ac=prAc;if(!ac)return null;const o=ac.create
     for(let i=0;i<14&&t<t0+T;i++){fr.forEach(p=>{p.linearRampToValueAtTime(1500,t+.12);p.linearRampToValueAtTime(700,t+.24)});t+=.24}}
   o2.detune.value=8;const g2=ac.createGain();g2.gain.value=.35;o.connect(f);o2.connect(g2).connect(f);f.connect(g).connect(ac.destination);o.start(t0);o2.start(t0);o.stop(t0+T);o2.stop(t0+T);
   return{stop(){try{const n=ac.currentTime;g.gain.cancelScheduledValues(n);g.gain.setValueAtTime(g.gain.value,n);g.gain.linearRampToValueAtTime(0,n+.08);o.stop(n+.1);o2.stop(n+.1)}catch(e){}}}}
-function alChimeLoop(){prChime();const h=setInterval(prChime,3200),k=setTimeout(()=>clearInterval(h),60000);return{stop(){clearInterval(h);clearTimeout(k)}}}
-function alStop(){if(alSnd){alSnd.stop();alSnd=null}clearInterval(alStop.v);try{navigator.vibrate&&navigator.vibrate(0)}catch(e){}const m=$('alRing');if(m)m.remove()}
-function alRingUI(a){alStop();alSnd=a.snd==='chime'?alChimeLoop():alSiren();const vib=()=>{try{navigator.vibrate&&navigator.vibrate([700,300,700,300,700])}catch(e){}};vib();alStop.v=setInterval(vib,3000);
+function alChimeLoop(){prChime();const h=setInterval(()=>{prChime();prBusy=1},3200),k=setTimeout(()=>clearInterval(h),60000);return{stop(){clearInterval(h);clearTimeout(k)}}}
+function alStop(){prBusy=0;prIdle(400);if(alSnd){alSnd.stop();alSnd=null}clearInterval(alStop.v);try{navigator.vibrate&&navigator.vibrate(0)}catch(e){}const m=$('alRing');if(m)m.remove()}
+function alRingUI(a){alStop();prBusy=1;alSnd=a.snd==='chime'?alChimeLoop():alSiren();const vib=()=>{try{navigator.vibrate&&navigator.vibrate([700,300,700,300,700])}catch(e){}};vib();alStop.v=setInterval(vib,3000);
   setTimeout(()=>{if(alSnd)alStop()},a.test?6000:60000);
   const m=document.createElement('div');m.id='alRing';m.setAttribute('role','alertdialog');m.setAttribute('aria-label','منبه '+a.label);
   m.innerHTML=`<div class="alrc"><div class="alri">${a.snd==='chime'?'🔔':'🚨'}</div><b>${esc(a.label||'منبه')}</b><span class="num">${clock(Date.now())}</span>
@@ -3430,7 +3432,7 @@ function alIcs(){const L=ALM.list().filter(a=>a.on);if(!L.length)return toast('�
     const x=document.createElement('a');x.href=URL.createObjectURL(blob);x.download=fn;document.body.appendChild(x);x.click();setTimeout(()=>{URL.revokeObjectURL(x.href);x.remove()},5000);toast('📅 افتح الملف وأضفه للتقويم')})()}
 setInterval(alCheck,10000);setTimeout(alCheck,3000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)alCheck()});
 // المتصفح ما يسمح بالصوت إلا بعد أول لمسة: نجهّز الصوت مع أول لمسة في التطبيق
-addEventListener('pointerdown',function un(){prUnlock();removeEventListener('pointerdown',un,true)},true);
+addEventListener('pointerdown',function un(){const A=prCfg();if(!Object.values(A.on).some(Boolean)&&!ALM.list().some(a=>a.on))return;prUnlock();removeEventListener('pointerdown',un,true)},true);
 function prCheck(){const A=prCfg();if(!Object.values(A.on).some(Boolean))return;const[ll]=prSpot(),now=Date.now(),p=prayers(ll[0],ll[1],now),day=new Date().toDateString();let ch=false;
   for(const k of Object.keys(A.on)){if(!A.on[k]||!p[k])continue;const at=p[k]-A.off*60000,id=day+k;if(now>=at&&now-at<10*60000&&!A.fired[id]){A.fired[id]=1;ch=true;prRing(k)}}
   if(ch){for(const id in A.fired)if(!id.startsWith(day))delete A.fired[id];prSave(A)}}
