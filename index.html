@@ -521,7 +521,7 @@ details summary{cursor:pointer;color:var(--mut);font-weight:700;min-height:40px;
 <script src="js/13-views.js?v=0dc24ac6"></script>
 <script src="js/14-offline-gpx.js?v=db043139"></script>
 <script src="js/15-settings-prayer.js?v=adf0055e"></script>
-<script src="js/16-overlays.js?v=16e88975"></script>
+<script src="js/16-overlays.js?v=b15cf0af"></script>
 <script src="js/17-start.js?v=e955dd35"></script>
 
 <style>
@@ -1437,6 +1437,11 @@ body .res .pdl button.on{border-color:#0F1630!important;background:#F6EFE3!impor
 body .pdl button.on .pdt{color:#0F1630!important}
 /* لوحة رفيق الذكي */
 body .ansh{background:#FFFCF7!important}
+/* المحلات على الخريطة */
+.shmk{display:flex;align-items:center;gap:4px;transform:translateZ(0)}.shmk i{display:grid;place-items:center;flex:0 0 26px;width:26px;height:26px;border-radius:50%;background:#fff;border:1.5px solid #D4A64A;font-style:normal;font-size:14px;box-shadow:0 1px 4px rgba(15,22,48,.3)}
+.shmk b{white-space:nowrap;font:700 11.5px Tajawal,sans-serif;color:#1C2333;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 2px #fff}
+.shmk.k-fuel i{border-color:#d7263d}.shmk.k-pharm i{border-color:#2a9d8f}
+.shpBtns{display:flex;gap:8px;margin-top:8px;width:100%}.shpBtns button{flex:1 1 0;min-width:0;white-space:nowrap;border:0;border-radius:12px;padding:10px;font:700 14px Tajawal,sans-serif;background:linear-gradient(180deg,#f2dc9c,#c9a24e);color:#1b1404;cursor:pointer}.shpBtns button.g{background:#fff;border:1px solid #D4A64A;color:#1C2333}
 /* زر «أوقف الكلام»: يطلع بس ورفيق يتكلم */
 #shhB{position:fixed;z-index:1400;left:50%;transform:translateX(-50%);bottom:calc(var(--tb,0px) + 14px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:6px;border:0;border-radius:999px;padding:10px 18px;background:#0F1630;color:#fff;font:700 15px Tajawal,sans-serif;box-shadow:0 6px 18px rgba(15,22,48,.35);cursor:pointer}
 #shhB[hidden]{display:none}
@@ -1524,6 +1529,7 @@ body.redm::after{content:"";position:fixed;left:0;right:0;top:0;bottom:calc(-1 *
 </style>
 <script src="js/23-card-drag.js?v=ac272024"></script>
 <script src="js/24-quakes.js?v=02048053"></script>
+<script src="js/25-shops-map.js?v=ad33334d"></script>
 <style>@media(min-width:900px){body:not([data-view="home"]) #card .grab,body:not([data-view="home"]) #card .thead{cursor:move}#card.cdrag{transition:none!important;user-select:none;box-shadow:0 24px 60px rgba(8,12,30,.5)!important}}</style>
 </body>
 </html>

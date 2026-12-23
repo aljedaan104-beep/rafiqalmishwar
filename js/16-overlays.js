@@ -63,7 +63,7 @@ function confirmDel(c){if(confirmDel.id!==c.id){confirmDel.id=c.id;toast('اضغ
   const end=()=>{st=null};b.addEventListener('pointerup',end);b.addEventListener('pointercancel',end);
   b.addEventListener('click',e=>{if(moved){e.preventDefault();e.stopPropagation();moved=false}},true)})();
 function ovBusy(on){const b=$('ovBar');if(b)b.classList.toggle('busy',on)}
-function ovApply(){ndviApply();if(window.qkApply)qkApply();reliefL[OV.relief?'addTo':'remove'](map);if(!OV.relief)map.removeLayer(reliefL);
+function ovApply(){ndviApply();if(window.qkApply)qkApply();if(window.shApply)shApply();reliefL[OV.relief?'addTo':'remove'](map);if(!OV.relief)map.removeLayer(reliefL);
   if(OV.traffic){if(!map.hasLayer(trafficL))trafficL.addTo(map)}else map.removeLayer(trafficL);
   paintGrid();paintSand();paintPts();ovPaint()}
 
