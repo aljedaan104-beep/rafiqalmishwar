@@ -1,7 +1,8 @@
 // رفيق المشوار: الأوامر الصوتية والوضع الصوتي الدائم
 // ================= الأوامر الصوتية: أوامر سريعة تتنفذ على طول، والباقي يروح لرفيق الذكي =================
 const spClean=t=>String(t||'').replace(/[\u{1F000}-\u{1FFFF}\u2190-\u21FF\u2300-\u27BF\u2B00-\u2BFF\uFE0F\u200D·•«»*#_`|]/gu,' ').replace(/https?:\/\/\S+/g,'').replace(/\s+/g,' ').trim();
-function spUtt(t,done){const u=new SpeechSynthesisUtterance(t);u.lang='ar-SA';const v=speechSynthesis.getVoices().find(v=>/^ar/i.test(v.lang));if(v)u.voice=v;
+var SPG=0;// رقم الجلسة: أي «أوقف» يرفعه، فما يكمل شي معلّق بعده
+function spUtt(t,done){const g=SPG;const d0=done;done=d0&&(()=>{if(g===SPG)d0()});const u=new SpeechSynthesisUtterance(t);u.lang='ar-SA';const v=speechSynthesis.getVoices().find(v=>/^ar/i.test(v.lang));if(v)u.voice=v;
   u.onend=u.onerror=()=>{try{done&&done()}catch(e){}if(window.vmLater)vmLater(700)};return u}
 function speak(t,done){if(!('speechSynthesis' in window)||(drv.on&&drv.mute)){done&&done();return}try{if(window.vmStop)vmStop();speechSynthesis.cancel();speechSynthesis.speak(spUtt(spClean(t),done))}catch(e){done&&done()}}
 // الوضع الصوتي: التنبيهات تنقرأ بالدور بدون ما تقطع بعض
@@ -171,3 +172,10 @@ async function loadNames(){
   $('nmInfo').textContent=n?`ظاهر ${n} اسم. اضغط أي اسم لخيارات أكثر.`:'ما فيه أسماء مسجلة لهذي المنطقة.'}
 map.on('moveend',()=>{clearTimeout(namesTimer);namesTimer=setTimeout(loadNames,700);if(!myPos&&view==='home'){clearTimeout(paintWx.t);paintWx.t=setTimeout(paintWx,900)}});
 
+
+// ================= «أوقف الكلام»: زر إغلاق، أو زر الإيقاف، أو Esc يسكّت رفيق ويلغي أي متابعة =================
+function shh(){SPG++;try{speechSynthesis.cancel()}catch(e){}if(voiceOnce.r){const r=voiceOnce.r;voiceOnce.r=null;r.onend=r.onresult=null;try{r.abort()}catch(e){}$('dvVoice')&&$('dvVoice').classList.remove('on')}ai.voice=false;if(window.vmLater)vmLater(1500);shhPaint()}
+function shhPaint(){const b=$('shhB');if(!b)return;let on=false;try{on=speechSynthesis.speaking||speechSynthesis.pending}catch(e){}on=on||!!voiceOnce.r;b.hidden=!on}
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('button[aria-label^="إغلاق"],#dvEnd');if(b)shh()},true);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')shh()});
+{const b=document.createElement('button');b.id='shhB';b.type='button';b.hidden=true;b.innerHTML='<span aria-hidden="true">🔇</span> أوقف الكلام';b.onclick=e=>{e.stopPropagation();shh();toast('سكّت')};document.body.appendChild(b);setInterval(shhPaint,400)}

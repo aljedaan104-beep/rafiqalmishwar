@@ -511,8 +511,8 @@ details summary{cursor:pointer;color:var(--mut);font-weight:700;min-height:40px;
 <script src="js/03-fuel-route.js?v=2067625c"></script>
 <script src="js/04-weather.js?v=043679ce"></script>
 <script src="js/05-drive.js?v=99685017"></script>
-<script src="js/06-search-ai.js?v=5d197ce0"></script>
-<script src="js/07-voice.js?v=78a19573"></script>
+<script src="js/06-search-ai.js?v=11453188"></script>
+<script src="js/07-voice.js?v=0df3dbac"></script>
 <script src="js/08-saved-barr.js?v=95a22e94"></script>
 <script src="js/09-trip.js?v=2389ad17"></script>
 <script src="js/10-compass-places.js?v=36a5f35d"></script>
@@ -1437,6 +1437,10 @@ body .res .pdl button.on{border-color:#0F1630!important;background:#F6EFE3!impor
 body .pdl button.on .pdt{color:#0F1630!important}
 /* لوحة رفيق الذكي */
 body .ansh{background:#FFFCF7!important}
+/* زر «أوقف الكلام»: يطلع بس ورفيق يتكلم */
+#shhB{position:fixed;z-index:1400;left:50%;transform:translateX(-50%);bottom:calc(var(--tb,0px) + 14px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:6px;border:0;border-radius:999px;padding:10px 18px;background:#0F1630;color:#fff;font:700 15px Tajawal,sans-serif;box-shadow:0 6px 18px rgba(15,22,48,.35);cursor:pointer}
+#shhB[hidden]{display:none}
+body.driving #shhB{bottom:calc(env(safe-area-inset-bottom) + 112px)}
 /* تلاشي «المزيد» بلون البطاقة الكريمي بدل الكحلي */
 .cmore{background:linear-gradient(to top,rgba(255,252,247,.98) 40%,rgba(255,252,247,0))!important}
 /* أزرار التصنيف في الأماكن: على الكمبيوتر تنزل سطر ثاني بدل ما تختفي */
