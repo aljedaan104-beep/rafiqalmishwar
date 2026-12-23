@@ -4416,6 +4416,23 @@ body.hmOn.hmOpen[data-view="home"] #card .minb.hm,body.hmOn.hmOpen[data-view="ho
       for(const o of document.querySelectorAll('#hamb,.mwx,.top,.fabs')){if(o===el)continue;const s=getComputedStyle(o);if(s.display==='none'||s.visibility==='hidden')continue;const q=o.getBoundingClientRect();
         if(q.width&&r.left<q.right&&r.right>q.left&&r.top<q.bottom&&r.bottom>q.top){hit=q;break}}
       if(!hit)return;const nt=Math.min(innerHeight-r.height-90,hit.bottom+10);if(nt<=r.top)return;el.style.top=nt+'px';el.style.bottom='auto'}}
+  // وقت القيادة: لوحة القيادة فوق، فإذا الساعة تحتها ننزّلها تحت اللوحة مؤقتاً (بدون ما نغيّر مكانها المحفوظ)، وترجع لمكانها بعد القيادة
+  function drvClash(){const d=document.getElementById('drive'),on=document.body.classList.contains('driving')&&d&&!d.hidden;
+    const clr=()=>{el.style.translate='';el.style.scale='';el.style.transformOrigin=''};
+    if(!on||el.hidden){if(el.style.translate||el.style.scale)clr();return}
+    clr();const r=el.getBoundingClientRect(),q=d.getBoundingClientRect();if(!r.width||!q.height)return;
+    // اللي ما نبي الساعة تغطيه وقت القيادة: اللوحة، والمايك، وزر موقعي، وأزرار الخريطة
+    const obs=[q,...[...document.querySelectorAll('#dvVoice,.locfab,#locBtn,.fabs,#minDock .mzpill,#hamb')].filter(o=>{const st=getComputedStyle(o);return!o.hidden&&st.display!=='none'&&st.visibility!=='hidden'}).map(o=>o.getBoundingClientRect()).filter(x=>x.width)];
+    const hits=(x,y,w,h)=>obs.some(o=>x<o.right&&x+w>o.left&&y<o.bottom&&y+h>o.top);
+    if(!hits(r.left,r.top,r.width,r.height))return;
+    const H=innerHeight,W=innerWidth,top0=q.bottom+10;
+    // نجرب نفس الحجم تحت اللوحة، وبعدين نصغّرها شوي شوي، يمين أو يسار، لين نلقى مكان فاضي
+    for(let k=10;k>=3;k--){const sc=k/10,w=r.width*sc,h=r.height*sc;
+      for(const x of[r.left,W-w-8,8])for(let y=Math.max(top0,Math.min(r.top,H-h-8));y+h<=H-8;y+=12){if(!hits(x,y,w,h)){el.style.transformOrigin='0 0';if(sc<1)el.style.scale=String(sc);el.style.translate=Math.round(x-r.left)+'px '+Math.round(y-r.top)+'px';return}}}
+    el.style.transformOrigin='0 0';el.style.scale='.3';el.style.translate=Math.round(8-r.left)+'px '+Math.round(top0-r.top)+'px'}
+  window.luxDrvClash=drvClash;new MutationObserver(()=>setTimeout(drvClash,80)).observe(document.body,{attributes:true,attributeFilter:['class']});
+  {const d=document.getElementById('drive');if(d){new MutationObserver(()=>setTimeout(drvClash,80)).observe(d,{attributes:true,childList:true,subtree:true});try{new ResizeObserver(()=>drvClash()).observe(d)}catch(e){}}}
+  addEventListener('resize',()=>setTimeout(drvClash,200));
   window.luxUnclash=unclash;setTimeout(unclash,900);setTimeout(unclash,2500);
   // فحص ذاتي: إذا الساعة طلعت برا الشاشة نرجعها، وإذا شي يغطيها نرفعها فوقه. وعلى جوال المالك بس نرسل تقرير تقني مختصر (بدون موقع ولا بيانات شخصية)
   function selfCheck(send){try{if(el.hidden||document.body.dataset.view!=='home'||document.body.classList.contains('driving'))return;
