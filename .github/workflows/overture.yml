@@ -1,0 +1,22 @@
+name: Overture places (Saudi)
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 2 3 */2 *'
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install duckdb==1.1.3
+      - run: python tools/overture_places.py
+      - name: Commit
+        run: |
+          git config user.name "rafiq-bot"; git config user.email "noreply@github.com"
+          git add -A data/ov
+          git diff --cached --quiet || (git commit -m "Update Overture places $(jq -r .release data/ov/meta.json)" && git push)
