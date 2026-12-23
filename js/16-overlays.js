@@ -1,6 +1,6 @@
 // رفيق المشوار: الطبقات فوق الخريطة وطبقة الربيع
 // ================= طبقات فوق الخريطة: مطر، سحب، زحمة، تضاريس، رمال =================
-const OV=Object.assign({ndvi:false,rain:false,cloud:false,traffic:false,relief:false,sand:false,cams:false,chk:false,h:0},LSj('rafiq.ovl',{}));
+const OV=Object.assign({quake:false,volc:false,qp:'week',qm:'2.5',ndvi:false,rain:false,cloud:false,traffic:false,relief:false,sand:false,cams:false,chk:false,h:0},LSj('rafiq.ovl',{}));
 const ovSave=()=>LS.set('rafiq.ovl',JSON.stringify(OV));
 for(const[n,z]of[['relief',260],['sandp',380],['wxp',390]]){const p=map.createPane(n);p.style.zIndex=z;if(n!=='sandp')p.style.pointerEvents='none';p.classList.add('pn-'+n)}
 const wxGrid=L.layerGroup().addTo(map),sandL=L.layerGroup().addTo(map);
@@ -63,7 +63,7 @@ function confirmDel(c){if(confirmDel.id!==c.id){confirmDel.id=c.id;toast('اضغ
   const end=()=>{st=null};b.addEventListener('pointerup',end);b.addEventListener('pointercancel',end);
   b.addEventListener('click',e=>{if(moved){e.preventDefault();e.stopPropagation();moved=false}},true)})();
 function ovBusy(on){const b=$('ovBar');if(b)b.classList.toggle('busy',on)}
-function ovApply(){ndviApply();reliefL[OV.relief?'addTo':'remove'](map);if(!OV.relief)map.removeLayer(reliefL);
+function ovApply(){ndviApply();if(window.qkApply)qkApply();reliefL[OV.relief?'addTo':'remove'](map);if(!OV.relief)map.removeLayer(reliefL);
   if(OV.traffic){if(!map.hasLayer(trafficL))trafficL.addTo(map)}else map.removeLayer(trafficL);
   paintGrid();paintSand();paintPts();ovPaint()}
 
@@ -77,17 +77,18 @@ function ndviApply(){if(!OV.ndvi){if(ndvi.lay)map.removeLayer(ndvi.lay);return}
     ndvi.lay=L.tileLayer(ndviUrl(),{pane:'ndvip',maxNativeZoom:9,maxZoom:19,opacity:.72,attribution:'الربيع: NASA GIBS / MODIS'});
     ndvi.lay.on('tileload',()=>{ndvi.ok++});ndvi.lay.on('tileerror',()=>{ndvi.err++;if(!ndvi.ok&&ndvi.err>=4&&ndvi.back<4){ndvi.back++;ndvi.err=0;ndvi.lay.setUrl(ndviUrl());ovPaint()}})}
   if(!map.hasLayer(ndvi.lay))ndvi.lay.addTo(map);if(map.getZoom()>11&&ndviApply.told!==1){ndviApply.told=1;toast('🌱 طبقة الربيع أوضح لما تبعّد الخريطة شوي (دقتها 250 م)')}}
-const OVL=[['ndvi','leaf','الربيع'],['rain','rain','المطر'],['cloud','cloud','السحب'],['traffic','traffic','الزحمة'],['cams','cam','الكاميرات'],['chk','shield','التفتيش'],['relief','mount','الجبال'],['sand','dune','الرمال']];
+const OVL=[['ndvi','leaf','الربيع'],['rain','rain','المطر'],['cloud','cloud','السحب'],['traffic','traffic','الزحمة'],['cams','cam','الكاميرات'],['chk','shield','التفتيش'],['relief','mount','الجبال'],['sand','dune','الرمال'],['quake','quake','الزلازل'],['volc','volcano','البراكين']];
 // كل الطبقات صارت داخل زر «نوع الخريطة»، والشريط فوق يعرض بس الشغّال منها عشان تطفيه بلمسة
 function ovPaint(){const b=$('ovBar');if(!b)return;const any=OV.rain||OV.cloud,btn=([k,e,n])=>`<button class="ovc${OV[k]?' on':''}" data-ov="${k}" aria-pressed="${!!OV[k]}">${ico(e)}${n}</button>`;
   const g=$('layOv');if(g){g.innerHTML=OVL.map(btn).join('');}
   b.innerHTML=OVL.filter(([k])=>OV[k]).map(btn).join('')+(any?`<button class="ovc tm" id="ovH">🕒 ${OV.h?'بعد '+OV.h+' س':'الحين'}</button>`:'')
     +(OV.cams?`<button class="ovc add" id="ovCamAdd">＋ كاميرا</button>`:'')
     +(OV.rain?'<span class="ovlg" aria-label="شدة المطر"><i style="background:#7cc0ff"></i><i style="background:#3d9bff"></i><i style="background:#1662d8"></i><i style="background:#7a2fe0"></i><small>خفيف ← غزير</small></span>':'')
-    +(OV.ndvi?`<span class="ovlg" aria-label="الغطاء النباتي"><i style="background:#c8a46e"></i><i style="background:#d9d98a"></i><i style="background:#8fc35a"></i><i style="background:#2f8a3a"></i><small>ناشف ← مخضر · صورة ${ndviLabel()}</small></span>`:'')+(OV.traffic?'<span class="ovlg"><i style="background:#1fae5b"></i><i style="background:#f5aa28"></i><i style="background:#e5253a"></i><small>سالك ← زحمة</small></span>':'');
+    +(OV.ndvi?`<span class="ovlg" aria-label="الغطاء النباتي"><i style="background:#c8a46e"></i><i style="background:#d9d98a"></i><i style="background:#8fc35a"></i><i style="background:#2f8a3a"></i><small>ناشف ← مخضر · صورة ${ndviLabel()}</small></span>`:'')+(window.qkBarHtml?qkBarHtml():'')+(OV.traffic?'<span class="ovlg"><i style="background:#1fae5b"></i><i style="background:#f5aa28"></i><i style="background:#e5253a"></i><small>سالك ← زحمة</small></span>':'');
   document.querySelectorAll('#ovBar [data-ov],#layOv [data-ov]').forEach(x=>x.onclick=()=>{const k=x.dataset.ov;OV[k]=!OV[k];ovSave();ovNote.k=null;
     if(k==='traffic'&&OV.traffic&&map.getZoom()<7)toast('🚦 قرّب على مدينة عشان تشوف الزحمة');if(k==='relief'&&OV.relief&&LS.get('rafiq.base','topo')==='topo')toast('⛰️ أوضح شي على الخريطة العامة أو الفضائية');ovApply()});
   if($('ovCamAdd'))$('ovCamAdd').onclick=()=>{live.pickCam=true;pickHintTx('📷 اضغط على مكان الكاميرا في الخريطة');$('pickHint').hidden=false;if(!wide())card.classList.remove('open')};
+  if(window.qkBarBind)qkBarBind();
   if($('ovH'))$('ovH').onclick=()=>{OV.h=OV.h===0?3:OV.h===3?6:OV.h===6?12:0;ovSave();ovNote.k=null;paintGrid();ovPaint()}}
 map.on('moveend',()=>{clearTimeout(ovTimer);ovTimer=setTimeout(()=>{paintGrid();paintSand();paintPts()},700)});
 ovApply();
