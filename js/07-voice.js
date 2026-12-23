@@ -1,0 +1,173 @@
+// رفيق المشوار: الأوامر الصوتية والوضع الصوتي الدائم
+// ================= الأوامر الصوتية: أوامر سريعة تتنفذ على طول، والباقي يروح لرفيق الذكي =================
+const spClean=t=>String(t||'').replace(/[\u{1F000}-\u{1FFFF}\u2190-\u21FF\u2300-\u27BF\u2B00-\u2BFF\uFE0F\u200D·•«»*#_`|]/gu,' ').replace(/https?:\/\/\S+/g,'').replace(/\s+/g,' ').trim();
+function spUtt(t,done){const u=new SpeechSynthesisUtterance(t);u.lang='ar-SA';const v=speechSynthesis.getVoices().find(v=>/^ar/i.test(v.lang));if(v)u.voice=v;
+  u.onend=u.onerror=()=>{try{done&&done()}catch(e){}if(window.vmLater)vmLater(700)};return u}
+function speak(t,done){if(!('speechSynthesis' in window)||(drv.on&&drv.mute)){done&&done();return}try{if(window.vmStop)vmStop();speechSynthesis.cancel();speechSynthesis.speak(spUtt(spClean(t),done))}catch(e){done&&done()}}
+// الوضع الصوتي: التنبيهات تنقرأ بالدور بدون ما تقطع بعض
+function speakQ(t){t=spClean(t);if(!t||!('speechSynthesis' in window)||(drv.on&&drv.mute))return;const now=Date.now();if(t===speakQ.last&&now-speakQ.t<6000)return;speakQ.last=t;speakQ.t=now;
+  try{if(window.vmStop)vmStop();speechSynthesis.speak(spUtt(t))}catch(e){}}
+const normAr=t=>String(t||'').replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/[؟?!.,،]/g,' ').replace(/\s+/g,' ').trim();
+const ovOn=k=>{const b=document.querySelector('[data-ov="'+k+'"]');return b&&b.getAttribute('aria-pressed')==='true'};
+const ovSet=(k,on)=>{const b=document.querySelector('[data-ov="'+k+'"]');if(b&&ovOn(k)!==on)b.click()};
+const ACTIONS={
+  drive_start:['ابدأ القيادة',()=>startDrive()],drive_end:['أنهيت القيادة',()=>stopDrive()],
+  panel_small:['صغّرت لوحة القيادة',()=>{if(!drv.on)startDrive();if(!drv.mini)$('dvMin').click()}],panel_big:['كبّرت لوحة القيادة',()=>{if(drv.mini)$('drive').click()}],
+  mute:['كتمت الصوت',()=>{if(!drv.mute)$('dvMute').click()}],unmute:['شغّلت الصوت',()=>{if(drv.mute)$('dvMute').click()}],
+  night_on:['شغّلت الوضع الليلي',()=>themeSet('night')],night_off:['طفيت الوضع الليلي',()=>themeSet('day')],settings:['فتحت الإعدادات',()=>setView('set',true)],prayer:['هذي أوقات الصلاة',()=>setView('pray',true)],red_on:['شغّلت الوضع الأحمر',()=>themeSet('red')],
+  back_track:['أرجعك على نفس أثرك',()=>btStart()],
+  heading_up:['الخريطة مع اتجاه سيرك',()=>{drv.hup=true;LS.set('rafiq.hup','1');hupApply()}],north_up:['الشمال فوق',()=>{drv.hup=false;LS.set('rafiq.hup','0');hupApply()}],
+  my_location:['هذا موقعك',()=>{drv.follow=0;locate()}],zoom_in:['',()=>map.zoomIn()],zoom_out:['',()=>map.zoomOut()],
+  share_location:['بدأت مشاركة موقعك',()=>startShare()],walkie:['فتحت اللاسلكي',()=>{if(!wtOk())return 'nogroup';WT.open=true;WT.unread=0;wtPaint()}],
+  speaker_on:['شغّلت سماعة اللاسلكي',()=>{if(!wtOk())return 'nogroup';wtSpk(true)}],speaker_off:['قفلت سماعة اللاسلكي',()=>{if(!wtOk())return 'nogroup';wtSpk(false)}],
+  weather:['هذا الطقس',()=>setView('wx',true)],route_screen:['فتحت طريق ومسافة',()=>setView('measure',true)],offline_maps:['فتحت الخرائط بدون نت',()=>setView('offline',true)],
+  clear_saved:['فتحت مسح المحفوظات',()=>{cleanOpen=true;setView('saved',true)}],clear_search:['مسحت سجل البحث',()=>qhClear()],
+  rain_on:['أظهرت المطر',()=>ovSet('rain',true)],rain_off:['أخفيت المطر',()=>ovSet('rain',false)],clouds_on:['أظهرت السحب',()=>ovSet('cloud',true)],clouds_off:['أخفيت السحب',()=>ovSet('cloud',false)],
+  traffic_on:['أظهرت الزحمة',()=>ovSet('traffic',true)],traffic_off:['أخفيت الزحمة',()=>ovSet('traffic',false)],cams_on:['أظهرت الكاميرات',()=>ovSet('cams',true)],cams_off:['أخفيت الكاميرات',()=>ovSet('cams',false)],
+  sand_on:['أظهرت الرمال',()=>ovSet('sand',true)],sand_off:['أخفيت الرمال',()=>ovSet('sand',false)],
+  map_satellite:['خريطة القمر الصناعي',()=>showBase('sat')],map_normal:['الخريطة العادية',()=>showBase(gKey?'goo':'vec')],
+  route_offroad:['وضع الطريق البري',()=>{setView('measure',true);setMode('bar')}],close:['',()=>{const R=$('res');if(!R.hidden){R.hidden=true;askMode(false)}else if(view!=='home')setView('home')}],
+  share_app:['',()=>shareApp()],compass:['',()=>{const t=pts.length>1?[pts[pts.length-1],endName('b')||'نقطة الوصول']:window.__cmpPlace?[[window.__cmpPlace[0],window.__cmpPlace[1]],window.__cmpPlace[2]]:null;if(!t){toast('حدد نقطة أول: اضغط مطولاً على الخريطة');return}cmpOpen(t[0],t[1])}],compass_off:['قفلت البوصلة',()=>cmpClose()],
+  vm_on:['شغّلت الوضع الصوتي. قل يا رفيق وبعدها طلبك',()=>vmSet(true)],vm_off:['وقّفت الوضع الصوتي. اضغط المايك إذا تبيني',()=>vmSet(false)],
+  wt_talk:['',()=>{if(!wtOk())return 'nogroup';wtVoiceSend()}]};
+function runAction(k){const a=ACTIONS[k];if(!a)return false;use('act_'+k);let r;try{r=a[1]()}catch(e){toast('ما قدرت أنفذ الأمر');return true}
+  if(r==='nogroup'){toast('اللاسلكي لأعضاء الطلعة بس، ابدأ «مع الربع» أول');speak('اللاسلكي لأعضاء الطلعة بس');return true}
+  if(a[0]){toast('🎙 '+a[0]);speak(a[0])}return true}
+// كلمات لكل أمر (بعد التطبيع)
+const VCMD=[[/(ابدا|شغل|فعل)\s*(وضع\s*)?(القياده|السواقه)|^(يلا\s*)?(نمشي|نسوق)$/,'drive_start'],[/(انه|انهي|اوقف|وقف|طفي|سكر)\s*(وضع\s*)?(القياده|السواقه)|^وصلت$/,'drive_end'],
+  [/(ارجعني|رجعني|رجعنا|ارجعنا|ودني|دلني)\s*(على|ع)?\s*(نفس)?\s*(اثري|الاثر|طريقي|طريقنا|اثرنا)|(ارجع|نرجع)\s*(على|ع)\s*(نفس)?\s*(الاثر|اثري|الطريق اللي جينا منه)/,'back_track'],
+  [/(صغر|نزل)\s*(اللوحه|الشاشه|لوحه القياده)/,'panel_small'],[/(كبر|رجع|افتح)\s*(اللوحه|الشاشه|لوحه القياده)/,'panel_big'],
+  [/(اكتم|سكت|اقفل|طفي)\s*(الصوت)|^(اسكت|كتم)$/,'mute'],[/(شغل|افتح|رجع)\s*(الصوت)/,'unmute'],
+  [/(شغل|فعل)?\s*(الوضع\s*)?الليلي|الوضع الداكن/,'night_on'],[/(طفي|الغ|اقفل)\s*(الوضع\s*)?الليلي|الوضع النهاري|نهاري/,'night_off'],
+  [/الشمال\s*فوق/,'north_up'],[/(اتجاه\s*السير|دور\s*الخريطه|الخريطه\s*مع\s*السير)/,'heading_up'],
+  [/^(موقعي|وين\s*انا|ارجع\s*لموقعي|اين\s*انا)$/,'my_location'],[/(كبر|قرب)\s*(الخريطه)?$|^قرب$|^زوم$/,'zoom_in'],[/(صغر|بعد)\s*(الخريطه)$|^بعد$/,'zoom_out'],
+  [/(شارك|ارسل)\s*موقعي|(ابدا|ابي)\s*(مشاركه|اشارك)|مع\s*الربع/,'share_location'],[/(افتح|شغل)?\s*اللاسلكي/,'walkie'],
+  [/(افتح|شغل)\s*السماعه/,'speaker_on'],[/(اقفل|سكر|طفي)\s*السماعه/,'speaker_off'],
+  [/(اوقات|مواقيت|وقت|متى)\s*(ال)?صلا|(متى|كم\s*باقي\s*على)\s*(الاذان|الفجر|الظهر|العصر|المغرب|العشاء)/,'prayer'],[/^(الطقس|الجو|افتح\s*الطقس|كيف\s*الجو)$/,'weather'],[/(طريق\s*ومسافه|قيس\s*(المسافه)?)/,'route_screen'],[/(طريق|وضع)\s*بري|الطريق\s*البري/,'route_offroad'],
+  [/(افتح\s*)?(الاعدادات|الضبط)$/,'settings'],[/(الوضع|الاضاءه)\s*الاحمر/,'red_on'],[/(خرايط|خرائط)\s*بدون\s*(نت|انترنت)/,'offline_maps'],[/(امسح|احذف)\s*(سجل)?\s*البحث/,'clear_search'],[/(امسح|احذف)\s*(كل\s*)?(المحفوظات|البيانات)/,'clear_saved'],
+  [/(اظهر|شغل|ورني|وريني)\s*(طبقه\s*)?المطر/,'rain_on'],[/(اخف|اخفي|طفي|شيل)\s*(طبقه\s*)?المطر/,'rain_off'],[/(اظهر|شغل|ورني|وريني)\s*السحب/,'clouds_on'],[/(اخف|اخفي|طفي|شيل)\s*السحب/,'clouds_off'],
+  [/(اظهر|شغل|ورني|وريني)\s*الزحمه/,'traffic_on'],[/(اخف|اخفي|طفي|شيل)\s*الزحمه/,'traffic_off'],[/(اظهر|شغل|ورني|وريني)\s*(الكاميرات|ساهر)/,'cams_on'],[/(اخف|اخفي|طفي|شيل)\s*(الكاميرات|ساهر)/,'cams_off'],
+  [/(اظهر|شغل|ورني|وريني)\s*الرمال/,'sand_on'],[/(اخف|اخفي|طفي|شيل)\s*الرمال/,'sand_off'],
+  [/(قمر\s*صناعي|الفضائيه|صور\s*فضائيه)/,'map_satellite'],[/(الخريطه\s*العاديه|رجع\s*الخريطه)/,'map_normal'],
+  [/^(اقفل|سكر|ارجع|رجوع|خلاص|الغ)$/,'close'],[/شارك\s*التطبيق/,'share_app'],[/(اقفل|سكر|طفي)\s*البوصله/,'compass_off'],[/البوصله|وجهني|دلني/,'compass']];
+// الطريق لواحد من الربع أو لنقطة التجمّع: بإحداثياته الفعلية من الرحلة
+function tripFind(name){if(!live.joined)return null;const k=normAr(name||'').replace(/^(عند|موقع|مكان|لين|الي)\s+/,'');if(!k)return null;
+  if(/تجمع|الوجهه|المكان المتفق|نقطه اللقاء/.test(k))return live.dest?{ll:[+live.dest.la,+live.dest.ln],n:live.dest.n}:null;
+  const M=[...live.members.values()];const m=M.find(x=>normAr(x.n)===k)||M.find(x=>{const a=normAr(x.n);return a&&a.length>1&&(a.includes(k)||k.includes(a))})||(M.length===1&&/(الشخص|اللي معي|الربع|صاحبي|الثاني|العضو|رفيقي)/.test(k)?M[0]:null);
+  return m?{ll:[+m.la,+m.ln],n:m.n}:null}
+function routeToMember(name){if(!live.joined)return{ok:false,err:'ما أنت في رحلة جماعية'};const me=myPos;if(!me)return{ok:false,err:'موقعك ما تحدد للحين'};
+  const t=tripFind(name);if(!t)return{ok:false,err:(/تجمع/.test(normAr(name||''))?'ما فيه نقطة تجمّع محددة':'ما لقيت «'+name+'» في الرحلة')};
+  routeTo(me,t.ll,'طريقي إلى '+t.n);if(drv.on||(typeof mv!=='undefined'&&mv.on))setMode('car');toast('🧭 الطريق إلى '+t.n,3500);return{ok:true,n:t.n,km:Math.round(hav(me,t.ll)/100)/10}}
+function voiceInvParse(n){const m=n.match(/(?:ارسل|ابعث|ادع|ادعي|شارك|رسل)(?:ه|ها|هم)?\s*(?:له|لهم)?\s*(?:ال)?(?:رابط|دعوه|رحله|طلعه|موقعي|مباشر|لايف)?\s*(?:ال)?(?:رابط|دعوه|رحله|طلعه|مباشر)?\s*(?:ل\s*|الي\s+|علي\s+)(.+)$/)||n.match(/^(?:ادع|ادعي|اعزم)\s+(.+)$/);
+  if(!m||/^(ي|نا)(\s|$)/.test(m[1]))return null;const names=m[1].replace(/^(كل من|كلا من)\s+/,'').split(/\s+و\s*|\s+ثم\s+/).map(x=>x.replace(/^(الي|ل\s)\s*/,'').trim()).filter(x=>x&&x.length<=24&&!/^(الربع|الكل|الجميع)$/.test(x)&&!(typeof cityHit==='function'&&(cityHit(x)||cityHit('ال'+x))));return names.length?names:null}
+function voiceCmd(t){const n=normAr(t);if(!n)return false;
+  if(/(كلم|نادي|ارسل\s*(رساله\s*)?(صوتيه\s*)?(لل|ل|الي\s*ال)|رساله\s*(صوتيه\s*)?(لل|ل))\s*ربع|(ابي|ابغي)\s*اكلم\s*الربع/.test(n))return runAction('wt_talk');
+  {const ga=n.match(/^(?:ابي\s*|ابغي\s*)?(?:اضف|ضيف|اضيف|دخل)\s+(.+?)\s+(?:لل|ل|الي\s*ال|في\s*ال)?مجموعه(?:ي|تي)?$/);if(ga){grpAdd(ga[1]);speak('جهّزت رابط المجموعة ل'+ga[1]);return true}}
+  if(/^(افتح|وريني|اعرض)\s*(ال)?مجموع(ه|تي)/.test(n)){setView('grp',true);return true}
+  if(/^(افتح|وريني)\s*(شاشه\s*)?(ال)?بوصله$/.test(n)){setView('bsl',true);return true}
+  if(/^(افتح|وريني)\s*(ال)?اماكن(ي)?$/.test(n)){PL.tab=/اماكني$/.test(n)?'mine':'near';setView('plc',true);return true}
+  {const pm=n.match(/^(وين|ابي|دلني\s*علي|دور\s*لي)?\s*(اقرب)\s*(محطه|بنزين|وقود|ماء|موي[هة]|بير|بئر|صيانه|ورشه|بنشر|مسجد|جامع|بقاله|سوبرماركت|تموين)/);
+   if(pm&&!drv.on&&!/طريق|زحم/.test(n)){const w=pm[3];PL.f=/محط|بنزين|وقود/.test(w)?'fuel':/ماء|موي|بير|بئر/.test(w)?'water':/صيان|ورش|بنشر/.test(w)?'fix':/مسجد|جامع/.test(w)?'mosque':'shop';PL.tab='near';PL.near=null;setView('plc',true);plLoadNear();return true}}
+  if(/(احفظ|سجل)\s*(مكان|موقع)\s*(ال)?سياره/.test(n)){carSave();return true}
+  if(/(وين|ودني|وديني|رجعني)\s*(لل|ل|الي\s*ال)?سيار(ه|تي)/.test(n)){if(BS.car){bsTarget(BS.car.ll,'السيارة','car');return true}speak('ما حفظت مكان السيارة. قل احفظ مكان السيارة');return true}
+  if(/(احفظ|سجل)\s*(ال)?مخيم/.test(n)){campSave();return true}
+  if(/(افحص|شيك|تاكد)\s*(من\s*)?(ال)?مخيم/.test(n)){if(BS.camp){campCheck(true);return true}speak('ما فيه مخيم محفوظ');return true}
+  if(/(ودني|وديني|رجعني)\s*(لل|ل|الي\s*ال)?مخيم/.test(n)){if(BS.camp){bsTarget(BS.camp.ll,'المخيم','camp');return true}speak('ما فيه مخيم محفوظ');return true}
+  if(/(ارسل|ابعث)\s*(رساله\s*)?(ب)?موقعي\s*(بالواتس|واتساب|برساله|رساله)/.test(n)){sendMyLoc();return true}
+  if(/(اخف|خفي|اخفي|شيل|سكر|صغر|صغير)\s*(ال)?ساع/.test(n)&&!/شوي|اكثر|زياده/.test(n)){window.luxShow&&luxShow(false);toast('🕰 صغّرت الساعة لأيقونة');return true}
+  if(/(كبر|كبير)\s*(ال)?ساع/.test(n)){window.luxSize&&luxSize(1);toast('🕰 كبّرت الساعة');return true}
+  if(/(صغر)\s*(ال)?ساع\S*\s*(شوي|اكثر|زياده)/.test(n)){window.luxSize&&luxSize(-1);toast('🕰 صغّرت الساعة');return true}
+  if(/(اظهر|طلع|رجع|ورني|وريني|افتح)\s*(ال)?ساع/.test(n)){window.luxShow&&luxShow(true);toast('🕰 رجّعت الساعة');return true}
+  if(/^(عندي|ابي|ابغي|ودي)\s*(اقتراح|اقترح|ملاحظه|اشتكي|شكوي)|^(افتح\s*)?(ال)?اقتراحات/.test(n)){setView('sugg',true);return true}
+  if(/(رجع|ارجع|اعد)\s*(ال)?(ازرار|زر|المايك|اللوحه|لوحه الاوامر)\s*(لمكانها|مكانها|لمكانه|مكانه|الاصلي)/.test(n)){if(window.resetPos)resetPos();toast('🎙 رجّعت الأزرار لمكانها');return true}
+  if(/(طفي|وقف|اوقف|اقفل|الغ|سكر)\s*(الوضع\s*)?(الصوتي|الاستماع)/.test(n))return runAction('vm_off');if(/(شغل|فعل|افتح)\s*(الوضع\s*)?(الصوتي|الاستماع)/.test(n))return runAction('vm_on');
+  {const sv=n.match(/^(?:احفظ|سجل|خزن)\s*(?:رقم|جوال)\s+(.+?)\s+([\d٠-٩\s+]{9,})$/);if(sv){const ok=crewSave(sv[1],sv[2]);toast(ok?'📇 حفظت رقم '+sv[1]:'ما فهمت الرقم، قله مرة ثانية');speak(ok?'حفظت رقم '+sv[1]:'ما فهمت الرقم');return true}}
+  {const nm=voiceInvParse(n);if(nm){voiceInvite(nm);return true}}
+  {const rm=n.match(/(?:ارسم|ودني|دلني|وريني|اعطني)\s*(?:لي\s*)?(?:ال)?(?:طريق|مسار|مسافه)\s*(?:بيني\s*و\s*بين|الي|ل|عند)\s*(.+)$/);if(rm&&live.joined&&tripFind(rm[1])){routeToMember(rm[1]);return true}}
+  if(n.length>60)return false;for(const[re,k]of VCMD)if(re.test(n))return runAction(k);return false}
+// زر مايك وقت القيادة (كبير وسهل)
+function voiceOnce(fu){fu=fu===true;use(fu?'voice_followup':'voice');const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return toast('جوالك ما يدعم الأوامر الصوتية في المتصفح');
+  if(voiceOnce.r){try{voiceOnce.r.stop()}catch(e){}return}vmStop();try{speechSynthesis.cancel()}catch(e){}
+  const b=$('dvVoice');let said='';const r=new SR();voiceOnce.r=r;r.lang='ar-SA';r.interimResults=false;r.maxAlternatives=1;
+  r.onstart=()=>{b&&b.classList.add('on');buzz(30)};r.onresult=e=>{said=e.results[0][0].transcript};
+  r.onerror=e=>{if(fu&&e.error==='no-speech')return;toast(e.error==='not-allowed'||e.error==='service-not-allowed'?'اسمح للمتصفح يستخدم المايكروفون':e.error==='no-speech'?'ما سمعت شي':'تعذّر التعرف على الصوت')};
+  r.onend=()=>{voiceOnce.r=null;b&&b.classList.remove('on');if(!said.trim()){vmLater(900);return}vmDo(said)};
+  try{r.start()}catch(e){voiceOnce.r=null;toast('تعذّر تشغيل المايكروفون');vmLater(2000)}}
+// ================= الوضع الصوتي الدائم: يسمع «يا رفيق» على طول والتطبيق مفتوح، ويرد بالصوت =================
+var VM={on:LS.get('rafiq.vmode','on')==='on',rec:null,blocked:!LS.get('rafiq.vmok',''),errs:0,t:0};
+function vmBusy(){return document.hidden||voiceOnce.r||WT.rec||WT.playing||(('speechSynthesis' in window)&&(speechSynthesis.speaking||speechSynthesis.pending))}
+function vmPaint(){const b=$('dvVoice');if(!b)return;b.hidden=!(drv.on||VM.on);b.classList.toggle('vmon',!!VM.rec)}
+function vmStop(){clearTimeout(VM.t);const r=VM.rec;VM.rec=null;if(r){r.onend=r.onresult=r.onerror=null;try{r.abort()}catch(e){}}vmPaint()}
+function vmLater(ms){clearTimeout(VM.t);if(VM.on&&!VM.blocked)VM.t=setTimeout(vmListen,ms||800)}
+function vmListen(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR||!VM.on||VM.rec||VM.blocked)return vmPaint();if(vmBusy())return vmLater(1200);
+  const r=new SR();r.lang='ar-SA';r.continuous=true;r.interimResults=false;r.maxAlternatives=1;VM.rec=r;let ok=false;
+  r.onstart=()=>{ok=true;VM.errs=0;LS.set('rafiq.vmok','1');vmPaint()};
+  r.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++){if(!e.results[i].isFinal)continue;const raw=String(e.results[i][0].transcript||''),n=normAr(raw);
+    const m=n.match(/(?:^|\s)(?:يا\s*)?رفيق(?:ي|نا)?(?:\s+المشوار)?(?:\s+(.*))?$/);if(!m)continue;vmStop();const rest=m[1]?raw.replace(/^[\s\S]*?رفيق(?:ي|نا)?[\s،,.]*(?:المشوار[\s،,.]*)?/,'').trim()||m[1]:'';
+    use('wake');if(rest)vmDo(rest);else{radioTone('ok');buzz(30);setTimeout(()=>voiceOnce(),260)}return}};
+  r.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed')VM.blocked=true;else if(e.error!=='no-speech'&&e.error!=='aborted')VM.errs++};
+  r.onend=()=>{if(VM.rec!==r)return;VM.rec=null;if(!ok&&++VM.errs>=3)VM.blocked=true;vmPaint();vmLater(600)};
+  try{r.start()}catch(e){VM.rec=null;VM.errs++;if(VM.errs>=3)VM.blocked=true;vmLater(2500)}vmPaint()}
+function vmSet(on){VM.on=on;LS.set('rafiq.vmode',on?'on':'off');if(on){VM.blocked=false;VM.errs=0;vmLater(300)}else vmStop();vmPaint()}
+// الجوال يحتاج لمسة منك أول مرة عشان يسمح للمايك (خاصة الآيفون)
+document.addEventListener('pointerdown',()=>{if(VM.on&&VM.blocked){VM.blocked=false;VM.errs=0;vmLater(400)}},{passive:true,capture:true});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)vmStop();else vmLater(800)});
+setTimeout(()=>{vmPaint();vmLater(1500)},1200);
+function vmDo(said){toast('🎙 «'+said+'»',2500);if(!voiceCmd(said)){ai.voice=true;if(drv.on&&!drv.mini)$('dvMin').click();aiAsk(said)}vmLater(1500)}
+const QH='rafiq.qhist';const qhGet=()=>{try{const v=JSON.parse(localStorage.getItem(QH)||'[]');return Array.isArray(v)?v.filter(x=>typeof x==='string'):[]}catch(e){return[]}};
+function qhAdd(q){try{const l=[q,...qhGet().filter(x=>x!==q)].slice(0,8);localStorage.setItem(QH,JSON.stringify(l))}catch(e){}}
+function qhClear(){try{localStorage.removeItem(QH)}catch(e){}}
+$('fSearch').onsubmit=async e=>{e.preventDefault();const q=$('q').value.trim();if(!q)return;
+  {const lk=q.match(/#(?:g|c)=[A-Za-z0-9_.-]+/);if(lk&&/rafiqalmishwar\.com|^#/.test(q)){$('q').value='';location.hash=lk[0];location.reload();return}}qhAdd(q);if(AI_URL&&!e.target.dataset.noai){aiAsk(q);return}delete e.target.dataset.noai;if(await smartAsk(q))return;const R=$('res');R.hidden=false;R.innerHTML='<p>جاري البحث…</p>';
+  const norm=s=>s.replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي');const nq=norm(q);
+  const local=namesIdx.filter(x=>norm(x.n).includes(nq)).slice(0,6).map(x=>({n:x.n,lat:x.lat,lng:x.lng,d:KIND[x.k]+' · قريب'}));
+  let web=[];try{const c=map.getCenter();const j=await(await nomFetch(`https://nominatim.openstreetmap.org/search?format=json&limit=8&accept-language=ar&q=${encodeURIComponent(q)}&viewbox=${c.lng-2},${c.lat+2},${c.lng+2},${c.lat-2}`)).json();
+    web=j.map(x=>{const p=String(x.display_name).split('،').map(s=>s.trim());return{n:p[0],lat:+x.lat,lng:+x.lon,d:p.slice(1,4).join('، ')}})}catch(err){}
+  const all=[...local,...web];
+  R.innerHTML=all.length?all.map((x,i)=>`<button data-i="${i}">${esc(x.n)}<small>${esc(x.d||'')}</small></button>`).join(''):'<p>ما لقيت نتائج. جرّب اسم ثاني أو قرّب الخريطة على المنطقة.</p>';
+  R.querySelectorAll('button').forEach(b=>b.onclick=()=>{const x=all[+b.dataset.i];showFound(x.lat,x.lng,x.n)})};
+$('q').addEventListener('input',()=>{if(!$('q').value){$('res').hidden=true;if(document.body.classList.contains('asking')){askLayer.clearLayers();askMode(false)}}});
+function qhDel(q){try{localStorage.setItem(QH,JSON.stringify(qhGet().filter(x=>x!==q)))}catch(e){}}
+function askPanel(){const R=$('res');const h=qhGet(),back=ai.thread.length?'<button type="button" class="qhx" id="qhBack" style="margin-bottom:6px">↩ ارجع لمحادثة رفيق</button>':'';
+  if(!h.length&&back){R.hidden=false;R.innerHTML=back+'<p class="fine">ما فيه عمليات بحث محفوظة.</p>';$('qhBack').onmousedown=e=>{e.preventDefault();aiPaint()};return}
+  if(!h.length){if(R.querySelector('.qhl')||R.querySelector('.qhh')){R.hidden=true;R.innerHTML='';askMode(false)}return}
+  R.hidden=false;
+  R.innerHTML=back+'<div class="qhh"><p class="askh">عمليات البحث السابقة</p><button type="button" class="qhx" id="qhX">مسح الكل</button></div><div class="qhl">'+h.map(()=>'<div class="qhr"><button type="button" class="qhi"><span>🕘</span><b></b></button><button type="button" class="qhd" aria-label="حذف">✕</button></div>').join('')+'</div>';
+  R.querySelectorAll('.qhr').forEach((r,i)=>{const q=h[i];r.querySelector('b').textContent=q;r.querySelector('.qhd').setAttribute('aria-label','حذف «'+q+'» من السجل');
+    r.querySelector('.qhi').onmousedown=e=>{e.preventDefault();$('q').value=q;$('fSearch').requestSubmit()};
+    r.querySelector('.qhd').onmousedown=e=>{e.preventDefault();qhDel(q);askPanel()}});
+  $('qhX').onmousedown=e=>{e.preventDefault();qhClear();askPanel();toast('انمسح سجل البحث')};if($('qhBack'))$('qhBack').onmousedown=e=>{e.preventDefault();aiPaint()}}
+$('q').addEventListener('focus',()=>{if($('q').value)return;const R=$('res');
+  // إذا فيه محادثة ظاهرة نخليها، وإلا نعرض سجل البحث (حتى لو المحادثة مصغّرة أو مقفلة)
+  if(ai.thread.length&&!R.hidden&&!R.classList.contains('mzd'))return;if(window.unMin)unMin(R);askPanel()});
+
+const namesLayer=L.layerGroup().addTo(map);let namesTok=0,namesTimer=null,lastBox='',namesOn=LS.get('rafiq.names','1')!=='0';
+$('nmOn').checked=namesOn;
+$('nmOn').onchange=()=>{namesOn=$('nmOn').checked;LS.set('rafiq.names',namesOn?'1':'0');if(namesOn){lastBox='';loadNames()}else{namesLayer.clearLayers();$('nmInfo').textContent='الأسماء مخفية.'}};
+let OVERPASS=['https://overpass-api.de/api/interpreter','https://overpass.openstreetmap.fr/api/interpreter','https://overpass.private.coffee/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
+{const g=LS.get('rafiq.ovp','');if(g&&OVERPASS.includes(g))OVERPASS=[g,...OVERPASS.filter(u=>u!==g)]}
+// الخرائط اللي فيها أسماء أصلاً (حديثة، عامة، قوقل، هدهد) ما نكرر عليها أسماء الجبال والأودية
+const NAMED_BASES=['vec','gen','goo','hud'];
+async function loadNames(){
+  if(!namesOn)return;
+  if(NAMED_BASES.includes(document.body.dataset.base||LS.get('rafiq.base','vec'))){namesLayer.clearLayers();lastBox='';$('nmInfo').textContent='هذي الخريطة فيها الأسماء أصلاً. تظهر الأسماء الإضافية مع «برّية» و«تضاريس» و«فضائية».';return}
+  if(map.getZoom()<10){namesLayer.clearLayers();lastBox='';$('nmInfo').textContent='قرّب الخريطة عشان تظهر الأسماء.';return}
+  const b=map.getBounds().pad(.15);const box=[b.getSouth(),b.getWest(),b.getNorth(),b.getEast()].map(x=>x.toFixed(3)).join(',');
+  if(box===lastBox)return;const my=++namesTok;$('nmInfo').textContent='جاري تحميل الأسماء…';
+  const q=`[out:json][timeout:25];(node["natural"~"^(peak|hill|volcano|saddle|valley|ridge|cliff|rock|stone|sand|dune|plateau|spring)$"]["name"](${box});way["waterway"~"^(wadi|stream|river)$"]["name"](${box});way["natural"~"^(valley|ridge|cliff|sand|dune)$"]["name"](${box});node["place"~"^(locality|hamlet|village|isolated_dwelling)$"]["name"](${box}););out geom 500;`;
+  let els=null;
+  els=await overpass(q);
+  if(my!==namesTok)return;
+  if(!els){$('nmInfo').textContent='تعذّر تحميل الأسماء الحين، حرّك الخريطة وبحاول مرة ثانية.';return}
+  lastBox=box;namesLayer.clearLayers();namesIdx=[];const seen=new Set();let n=0;
+  for(const e of els){const t=e.tags||{},nm=t['name:ar']||t.name;if(!nm)continue;let k,lat,lng;
+    if(e.type==='node'){k=/^(peak|hill|volcano)$/.test(t.natural)?'peak':t.place?'place':'nat';lat=e.lat;lng=e.lon}
+    else{const g=e.geometry||[];if(!g.length)continue;const isW=!!t.waterway||t.natural==='valley';k=isW?'wadi':'nat';
+      if(isW||/ridge|cliff/.test(t.natural))L.polyline(g.map(p=>[p.lat,p.lon]),{color:isW?'#2f7fd0':'#8a5a2b',weight:isW?2:1.5,opacity:.6,dashArray:isW?null:'6 5',interactive:false}).addTo(namesLayer);
+      const m=g.filter(Boolean)[Math.floor(g.filter(Boolean).length/2)];if(!m)continue;lat=m.lat;lng=m.lon}
+    if(seen.has(k+nm))continue;seen.add(k+nm);n++;namesIdx.push({n:nm,k,lat,lng});
+    const ele=parseFloat(t.ele),label=k==='peak'?'▲ '+nm+(isFinite(ele)?' ('+Math.round(ele)+' م)':''):nm;
+    L.marker([lat,lng],{icon:L.divIcon({className:'',html:`<span class="lbl ${k}">${esc(label)}</span>`,iconSize:null,iconAnchor:[0,0]})}).on('click',()=>showFound(lat,lng,nm)).addTo(namesLayer)}
+  $('nmInfo').textContent=n?`ظاهر ${n} اسم. اضغط أي اسم لخيارات أكثر.`:'ما فيه أسماء مسجلة لهذي المنطقة.'}
+map.on('moveend',()=>{clearTimeout(namesTimer);namesTimer=setTimeout(loadNames,700);if(!myPos&&view==='home'){clearTimeout(paintWx.t);paintWx.t=setTimeout(paintWx,900)}});
+

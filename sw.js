@@ -1,6 +1,6 @@
 // رفيق المشوار: يشغّل الصفحة والخرائط المحفوظة بدون إنترنت
-const APP='rafiq-app-v4',TILES='rafiq-tiles-v1';
-const PRE=['./','icon-192.png','icon-512.png','manifest.webmanifest','apple-touch-icon.png',
+const APP='rafiq-app-v5',TILES='rafiq-tiles-v1';
+const PRE=['./','js/01-core.js','js/02-location.js','js/03-fuel-route.js','js/04-weather.js','js/05-drive.js','js/06-search-ai.js','js/07-voice.js','js/08-saved-barr.js','js/09-trip.js','js/10-compass-places.js','js/11-group.js','js/12-walkie.js','js/13-views.js','js/14-offline-gpx.js','js/15-settings-prayer.js','js/16-overlays.js','js/17-start.js','js/18-minimize.js','js/19-drag.js','js/20-menu.js','js/21-watch.js','js/22-map-credit.js','js/23-card-drag.js','icon-192.png','icon-512.png','manifest.webmanifest','apple-touch-icon.png',
   'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css',
   'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js',
   'https://cdn.jsdelivr.net/npm/mqtt@5.15.2/dist/mqtt.min.js'];
@@ -11,7 +11,7 @@ self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET')return;c
   // صور الخريطة: المحفوظ أولاً، وإلا من الشبكة
   if(u.hostname==='server.arcgisonline.com'&&u.pathname.includes('/tile/')){
     e.respondWith(caches.open(TILES).then(c=>c.match(r.url)).then(m=>m||fetch(r)));return}
-  const mine=u.origin===self.location.origin&&(u.pathname==='/'||u.pathname==='/index.html'||/\.(png|ico|webmanifest)$/.test(u.pathname));
+  const mine=u.origin===self.location.origin&&(u.pathname==='/'||u.pathname==='/index.html'||/\.(png|ico|webmanifest)$/.test(u.pathname)||/^\/js\/[\w.-]+\.js$/.test(u.pathname));
   if(!mine&&!ASSET_HOSTS.includes(u.hostname))return;
   // الصفحة والمكتبات: من الشبكة إذا فيه نت (عشان التحديثات)، ومن المحفوظ إذا ما فيه
   // no-cache: نتحقق من الخادم كل مرة عشان التحديثات تنزل على طول
