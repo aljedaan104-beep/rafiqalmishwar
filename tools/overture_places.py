@@ -36,10 +36,10 @@ except Exception as e: print('no ar names',e)
 st="AND (operating_status IS NULL OR operating_status='open')" if 'operating_status' in cols else ''
 bc="basic_category" if 'basic_category' in cols else "NULL"
 tx="taxonomy.primary" if 'taxonomy' in cols else ("categories.primary" if 'categories' in cols else "NULL")
-q=f"""SELECT ST_Y(geometry) la, ST_X(geometry) lo, names.primary nm, {ar} nar, {bc} bc, {tx} tx, confidence cf
+q=f"""SELECT bbox.ymin la, bbox.xmin lo, names.primary nm, {ar} nar, {bc} bc, {tx} tx, confidence cf
  FROM read_parquet('{src}', hive_partitioning=1)
  WHERE bbox.xmin BETWEEN {BBOX[0]} AND {BBOX[2]} AND bbox.ymin BETWEEN {BBOX[1]} AND {BBOX[3]} AND confidence>=0.55 AND names.primary IS NOT NULL {st}"""
-con.sql("INSTALL spatial; LOAD spatial;")
+
 rows=con.sql(q).fetchall(); print('rows',len(rows))
 tiles=collections.defaultdict(list); miss=collections.Counter(); kc=collections.Counter(); seen=set()
 for la,lo,nm,nar,b,t,cf in rows:
