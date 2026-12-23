@@ -695,11 +695,23 @@ async function talCheck(){if(!talActive()||!myPos)return;const now=Date.now();
       if((x.pp>=60&&x.pr>=1)||x.pr>=3){talFire('rain'+hk,'🌧️ مطر متوقع '+when+' عند مكانك. انتبه من الأودية والشعاب، لا تقطع وادي جاري');break}
       if(x.gust>=55){talFire('wind'+hk,'💨 رياح قوية '+Math.round(x.gust)+' كم/س '+when+'. ثبّت الخيام والأغراض');break}}}catch(e){}}
 setInterval(talCheck,60000);
+function geoMsg(){return GEO.err===1?'📍 الموقع مقفل: فعّله من إعدادات الجوال':GEO.err&&Date.now()-GEO.start>15000?'📡 الإشارة ضعيفة، أعيد المحاولة… جرّب مكان مكشوف':'جاري تحديد موقعك…'}
+function drvPaintGeo(){const e=$('dvRoad');if(e&&!myPos)e.textContent=geoMsg()}
 function onPos(p){window.mySpd=p.coords.speed>0?p.coords.speed:0;window.__alt=p.coords.altitude!=null&&!isNaN(p.coords.altitude)?p.coords.altitude:window.__alt;if(talActive()&&!tal.first){tal.first=1;setTimeout(talCheck,3000)}if(drv.on)drvPos(p);else mvPos(p);if(cmp.on)cmpPos(p);setMyDot([p.coords.latitude,p.coords.longitude],p.coords.accuracy);
   if(firstFix){firstFix=false;if(!live.dest&&!pts.length)map.setView(myPos,Math.max(map.getZoom(),14))}
   autoTrackCheck();recordTrack();if(bt.on)btPos();offWatch();maybeSend();refresh()}
-function startGeo(){if(geoWatch!==null)return;if(!navigator.geolocation)return toast('المتصفح لا يدعم تحديد الموقع');
-  geoWatch=navigator.geolocation.watchPosition(onPos,e=>{if(e.code===1)toast('اسمح للمتصفح باستخدام موقعك من الإعدادات',5000)},{enableHighAccuracy:true,maximumAge:3000,timeout:30000})}
+// تحديد الموقع: نراقب إن الإشارة توصل، وإذا وقفت (يصير في الآيفون بعد ما يروح التطبيق للخلفية) نعيد تشغيلها لحالنا
+const GEO={last:0,err:0,start:0,restarts:0};
+function geoOk(p){GEO.last=Date.now();GEO.err=0;onPos(p);try{const e=$('dvRoad');if(drv.on&&e&&/جاري تحديد|الإشارة|مقفل/.test(e.textContent))e.textContent=drv.road||''}catch(_){}}
+function geoErr(e){GEO.err=e&&e.code||2;if(e&&e.code===1){toast('📍 الموقع مقفل: افتح إعدادات الجوال ← الخصوصية ← خدمات الموقع ← وفعّلها للمتصفح أو لرفيق',7000)}try{if(view==='home'||drv.on)drvPaintGeo&&drvPaintGeo()}catch(_){}}
+function startGeo(force){if(!navigator.geolocation)return toast('المتصفح لا يدعم تحديد الموقع');if(geoWatch!==null&&!force)return;
+  if(geoWatch!==null){try{navigator.geolocation.clearWatch(geoWatch)}catch(e){}geoWatch=null}
+  GEO.start=Date.now();geoWatch=navigator.geolocation.watchPosition(geoOk,geoErr,{enableHighAccuracy:true,maximumAge:3000,timeout:30000});
+  // نطلب موقع سريع (أقل دقة) مع الدقيق، عشان ما تنتظر لين يلقط الـ GPS
+  try{navigator.geolocation.getCurrentPosition(p=>{if(!myPos||Date.now()-GEO.last>15000)geoOk(p)},()=>{},{enableHighAccuracy:false,maximumAge:120000,timeout:15000})}catch(e){}}
+function geoNeeded(){return geoWatch!==null&&(drv.on||track.on||live.joined||!myPos)}
+setInterval(()=>{if(document.hidden||!geoNeeded()||GEO.err===1)return;const since=Date.now()-Math.max(GEO.last,GEO.start);if(since>20000&&GEO.restarts<60){GEO.restarts++;startGeo(true)}},5000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&geoWatch!==null)setTimeout(()=>startGeo(true),300)});
 function stopGeoIfIdle(){if(geoWatch!==null&&!live.joined&&!track.on){navigator.geolocation.clearWatch(geoWatch);geoWatch=null}}
 function stopLoc(){if(locWatch!==null)navigator.geolocation.clearWatch(locWatch);locWatch=null;clearTimeout(locStop);$('fLoc').classList.remove('busy');if(myPos)$('fLoc').classList.add('on')}
 function locate(){
@@ -1294,7 +1306,7 @@ function paint(){const el=drvEl();if(!el||!drv.on)return;
   $('dvSpd').textContent=s;
   $('dvLim').innerHTML=lim?`<b>${lim}</b>`:'<b class="q">؟</b>';
   $('dvLimL').textContent=lim?'حد السرعة':'حد السرعة غير مسجّل';
-  $('dvRoad').textContent=drv.road||(myPos?'':'جاري تحديد موقعك…');
+  $('dvRoad').textContent=drv.road||(myPos?'':geoMsg());
   const cw=$('dvCam');
   if(nc){const d=nc.d,pc=Math.max(0,Math.min(100,100-d/900*100));cw.className='dvcam on'+(d<350?' hot':'');
     cw.innerHTML=`<div class="ci"><svg viewBox="0 0 24 24"><path d="M3 8h11l2 3h3a2 2 0 0 1 2 2v4H3z"/><circle cx="9" cy="13" r="2.4"/></svg></div><div class="ct"><small>كاميرا ساهر قادمة${nc.c.max?' · '+nc.c.max+' كم/س':''}</small><b>${d<1000?Math.round(d/10)*10+' م':(d/1000).toFixed(1)+' كم'}</b><div class="bar"><i style="width:${pc}%"></i></div></div>`}
@@ -1326,7 +1338,7 @@ document.getElementById('map').addEventListener('pointerdown',()=>{if(!drv.on&&m
 addEventListener('resize',()=>{if(document.body.classList.contains('hup')){hupSize();const c=map.getCenter();map.invalidateSize({pan:false});map.setView(c,map.getZoom(),{animate:false})}});
 function startDrive(){if(drv.on)return;use('drive');drv.on=true;drv.warned={};drv.hist=[];drv.spd=0;drv.follow=0;
   try{drv.ac=drv.ac||new(window.AudioContext||window.webkitAudioContext)();drv.ac.resume()}catch(e){}
-  drvEl().hidden=false;document.body.classList.add('driving');startGeo();driveWake();{applyTheme(true)}
+  drvEl().hidden=false;document.body.classList.add('driving');startGeo(true);driveWake();{applyTheme(true)}
   if(myPos){map.setView(myPos,16);needWays(myPos);needCams(myPos)}
   beep('cam');say('تم تشغيل وضع القيادة. بنبهك قبل كاميرات ساهر وعند تجاوز السرعة');$('dvVoice').hidden=false;hupApply();paint()}
 function stopDrive(){drv.on=false;drvEl().hidden=true;$('dvVoice').hidden=!VM.on;document.body.classList.remove('driving');hupApply();applyTheme(true);try{speechSynthesis.cancel()}catch(e){}
