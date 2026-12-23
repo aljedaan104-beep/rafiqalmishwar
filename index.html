@@ -695,7 +695,7 @@ async function talCheck(){if(!talActive()||!myPos)return;const now=Date.now();
       if((x.pp>=60&&x.pr>=1)||x.pr>=3){talFire('rain'+hk,'🌧️ مطر متوقع '+when+' عند مكانك. انتبه من الأودية والشعاب، لا تقطع وادي جاري');break}
       if(x.gust>=55){talFire('wind'+hk,'💨 رياح قوية '+Math.round(x.gust)+' كم/س '+when+'. ثبّت الخيام والأغراض');break}}}catch(e){}}
 setInterval(talCheck,60000);
-function geoMsg(){return GEO.err===1?'📍 الموقع مقفل: فعّله من إعدادات الجوال':GEO.err&&Date.now()-GEO.start>15000?'📡 الإشارة ضعيفة، أعيد المحاولة… جرّب مكان مكشوف':'جاري تحديد موقعك…'}
+function geoMsg(){return GEO.err===1?(isIOS?'📍 سفاري مانع الموقع: الإعدادات ← التطبيقات ← Safari ← الموقع':'📍 الموقع مقفل: اسمح له من إعدادات المتصفح'):GEO.err&&Date.now()-GEO.start>15000?'📡 الإشارة ضعيفة، أعيد المحاولة… جرّب مكان مكشوف':'جاري تحديد موقعك…'}
 function drvPaintGeo(){const e=$('dvRoad');if(e&&!myPos)e.textContent=geoMsg()}
 function onPos(p){window.mySpd=p.coords.speed>0?p.coords.speed:0;window.__alt=p.coords.altitude!=null&&!isNaN(p.coords.altitude)?p.coords.altitude:window.__alt;if(talActive()&&!tal.first){tal.first=1;setTimeout(talCheck,3000)}if(drv.on)drvPos(p);else mvPos(p);if(cmp.on)cmpPos(p);setMyDot([p.coords.latitude,p.coords.longitude],p.coords.accuracy);
   if(firstFix){firstFix=false;if(!live.dest&&!pts.length)map.setView(myPos,Math.max(map.getZoom(),14))}
@@ -703,7 +703,7 @@ function onPos(p){window.mySpd=p.coords.speed>0?p.coords.speed:0;window.__alt=p.
 // تحديد الموقع: نراقب إن الإشارة توصل، وإذا وقفت (يصير في الآيفون بعد ما يروح التطبيق للخلفية) نعيد تشغيلها لحالنا
 const GEO={last:0,err:0,start:0,restarts:0};
 function geoOk(p){GEO.last=Date.now();GEO.err=0;onPos(p);try{const e=$('dvRoad');if(drv.on&&e&&/جاري تحديد|الإشارة|مقفل/.test(e.textContent))e.textContent=drv.road||''}catch(_){}}
-function geoErr(e){GEO.err=e&&e.code||2;if(e&&e.code===1){toast('📍 الموقع مقفل: افتح إعدادات الجوال ← الخصوصية ← خدمات الموقع ← وفعّلها للمتصفح أو لرفيق',7000)}try{if(view==='home'||drv.on)drvPaintGeo&&drvPaintGeo()}catch(_){}}
+function geoErr(e){GEO.err=e&&e.code||2;if(e&&e.code===1){toast(isIOS?'📍 سفاري مانع الموقع عن رفيق: الإعدادات ← التطبيقات ← Safari ← الموقع ← «اسأل» أو «سماح»، بعدها سكّر رفيق وافتحه':'📍 الموقع مقفل لهذا الموقع: اضغط القفل جنب العنوان ← الأذونات ← الموقع ← سماح',9000)}try{if(view==='home'||drv.on)drvPaintGeo&&drvPaintGeo()}catch(_){}}
 function startGeo(force){if(!navigator.geolocation)return toast('المتصفح لا يدعم تحديد الموقع');if(geoWatch!==null&&!force)return;
   if(geoWatch!==null){try{navigator.geolocation.clearWatch(geoWatch)}catch(e){}geoWatch=null}
   GEO.start=Date.now();geoWatch=navigator.geolocation.watchPosition(geoOk,geoErr,{enableHighAccuracy:true,maximumAge:3000,timeout:30000});
