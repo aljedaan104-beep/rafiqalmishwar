@@ -82,23 +82,27 @@ const PCAT={pin:['📍','مكان'],star:['⭐','مميز'],camp:['⛺','مخي�
 const PNEAR={
   water:{e:'💧',n:'ماء',q:['nwr["natural"="spring"]','nwr["man_made"="water_well"]','nwr["amenity"="drinking_water"]','nwr["amenity"="water_point"]','nwr["man_made"="water_tap"]','nwr["man_made"="water_tower"]']},
   fuel:{e:'⛽',n:'وقود',q:['nwr["amenity"="fuel"]']},
-  fix:{e:'🔧',n:'صيانة',q:['nwr["shop"="car_repair"]','nwr["shop"="tyres"]','nwr["craft"="car_repair"]']},
+  fix:{e:'🔧',n:'صيانة',r:25000,q:['nwr["shop"="car_repair"]','nwr["shop"="tyres"]','nwr["craft"="car_repair"]','nwr["amenity"="car_wash"]']},
   land:{e:'⛰️',n:'معالم',q:['node["natural"="peak"]["name"]','nwr["tourism"~"^(attraction|viewpoint)$"]','nwr["historic"]["name"]','nwr["natural"~"^(cave_entrance|arch|rock|valley|sand)$"]["name"]']},
-  mosque:{e:'🕌',n:'مساجد',q:['nwr["amenity"="place_of_worship"]["religion"="muslim"]']},
-  shop:{e:'🛒',n:'تموين',q:['nwr["shop"~"^(supermarket|convenience)$"]']}};
+  mosque:{e:'🕌',n:'مساجد',r:6000,q:['nwr["amenity"="place_of_worship"]["religion"="muslim"]']},
+  shop:{e:'🛒',n:'تموين',r:15000,q:['nwr["shop"~"^(supermarket|convenience|greengrocer|butcher)$"]']},
+  food:{e:'🍽️',n:'مطاعم ومقاهي',r:6000,q:['nwr["amenity"~"^(restaurant|fast_food|cafe|ice_cream)$"]','nwr["shop"~"^(bakery|pastry|confectionery)$"]']},
+  pharm:{e:'💊',n:'صيدليات وصحة',r:10000,q:['nwr["amenity"~"^(pharmacy|hospital|clinic|doctors|dentist)$"]','nwr["healthcare"]["name"]']},
+  bank:{e:'🏦',n:'بنوك وصرافات',r:10000,q:['nwr["amenity"~"^(bank|atm|bureau_de_change)$"]']},
+  store:{e:'🛍️',n:'محلات',r:5000,q:['nwr["shop"]["shop"!~"^(supermarket|convenience|greengrocer|butcher|car_repair|tyres|bakery|pastry|confectionery)$"]']}};
 const PL={tab:LS.get('rafiq.plTab','near'),f:'all',q:'',near:null,nearAt:0,nearKey:'',busy:false,form:null,fmt:LS.get('rafiq.llFmt','ddm')};
-function plKind(t){t=t||{};if(t.amenity==='fuel')return'fuel';if(/^(spring)$/.test(t.natural)||/^(water_well|water_tap|water_tower)$/.test(t.man_made)||/^(drinking_water|water_point)$/.test(t.amenity))return'water';
-  if(t.shop==='car_repair'||t.shop==='tyres'||t.craft==='car_repair')return'fix';if(t.amenity==='place_of_worship')return'mosque';if(/^(supermarket|convenience)$/.test(t.shop))return'shop';return'land'}
-function plLabel(t,k){t=t||{};const m={spring:'عين ماء',water_well:'بئر',drinking_water:'ماء شرب',water_point:'نقطة ماء',water_tap:'حنفية ماء',water_tower:'خزان ماء',peak:'قمة',viewpoint:'إطلالة',attraction:'معلم',cave_entrance:'كهف',arch:'قوس صخري',rock:'صخرة',valley:'وادي',sand:'رمال',fuel:'محطة وقود',car_repair:'صيانة سيارات',tyres:'بنشر وإطارات',supermarket:'سوبرماركت',convenience:'بقالة',place_of_worship:'مسجد'};
-  return m[t.natural]||m[t.man_made]||m[t.amenity]||m[t.tourism]||m[t.shop]||m[t.craft]||(t.historic?'موقع تاريخي':PNEAR[k].n)}
+function plKind(t){t=t||{};if(t.amenity==='fuel')return'fuel';if(/^(restaurant|fast_food|cafe|ice_cream)$/.test(t.amenity)||/^(bakery|pastry|confectionery)$/.test(t.shop))return'food';if(/^(pharmacy|hospital|clinic|doctors|dentist)$/.test(t.amenity)||t.healthcare)return'pharm';if(/^(bank|atm|bureau_de_change)$/.test(t.amenity))return'bank';if(t.amenity==='car_wash')return'fix';if(t.shop&&!/^(supermarket|convenience|greengrocer|butcher|car_repair|tyres)$/.test(t.shop))return'store';if(/^(spring)$/.test(t.natural)||/^(water_well|water_tap|water_tower)$/.test(t.man_made)||/^(drinking_water|water_point)$/.test(t.amenity))return'water';
+  if(t.shop==='car_repair'||t.shop==='tyres'||t.craft==='car_repair')return'fix';if(t.amenity==='place_of_worship')return'mosque';if(/^(supermarket|convenience|greengrocer|butcher)$/.test(t.shop))return'shop';return'land'}
+function plLabel(t,k){t=t||{};const m={spring:'عين ماء',water_well:'بئر',drinking_water:'ماء شرب',water_point:'نقطة ماء',water_tap:'حنفية ماء',water_tower:'خزان ماء',peak:'قمة',viewpoint:'إطلالة',attraction:'معلم',cave_entrance:'كهف',arch:'قوس صخري',rock:'صخرة',valley:'وادي',sand:'رمال',fuel:'محطة وقود',car_repair:'صيانة سيارات',tyres:'بنشر وإطارات',supermarket:'سوبرماركت',convenience:'بقالة',place_of_worship:'مسجد',greengrocer:'خضار وفواكه',butcher:'ملحمة',car_wash:'مغسلة سيارات',restaurant:'مطعم',fast_food:'وجبات سريعة',cafe:'مقهى',ice_cream:'آيس كريم',bakery:'مخبز',pastry:'حلويات',confectionery:'حلويات',pharmacy:'صيدلية',hospital:'مستشفى',clinic:'عيادة',doctors:'عيادة',dentist:'أسنان',bank:'بنك',atm:'صراف آلي',bureau_de_change:'صرافة',clothes:'ملابس',mobile_phone:'جوالات',electronics:'إلكترونيات',furniture:'أثاث',hardware:'أدوات',perfumery:'عطور',jewelry:'مجوهرات',optician:'نظارات',books:'مكتبة',hairdresser:'حلاق',beauty:'تجميل',laundry:'مغسلة ملابس',dry_cleaning:'مغسلة ملابس',mall:'مجمع تجاري',department_store:'محل كبير',gift:'هدايا',toys:'ألعاب',cosmetics:'تجميل',tailor:'خياط',shoes:'أحذية',sports:'رياضة'};
+  return m[t.natural]||m[t.man_made]||m[t.amenity]||m[t.tourism]||m[t.shop]||m[t.craft]||(t.historic?'موقع تاريخي':t.shop?'محل':t.healthcare?'صحة':PNEAR[k].n)}
 async function plLoadNear(force){const me=myPos||await getFix(9000);if(!me){toast('ما قدرت أحدد موقعك');return}
   const f=PL.f,key=f+':'+me[0].toFixed(2)+','+me[1].toFixed(2);if(!force&&PL.near&&PL.nearKey===key&&Date.now()-PL.nearAt<10*60e3)return;
-  PL.busy=true;if(view==='plc')render();const cats=f==='all'?['water','fuel','fix','land']:[f],R=50000;
-  const q=`[out:json][timeout:25];(${cats.flatMap(c=>PNEAR[c].q.map(x=>`${x}(around:${R},${me[0]},${me[1]});`)).join('')});out center tags 600;`;
-  const el=await overpass(q);PL.busy=false;if(!el){toast('ما قدرت أجيب الأماكن، تأكد من النت');if(view==='plc')render();return}
-  const seen=new Set();PL.near=el.map(e=>{const la=e.lat??(e.center&&e.center.lat),lo=e.lon??(e.center&&e.center.lon);if(la==null)return null;const t=e.tags||{},k=plKind(t),nm=t['name:ar']||t.name||t.brand||'';
+  PL.busy=true;if(view==='plc')render();const cats=f==='all'?['water','fuel','fix','land']:[f],R=c=>PNEAR[c].r||50000;
+  const q=`[out:json][timeout:25];(${cats.flatMap(c=>PNEAR[c].q.map(x=>`${x}(around:${R(c)},${me[0]},${me[1]});`)).join('')});out center tags 600;`;
+  const [el,ov]=await Promise.all([overpass(q),ovNear(me,f==='all'?['fuel','fix']:[f])]);PL.busy=false;if(!el&&!ov.length){toast('ما قدرت أجيب الأماكن، تأكد من النت');if(view==='plc')render();return}
+  const seen=new Set();PL.near=(el||[]).map(e=>{const la=e.lat??(e.center&&e.center.lat),lo=e.lon??(e.center&&e.center.lon);if(la==null)return null;const t=e.tags||{},k=plKind(t),nm=t['name:ar']||t.name||t.brand||'';
       const id=(nm||k)+la.toFixed(3)+lo.toFixed(3);if(seen.has(id))return null;seen.add(id);return{ll:[la,lo],n:nm||plLabel(t,k),lab:plLabel(t,k),k,d:hav(me,[la,lo]),b:brg(me,[la,lo])}})
-    .filter(Boolean).sort((a,b)=>a.d-b.d).slice(0,60);PL.nearAt=Date.now();PL.nearKey=key;use('places_near_'+f);if(view==='plc')render()}
+    .filter(Boolean);const osm=PL.near;PL.near=osm.concat(ov.filter(o=>!osm.some(p=>ovSame(p,o)))).sort((a,b)=>a.d-b.d).slice(0,60);PL.ovN=PL.near.filter(p=>p.src==='ov').length;PL.nearAt=Date.now();PL.nearKey=key;use('places_near_'+f);if(view==='plc')render()}
 function ptMarks(){try{(BS.mk.pts||[]).forEach(m=>map.removeLayer(m));BS.mk.pts=BS.pts.map(p=>L.marker(p.ll,{icon:L.divIcon({className:'',html:`<div class="bsmk pt">${(PCAT[p.c]||PCAT.pin)[0]}</div>`,iconSize:[30,30],iconAnchor:[15,15]}),title:p.n,zIndexOffset:700})
     .on('click',()=>bsTarget(p.ll,p.n,'pt')).addTo(map))}catch(e){}}
 // تحويل الإحداثيات بين الصيغ الثلاث
@@ -111,3 +115,14 @@ function plCoordInputs(ll){const fmt=PL.fmt,a=llParts(ll[0],fmt),b=llParts(ll[1]
   const row=(arr,k)=>`<div class="plC">${arr.map((v,i)=>`<input class="in" inputmode="decimal" data-${k}="${i}" value="${esc(v)}"><span>${w[i]}</span>`).join('')}</div>`;
   return`<label class="fine">خط العرض (شمال N)</label>${row(a,'fla')}<label class="fine">خط الطول (شرق E)</label>${row(b,'flo')}`}
 const invq={list:[],next:''};
+
+// ===== محلات Overture Maps (بيانات مفتوحة: ميتا ومايكروسوفت وFoursquare وغيرهم) مقسمة مربعات 0.1° =====
+const OVT={};const OVKL={fuel:'محطة وقود',fix:'صيانة سيارات',mosque:'مسجد',pharm:'صحة',food:'مطعم أو مقهى',shop:'تموين',bank:'بنك أو صراف',store:'محل'};
+const OVC={restaurant:'مطعم','fast food restaurant':'وجبات سريعة',cafe:'مقهى','coffee shop':'مقهى',bakery:'مخبز',pharmacy:'صيدلية',hospital:'مستشفى',clinic:'عيادة',dentist:'أسنان',atm:'صراف آلي',bank:'بنك',supermarket:'سوبرماركت','grocery store':'بقالة','convenience store':'بقالة','gas station':'محطة وقود','car wash':'مغسلة سيارات','automotive repair':'صيانة سيارات','tire shop':'بنشر وإطارات',mosque:'مسجد','clothing store':'ملابس','mobile phone store':'جوالات','electronics store':'إلكترونيات','furniture store':'أثاث','hardware store':'أدوات','jewelry store':'مجوهرات',barber:'حلاق','beauty salon':'تجميل',laundry:'مغسلة ملابس','shopping mall':'مجمع تجاري','dessert shop':'حلويات','juice bar':'عصيرات','ice cream shop':'آيس كريم'};
+async function ovTile(k){if(k in OVT)return OVT[k];OVT[k]=fetch('data/ov/'+k+'.json').then(r=>r.ok?r.json():[]).catch(()=>[]);return OVT[k]=await OVT[k]}
+async function ovNear(me,kinds){try{const R=kinds.length===1?(PNEAR[kinds[0]].r||50000):25000,dl=Math.min(3,Math.ceil(R/11000)),la=Math.floor(me[0]*10),lo=Math.floor(me[1]*10),ks=[];
+  for(let i=-dl;i<=dl;i++)for(let j=-dl;j<=dl;j++)ks.push((la+i)+'_'+(lo+j));const ts=await Promise.all(ks.map(ovTile)),out=[];
+  for(const t of ts)for(const [a,b,n,k,c] of t){if(!kinds.includes(k))continue;const ll=[a,b],d=hav(me,ll);if(d>R)continue;out.push({ll,n,lab:OVC[c]||OVKL[k],k,d,b:brg(me,ll),src:'ov'})}
+  return out}catch(e){return[]}}
+const ovNorm=s=>normAr(String(s||'').toLowerCase()).replace(/\s+/g,'');
+function ovSame(p,o){const d=hav(p.ll,o.ll);if(d<40&&p.k===o.k)return true;if(d>200)return false;const a=ovNorm(p.n),b=ovNorm(o.n);return a.length>2&&b.length>2&&(a.includes(b)||b.includes(a))}

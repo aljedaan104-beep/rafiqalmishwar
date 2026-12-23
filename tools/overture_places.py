@@ -15,8 +15,8 @@ def latest():
 REL=os.environ.get('OV_RELEASE') or latest(); print('release',REL)
 # التصنيف: (رمز، اسم عربي) حسب كلمات في التصنيف
 RULES=[('fuel',r'gas_station|fuel|petrol'),('fix',r'auto(motive)?_(repair|service)|car_wash|tire|tyre|oil_change|auto_glass|body_shop|mechanic|car_repair'),
- ('mosque',r'mosque|islamic|place_of_worship|religious'),('pharm',r'pharmacy|drugstore|hospital|clinic|medical|doctor|dentist|health|laborator'),
- ('food',r'restaurant|cafe|coffee|bakery|food|dessert|juice|ice_cream|tea|shawarma|pizza|burger|sweet|eat_and_drink'),
+ ('mosque',r'mosque|islamic|place_of_worship|religious'),('pharm',r'outpatient_care|pharmacy|drugstore|hospital|clinic|medical|doctor|dentist|health|laborator'),
+ ('food',r'casual_eatery|restaurant|cafe|coffee|bakery|food|dessert|juice|ice_cream|tea|shawarma|pizza|burger|sweet|eat_and_drink'),
  ('shop',r'supermarket|grocery|convenience|hypermarket|market$|butcher|food_store'),
  ('bank',r'\bbank|atm|money|exchange|financ'),
  ('store',r'store|shop|retail|mall|boutique|clothing|electronics|furniture|hardware|jewel|perfume|optic|mobile|phone|book|gift|toy|cosmetic|tailor|laundry|salon|barber|beauty')]
@@ -52,6 +52,16 @@ for la,lo,nm,nar,b,t,cf in rows:
     if key in seen: continue
     seen.add(key); kc[k]+=1
     tiles[f"{math.floor(la*10)}_{math.floor(lo*10)}"].append([round(la,5),round(lo,5),n,k,(b or t or '').replace('_',' ')[:30]])
+# نفس المكان مكرر بالعربي والإنجليزي (ضمن 25 م ونفس النوع): نخلي العربي
+AR=re.compile('[\u0600-\u06FF]')
+def dd(v):
+    keep=[]
+    for x in sorted(v,key=lambda x:0 if AR.search(x[2]) else 1):
+        if not AR.search(x[2]) and any(y[3]==x[3] and AR.search(y[2]) and abs(y[0]-x[0])<0.00025 and abs(y[1]-x[1])<0.00025 for y in keep): continue
+        keep.append(x)
+    return keep
+for key in list(tiles): tiles[key]=dd(tiles[key])
+kc=collections.Counter(x[3] for v in tiles.values() for x in v)
 os.makedirs(OUT,exist_ok=True)
 for f in os.listdir(OUT):
     if f.endswith('.json'): os.remove(os.path.join(OUT,f))

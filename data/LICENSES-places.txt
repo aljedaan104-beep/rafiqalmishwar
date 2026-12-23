@@ -1,0 +1,21 @@
+Rafiq Almishwar — places data attribution
+==========================================
+Places shown in the app ("حولي") come from two open sources:
+
+1) OpenStreetMap — © OpenStreetMap contributors, ODbL 1.0
+   https://www.openstreetmap.org/copyright
+   (queried live through the Overpass API; not stored in this repository)
+
+2) Overture Maps Foundation — Places theme
+   https://docs.overturemaps.org/attribution/#places
+   - Data from Meta, Microsoft, BrightQuery, PinMeTo, Uberall and other contributors:
+     Community Data License Agreement – Permissive, Version 2.0
+     https://cdla.dev/permissive-2-0/
+   - Data from Foursquare Open Source Places: © Foursquare Labs, Inc.
+     Apache License, Version 2.0 — https://www.apache.org/licenses/LICENSE-2.0
+     NOTICE: https://opensource.foursquare.com/places-notice-txt/
+   - Data from AllThePlaces: CC0 1.0
+
+Changes made: the files in data/ov/ are an extract for Saudi Arabia only, filtered by
+category and confidence, reduced to position, name and a category label, and split into
+0.1-degree tiles. Built by tools/overture_places.py (see meta.json for the release).
