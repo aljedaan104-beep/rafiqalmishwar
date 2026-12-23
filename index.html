@@ -2566,12 +2566,25 @@ pray:{html(){const[ll,where]=prSpot(),now=Date.now(),p=prayers(ll[0],ll[1],now),
     <div class="prnext"><small>الصلاة الجاية</small><b>${nx.n}</b><span class="num">${clock(nx.t)}</span><em id="prLeft">${prLeftTx(nx.t-now)}</em></div>
     <div class="prlist">${rows.map(([k,n])=>{const t=p[k],past=t<now,cur=nx.k===k&&dayOf(nx.t)==='',on=!!A.on[k];
       return`<div class="prrow${cur?' cur':''}${past?' past':''}"><b>${n}</b><span class="num">${clock(t)}</span><button class="prbell${on?' on':''}" data-al="${k}" aria-pressed="${on}" aria-label="منبه ${n}">${on?'🔔':'🔕'}</button></div>`}).join('')}</div>
-    <h3 class="sh">⏰ المنبه</h3>
+    <h3 class="sh">🕌 منبه الصلاة</h3>
     <p class="sub">اضغط الجرس جنب أي صلاة عشان ينبهك. ينبهك قبل الأذان بـ:</p>
     <div class="seg sset" id="prOff">${[0,5,10,15,30].map(m=>`<button type="button" data-v="${m}" class="${A.off===m?'on':''}" aria-pressed="${A.off===m}">${m?m+' د':'عند الأذان'}</button>`).join('')}</div>
+    <div class="seg sset" id="prSnd">${ALS.map(([k,n])=>`<button type="button" data-v="${k}" class="${A.snd===k?'on':''}" aria-pressed="${A.snd===k}">${n}</button>`).join('')}</div>
     <label class="tgl"><input type="checkbox" id="prVoice"${A.voice?' checked':''}> ينطق «حان وقت صلاة…» مع صوت التنبيه</label>
     <div class="grid2"><button class="btn" id="prTest">🔊 جرّب المنبه</button><button class="btn" id="prIcs">📅 أضفه لتقويم جوالك</button></div>
     <p class="sub"><b>مهم:</b> منبه التطبيق يشتغل والتطبيق مفتوح. عشان ينبهك حتى لو قفلت التطبيق أو الجوال، اضغط «أضفه لتقويم جوالك»: يضيف مواعيد ${Object.values(A.on).filter(Boolean).length?'الصلوات اللي فعّلتها':'الصلوات الخمس'} لـ 30 يوم بتنبيه، بحسب ${esc(where)}.</p>
+    <h3 class="sh">⏰ منبهاتي</h3>
+    <p class="sub">منبه للدوام أو لأي موعد خاص. تختار الوقت والأيام والصوت.</p>
+    <div class="allist">${ALM.list().length?ALM.list().map(a=>`<div class="alrow${a.on?'':' off'}"><button class="altg" data-alon="${a.id}" aria-pressed="${a.on}" aria-label="${a.on?'طفّ':'شغّل'} ${esc(a.label)}">${a.on?'🔔':'🔕'}</button>
+        <span class="num">${alClock(a.h,a.m)}</span><b>${esc(a.label)}</b><small>${alDays(a)} · ${ALS.find(x=>x[0]===a.snd)[1]}</small><button class="ib sm" data-aldel="${a.id}" aria-label="احذف ${esc(a.label)}">${ico('trash')}</button></div>`).join(''):'<div class="empty">ما عندك منبهات للحين.</div>'}</div>
+    ${ALM.form?`<div class="alform">
+      <div class="alf1"><label>الوقت<input type="time" id="alT" value="${ALM.form.t}" required></label><label>الاسم<input type="text" id="alL" maxlength="30" placeholder="مثلاً: الدوام" value="${esc(ALM.form.l)}"></label></div>
+      <div class="aldays" id="alD">${AD.map(([d,n])=>`<button type="button" data-d="${d}" class="${ALM.form.d.includes(d)?'on':''}" aria-pressed="${ALM.form.d.includes(d)}">${n}</button>`).join('')}</div>
+      <p class="sub">${ALM.form.d.length?'يتكرر في الأيام المختارة.':'ما اخترت أيام: يرن مرة وحدة بس.'}</p>
+      <div class="seg sset" id="alS">${ALS.map(([k,n])=>`<button type="button" data-v="${k}" class="${ALM.form.s===k?'on':''}" aria-pressed="${ALM.form.s===k}">${n}</button>`).join('')}</div>
+      <div class="grid2"><button class="btn pri" id="alSave">حفظ المنبه</button><button class="btn" id="alCancel">إلغاء</button></div></div>`
+    :`<div class="grid2"><button class="btn pri" id="alNew">＋ منبه جديد</button><button class="btn" id="alIcs"${ALM.list().length?'':' disabled'}>📅 منبهاتي للتقويم</button></div>`}
+    <div class="grid2"><button class="btn" data-snd="siren">🚨 اسمع صافرة الشرطة</button><button class="btn" data-snd="chime">🔔 اسمع النغمة الهادئة</button></div>
     <div class="ajbox">🕋 القبلة من ${esc(where)}: <b>${qb}°</b> (${bearing(ll,K)}) · تبعد ${esc(fmtD(qd))}</div>
     <p class="src">الحساب على تقويم أم القرى (الفجر 18.5°، والعشاء بعد المغرب بساعة ونص، وفي رمضان ساعتين) ويتحسب على جوالك بدون نت. ممكن يختلف دقيقة أو دقيقتين عن تقويم المسجد.</p>
   </div>`},
@@ -2583,6 +2596,19 @@ pray:{html(){const[ll,where]=prSpot(),now=Date.now(),p=prayers(ll[0],ll[1],now),
   $('prVoice').onchange=e=>{const A=prCfg();A.voice=e.target.checked;prSave(A)};
   $('prTest').onclick=()=>{prUnlock();prRing(prNext(prSpot()[0],Date.now()).k,true)};
   $('prIcs').onclick=prIcs;
+  $('prSnd').onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;const A=prCfg();A.snd=b.dataset.v;prSave(A);render()};
+  document.querySelectorAll('[data-alon]').forEach(b=>b.onclick=()=>{const L=ALM.list(),a=L.find(x=>x.id===b.dataset.alon);if(!a)return;a.on=!a.on;if(a.on&&!a.d.length)a.once=alNextOnce(a.h,a.m);ALM.save(L);if(a.on)prUnlock();render()});
+  document.querySelectorAll('[data-aldel]').forEach(b=>b.onclick=()=>{const L=ALM.list().filter(x=>x.id!==b.dataset.aldel);ALM.save(L);toast('حذفت المنبه');render()});
+  document.querySelectorAll('[data-snd]').forEach(b=>b.onclick=()=>{prUnlock();alRingUI({label:b.dataset.snd==='siren'?'تجربة صافرة الشرطة':'تجربة النغمة الهادئة',snd:b.dataset.snd,test:true})});
+  if($('alNew'))$('alNew').onclick=()=>{const n=new Date(Date.now()+36e5);ALM.form={t:String(n.getHours()).padStart(2,'0')+':00',l:'',d:[0,1,2,3,4],s:'siren'};render();setTimeout(()=>{const t=$('alT');t&&t.focus()},50)};
+  if($('alIcs'))$('alIcs').onclick=alIcs;
+  if($('alCancel'))$('alCancel').onclick=()=>{ALM.form=null;render()};
+  if($('alD'))$('alD').onclick=e=>{const b=e.target.closest('[data-d]');if(!b)return;const F=ALM.form;F.t=$('alT').value||F.t;F.l=$('alL').value;const d=+b.dataset.d;F.d=F.d.includes(d)?F.d.filter(x=>x!==d):[...F.d,d].sort();render()};
+  if($('alS'))$('alS').onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;const F=ALM.form;F.t=$('alT').value||F.t;F.l=$('alL').value;F.s=b.dataset.v;render()};
+  if($('alSave'))$('alSave').onclick=()=>{const F=ALM.form,v=($('alT').value||'').split(':');if(v.length<2||!isFinite(+v[0]))return toast('اختر وقت المنبه');
+    const h=+v[0],m=+v[1],a={id:rnd(8),label:($('alL').value||'').trim().slice(0,30)||'منبه',h,m,d:F.d.slice(),snd:F.s,on:true,once:F.d.length?0:alNextOnce(h,m)};
+    const L=ALM.list();L.push(a);L.sort((x,y)=>x.h*60+x.m-(y.h*60+y.m));ALM.save(L.slice(0,30));ALM.form=null;prUnlock();use('alarm_new');
+    const nx=alNext(a);toast('⏰ «'+a.label+'» يرن '+(nx?alWhen(nx):'')+' والتطبيق مفتوح',6000);render()};
   clearInterval(prTick.h);prTick.h=setInterval(prTick,1000)}},
 
 set:{html(){const t=themeGet(),bk=+LS.get('rafiq.bkAt','0'),seg=(id,cur,opts)=>`<div class="seg sset" id="${id}">${opts.map(([v,n])=>`<button type="button" data-v="${v}" class="${cur===v?'on':''}" aria-pressed="${cur===v}">${n}</button>`).join('')}</div>`;
@@ -3325,15 +3351,61 @@ let PRP=null;const PRN2={fajr:'الفجر',sun:'الشروق',dhuhr:'الظهر'
 function prSpot(){if(PRP)return[PRP.ll,PRP.n];if(myPos)return[myPos,'موقعك'];const c=map.getCenter();return[[c.lat,c.lng],'وسط الخريطة']}
 function prNext(ll,now){const p=prayers(ll[0],ll[1],now);for(const k of['fajr','dhuhr','asr','maghrib','isha'])if(p[k]>now)return{k,n:PRN2[k],t:p[k]};return{k:'fajr',n:'الفجر',t:prayers(ll[0],ll[1],now+864e5).fajr}}
 const prLeftTx=ms=>{const s=Math.max(0,Math.floor(ms/1000)),h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return h?`باقي ${h} س ${m} د`:m>=1?`باقي ${m} د ${x} ث`:`باقي ${x} ثانية`};
-function prCfg(){const o=LSj('rafiq.pralarm',{});return{on:o.on&&typeof o.on==='object'?o.on:{},off:[0,5,10,15,30].includes(o.off)?o.off:0,voice:o.voice!==false,fired:o.fired&&typeof o.fired==='object'?o.fired:{}}}
+function prCfg(){const o=LSj('rafiq.pralarm',{});return{on:o.on&&typeof o.on==='object'?o.on:{},off:[0,5,10,15,30].includes(o.off)?o.off:0,voice:o.voice!==false,snd:o.snd==='siren'?'siren':'chime',fired:o.fired&&typeof o.fired==='object'?o.fired:{}}}
 function prSave(A){LS.set('rafiq.pralarm',JSON.stringify(A))}
 function prTick(){if(view!=='pray'){clearInterval(prTick.h);return}const e=$('prLeft');if(!e)return;const[ll]=prSpot(),nx=prNext(ll,Date.now());if(nx.t-Date.now()<=0||e.dataset.k&&e.dataset.k!==nx.k){render();return}e.dataset.k=nx.k;e.textContent=prLeftTx(nx.t-Date.now())}
 let prAc=null;function prUnlock(){try{prAc=prAc||new(window.AudioContext||window.webkitAudioContext)();prAc.resume()}catch(e){}}
 function prChime(){try{prUnlock();const ac=prAc,t0=ac.currentTime;[[659,0],[784,.35],[988,.7],[784,1.25],[988,1.6],[1319,1.95]].forEach(([f,d])=>{const o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(0,t0+d);g.gain.linearRampToValueAtTime(.35,t0+d+.03);g.gain.exponentialRampToValueAtTime(.001,t0+d+.9);o.connect(g).connect(ac.destination);o.start(t0+d);o.stop(t0+d+1)})}catch(e){}}
 function prRing(k,test){const A=prCfg(),n=PRN2[k]||'الصلاة',msg=k==='sun'?'🌅 الشروق':A.off&&!test?`🕌 باقي ${A.off} دقيقة على ${n}`:`🕌 حان وقت صلاة ${n}`;
-  prChime();try{navigator.vibrate&&navigator.vibrate([400,200,400,200,600])}catch(e){}toast(msg+(test?' (تجربة)':''),8000);
+  if(A.snd==='siren'){alRingUI({label:msg.replace(/^\S+\s/,''),snd:'siren',test:!!test})}else{prChime();try{navigator.vibrate&&navigator.vibrate([400,200,400,200,600])}catch(e){}}toast(msg+(test?' (تجربة)':''),8000);
   if(A.voice)setTimeout(()=>{try{speak(msg.replace(/^\S+\s/,''))}catch(e){}},2200);
   if(!test&&document.hidden&&'Notification' in window&&Notification.permission==='granted'){navigator.serviceWorker&&navigator.serviceWorker.ready.then(r=>r.showNotification('رفيق المشوار',{body:msg,tag:'pr-'+k,icon:'icon-192.png'})).catch(()=>{})}}
+
+// ===== منبهاتي: منبهات حرة (دوام، موعد…) بأيام تتكرر أو مرة وحدة، وصوت صافرة شرطة أو نغمة هادئة =====
+const ALS=[['siren','🚨 صافرة الشرطة'],['chime','🔔 نغمة هادئة']],AD=[[0,'أحد'],[1,'اثنين'],[2,'ثلاثاء'],[3,'أربعاء'],[4,'خميس'],[5,'جمعة'],[6,'سبت']];
+const ALM={form:null,list(){const L=LSj('rafiq.alarms',[]);return Array.isArray(L)?L.filter(a=>a&&isFinite(a.h)&&isFinite(a.m)).map(a=>({...a,d:Array.isArray(a.d)?a.d:[],snd:a.snd==='chime'?'chime':'siren'})):[]},save(L){LS.set('rafiq.alarms',JSON.stringify(L))}};
+const alClock=(h,m)=>clock(new Date(2000,0,1,h,m).getTime());
+function alDays(a){if(!a.d.length)return a.once&&a.on?'مرة وحدة · '+alWhen(a.once):'مرة وحدة';if(a.d.length===7)return'كل يوم';const s=a.d.join();if(s==='0,1,2,3,4')return'أحد إلى خميس';if(s==='5,6')return'الويكند';return a.d.map(d=>AD[d][1]).join('، ')}
+function alNextOnce(h,m){const n=new Date(),t=new Date(n.getFullYear(),n.getMonth(),n.getDate(),h,m,0,0);if(t.getTime()<=Date.now())t.setDate(t.getDate()+1);return t.getTime()}
+function alNext(a){if(!a.on)return 0;if(!a.d.length)return a.once||0;const n=new Date();for(let i=0;i<8;i++){const t=new Date(n.getFullYear(),n.getMonth(),n.getDate()+i,a.h,a.m,0,0);if(t.getTime()>Date.now()&&a.d.includes(t.getDay()))return t.getTime()}return 0}
+function alWhen(t){const d=dayOf(t);return(d===''?'اليوم ':d===' (بكرة)'?'بكرة ':new Date(t).toLocaleDateString('ar-SA-u-nu-latn',{weekday:'long'})+' ')+clock(t)}
+function alCheck(){const L=ALM.list();if(!L.some(a=>a.on))return;const now=Date.now(),fired=LSj('rafiq.alfired',{});let ch=false,chL=false;
+  for(const a of L){if(!a.on)continue;let t=0;
+    if(!a.d.length)t=a.once||0;else{const n=new Date(),td=new Date(n.getFullYear(),n.getMonth(),n.getDate(),a.h,a.m,0,0);if(a.d.includes(td.getDay()))t=td.getTime()}
+    if(!a.d.length&&t&&now-t>10*60000){a.on=false;chL=true;continue}
+    if(!t||now<t||now-t>10*60000)continue;const id=a.id+'@'+t;if(fired[id])continue;fired[id]=now;ch=true;if(!a.d.length){a.on=false;chL=true}alRingUI(a)}
+  if(ch){for(const k in fired)if(now-fired[k]>3*864e5)delete fired[k];LS.set('rafiq.alfired',JSON.stringify(fired))}if(chL){ALM.save(L);if(view==='pray')render()}}
+// صافرة مثل نداء الشرطة: نغمة طالعة نازلة (wail) ثم سريعة (yelp)، مولّدة على الجوال
+let alSnd=null;
+function alSiren(){prUnlock();const ac=prAc;if(!ac)return null;const o=ac.createOscillator(),o2=ac.createOscillator(),f=ac.createBiquadFilter(),g=ac.createGain(),t0=ac.currentTime+.05,T=60;
+  o.type='sawtooth';o2.type='square';f.type='lowpass';f.frequency.value=2600;g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(.22,t0+.15);
+  let t=t0;const fr=[o.frequency,o2.frequency];fr.forEach(p=>p.setValueAtTime(620,t0));
+  while(t<t0+T){for(let i=0;i<2&&t<t0+T;i++){fr.forEach(p=>{p.linearRampToValueAtTime(1450,t+1.4);p.linearRampToValueAtTime(620,t+2.8)});t+=2.8}
+    for(let i=0;i<14&&t<t0+T;i++){fr.forEach(p=>{p.linearRampToValueAtTime(1500,t+.12);p.linearRampToValueAtTime(700,t+.24)});t+=.24}}
+  o2.detune.value=8;const g2=ac.createGain();g2.gain.value=.35;o.connect(f);o2.connect(g2).connect(f);f.connect(g).connect(ac.destination);o.start(t0);o2.start(t0);o.stop(t0+T);o2.stop(t0+T);
+  return{stop(){try{const n=ac.currentTime;g.gain.cancelScheduledValues(n);g.gain.setValueAtTime(g.gain.value,n);g.gain.linearRampToValueAtTime(0,n+.08);o.stop(n+.1);o2.stop(n+.1)}catch(e){}}}}
+function alChimeLoop(){prChime();const h=setInterval(prChime,3200),k=setTimeout(()=>clearInterval(h),60000);return{stop(){clearInterval(h);clearTimeout(k)}}}
+function alStop(){if(alSnd){alSnd.stop();alSnd=null}clearInterval(alStop.v);try{navigator.vibrate&&navigator.vibrate(0)}catch(e){}const m=$('alRing');if(m)m.remove()}
+function alRingUI(a){alStop();alSnd=a.snd==='chime'?alChimeLoop():alSiren();const vib=()=>{try{navigator.vibrate&&navigator.vibrate([700,300,700,300,700])}catch(e){}};vib();alStop.v=setInterval(vib,3000);
+  setTimeout(()=>{if(alSnd)alStop()},a.test?6000:60000);
+  const m=document.createElement('div');m.id='alRing';m.setAttribute('role','alertdialog');m.setAttribute('aria-label','منبه '+a.label);
+  m.innerHTML=`<div class="alrc"><div class="alri">${a.snd==='chime'?'🔔':'🚨'}</div><b>${esc(a.label||'منبه')}</b><span class="num">${clock(Date.now())}</span>
+    ${a.test?'<button class="btn pri" id="alOff">إيقاف</button>':'<div class="grid2"><button class="btn pri" id="alOff">إيقاف</button><button class="btn" id="alSnooze">غفوة 5 دقايق</button></div>'}</div>`;
+  document.body.appendChild(m);$('alOff').onclick=alStop;$('alOff').focus();
+  if($('alSnooze'))$('alSnooze').onclick=()=>{alStop();const L=ALM.list(),t=Date.now()+5*60000,d=new Date(t);L.push({id:rnd(8),label:(a.label||'منبه')+' (غفوة)',h:d.getHours(),m:d.getMinutes(),d:[],snd:a.snd,on:true,once:Math.floor(t/60000)*60000,snz:1});ALM.save(L);toast('😴 بيرن بعد 5 دقايق')};
+  if(!a.test&&document.hidden&&'Notification' in window&&Notification.permission==='granted'){navigator.serviceWorker&&navigator.serviceWorker.ready.then(r=>r.showNotification('⏰ '+(a.label||'منبه'),{body:'رفيق المشوار',tag:'al-'+(a.id||''),requireInteraction:true,icon:'icon-192.png'})).catch(()=>{})}
+  // نشيل منبهات الغفوة اللي خلصت
+  if(!a.test){const L=ALM.list(),k=L.filter(x=>!(x.snz&&!x.on));if(k.length!==L.length)ALM.save(k)}}
+function alIcs(){const L=ALM.list().filter(a=>a.on);if(!L.length)return toast('ما فيه منبهات شغّالة');const z=d=>d.toISOString().replace(/[-:]/g,'').replace(/\.\d+Z$/,'Z'),BD=['SU','MO','TU','WE','TH','FR','SA'];
+  const o=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Rafiq Almishwar//Alarms//AR','CALSCALE:GREGORIAN','METHOD:PUBLISH','X-WR-CALNAME:منبهاتي - رفيق'];
+  for(const a of L){const t=alNext(a);if(!t)continue;o.push('BEGIN:VEVENT','UID:rafiq-al-'+a.id+'@rafiqalmishwar.com','DTSTAMP:'+z(new Date()),'DTSTART:'+z(new Date(t)),'DTEND:'+z(new Date(t+5*60000)),'SUMMARY:⏰ '+a.label.replace(/[,;\\]/g,' '));
+    if(a.d.length)o.push('RRULE:FREQ=WEEKLY;BYDAY='+a.d.map(d=>BD[d]).join(','));o.push('TRANSP:TRANSPARENT','BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+a.label.replace(/[,;\\]/g,' '),'TRIGGER:PT0M','END:VALARM','END:VEVENT')}
+  o.push('END:VCALENDAR');const fn='Rafiq alarms.ics',blob=new Blob([o.join('\r\n')],{type:'text/calendar'});use('alarm_ics');
+  (async()=>{try{const fl=new File([blob],fn,{type:'text/calendar'});if(isPhone&&navigator.canShare&&navigator.canShare({files:[fl]})){await navigator.share({files:[fl],title:'منبهاتي'});return}}catch(e){if(e&&e.name==='AbortError')return}
+    const x=document.createElement('a');x.href=URL.createObjectURL(blob);x.download=fn;document.body.appendChild(x);x.click();setTimeout(()=>{URL.revokeObjectURL(x.href);x.remove()},5000);toast('📅 افتح الملف وأضفه للتقويم')})()}
+setInterval(alCheck,10000);setTimeout(alCheck,3000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)alCheck()});
+// المتصفح ما يسمح بالصوت إلا بعد أول لمسة: نجهّز الصوت مع أول لمسة في التطبيق
+addEventListener('pointerdown',function un(){prUnlock();removeEventListener('pointerdown',un,true)},true);
 function prCheck(){const A=prCfg();if(!Object.values(A.on).some(Boolean))return;const[ll]=prSpot(),now=Date.now(),p=prayers(ll[0],ll[1],now),day=new Date().toDateString();let ch=false;
   for(const k of Object.keys(A.on)){if(!A.on[k]||!p[k])continue;const at=p[k]-A.off*60000,id=day+k;if(now>=at&&now-at<10*60000&&!A.fired[id]){A.fired[id]=1;ch=true;prRing(k)}}
   if(ch){for(const id in A.fired)if(!id.startsWith(day))delete A.fired[id];prSave(A)}}
@@ -4679,6 +4751,17 @@ body.redm::after{content:"";position:fixed;left:0;right:0;top:0;bottom:calc(-1 *
 .fyr .fyg{grid-column:1/3}.fqr>span:not(.fyg){grid-column:1/3}.fqbar{height:6px;border-radius:3px;background:var(--line);position:relative;overflow:hidden}.fqbar u{position:absolute;top:0;bottom:0;right:0;background:linear-gradient(90deg,#2f6fd0,#6fb3e3);border-radius:3px}
 #brNdvi{margin-top:10px}
 /* الصلاة */
+.allist{display:grid;gap:6px}.alrow{display:grid;grid-template-columns:44px auto 1fr 36px;align-items:center;gap:8px;padding:6px 8px;border:1px solid var(--line);border-radius:12px}
+.alrow .num{font-weight:800;font-size:16px}.alrow b{font-size:14.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.alrow small{grid-column:2/4;color:var(--mut);font-size:12px;margin-top:-4px}.alrow.off{opacity:.55}
+.altg{width:40px;height:36px;border-radius:10px;border:1px solid var(--line);background:none;font-size:17px;cursor:pointer;grid-row:span 2}.alrow .ib.sm{grid-row:span 2;width:34px;height:34px}
+.alform{border:1px solid #D4A64A;border-radius:14px;padding:10px;margin:8px 0;display:grid;gap:8px}.alf1{display:grid;grid-template-columns:auto 1fr;gap:8px}.alf1 label{display:grid;gap:4px;font-size:13px;color:var(--mut)}
+.alf1 input{min-height:42px;border-radius:10px;border:1px solid var(--line);padding:0 10px;font:700 16px Tajawal,system-ui,sans-serif;background:var(--solid,#fff);color:inherit}
+.aldays{display:flex;flex-wrap:wrap;gap:5px}.aldays button{min-height:36px;padding:0 10px;border-radius:18px;border:1px solid var(--line);background:none;color:inherit;font:700 13px Tajawal,system-ui,sans-serif;cursor:pointer}.aldays button.on{background:#D4A64A;border-color:#D4A64A;color:#14203f}
+#alRing{position:fixed;inset:0 0 calc(-1 * var(--tb,0px)) 0;z-index:2147482000;display:grid;place-items:center;background:rgba(8,12,30,.72);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.alrc{width:min(340px,88vw);background:#0F1B3D;color:#fff;border:2px solid #D4A64A;border-radius:24px;padding:22px;text-align:center;display:grid;gap:10px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.alrc b{font-size:22px}.alrc .num{font-size:30px;font-weight:800;color:#E7C47A}.alri{font-size:46px;animation:alsh .5s infinite alternate}@keyframes alsh{from{transform:rotate(-12deg)}to{transform:rotate(12deg)}}
+.alrc .btn{min-height:50px;font-size:17px}
+
 .prnext{text-align:center;border:1px solid #D4A64A;border-radius:18px;padding:12px;margin:6px 0 10px;background:rgba(212,166,74,.1)}.prnext small{display:block;color:var(--mut)}.prnext b{font-size:24px;display:block}.prnext .num{font-size:20px;font-weight:800}.prnext em{display:block;font-style:normal;color:#C08A2E;font-weight:700;margin-top:2px}
 .prlist{display:grid;gap:4px}.prrow{display:grid;grid-template-columns:1fr auto 44px;align-items:center;gap:8px;padding:6px 10px;border:1px solid var(--line);border-radius:12px}.prrow b{font-size:15px}.prrow .num{font-weight:700}
 .prrow.cur{border-color:#D4A64A;background:rgba(212,166,74,.14)}.prrow.past{opacity:.6}.prbell{width:40px;height:36px;border-radius:10px;border:1px solid var(--line);background:none;font-size:17px;cursor:pointer}.prbell.on{border-color:#D4A64A;background:rgba(212,166,74,.2)}
