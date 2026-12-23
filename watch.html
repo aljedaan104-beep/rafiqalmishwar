@@ -15,7 +15,7 @@ main{height:100%;display:grid;place-items:center;grid-template-rows:1fr auto}
 #w{width:min(92vw,84vh);height:min(92vw,84vh);filter:drop-shadow(0 10px 24px rgba(0,0,0,.5));margin-top:2vh}
 #w svg{width:100%;height:100%;display:block;overflow:visible}
 footer{font-size:clamp(11px,2.2vmin,15px);padding:0 12px 2.2vh;text-align:center;color:#cdb071}
-#hint{display:none;margin-top:4px;font-size:.9em;opacity:.8}
+#hint{display:none;margin-top:4px;font-size:.9em;opacity:.8}#dhw{margin-top:6px;font-size:.95em}#dh{font:inherit;border-radius:8px;padding:2px 6px;background:#16224a;color:#f3e6bd;border:1px solid #b8872f}
 </style>
 </head>
 <body>
@@ -49,7 +49,7 @@ footer{font-size:clamp(11px,2.2vmin,15px);padding:0 12px 2.2vh;text-align:center
      <circle cx="100" cy="100" r="5" fill="url(#lxGold)"></circle><circle cx="100" cy="100" r="1.8" fill="#1b2347"></circle></g>
    <ellipse cx="78" cy="62" rx="62" ry="40" transform="rotate(-28 78 62)" fill="url(#lxGlass)" pointer-events="none"></ellipse>
   </svg></div>
-<footer><span id="cap">القبلة</span><div id="hint">لتثبيتها على سطح المكتب: في كروم أو إيدج اضغط زر «تثبيت» في شريط العنوان. وفي سفاري على الماك: «ملف ← إضافة إلى Dock».</div></footer>
+<footer><span id="cap">القبلة</span><div id="dhw">وأنت قدام الشاشة، وجهك على: <select id="dh"><option value="">ما أدري (الشمال فوق)</option><option value="0">الشمال</option><option value="45">الشمال الشرقي</option><option value="90">الشرق</option><option value="135">الجنوب الشرقي</option><option value="180">الجنوب</option><option value="225">الجنوب الغربي</option><option value="270">الغرب</option><option value="315">الشمال الغربي</option></select></div><div id="hint">لتثبيتها على سطح المكتب: في كروم أو إيدج اضغط زر «تثبيت» في شريط العنوان. وفي سفاري على الماك: «ملف ← إضافة إلى Dock».</div></footer>
 </main>
 <script>
 (()=>{const q=id=>document.getElementById(id),H=q('lxH'),M=q('lxM'),S=q('lxS'),R=q('lxRing'),Q=q('lxQ'),D=q('lxDeg'),QT=q('lxQt'),cap=q('cap');
@@ -59,8 +59,10 @@ const dist=(a,b)=>{const f1=rad(a[0]),f2=rad(b[0]),df=rad(b[0]-a[0]),dl=rad(b[1]
 const DIRS=['الشمال','الشمال الشرقي','الشرق','الجنوب الشرقي','الجنوب','الجنوب الغربي','الغرب','الشمال الغربي'];
 let me=null;try{const v=JSON.parse(localStorage.getItem('rafiq.watch.ll')||'null');if(Array.isArray(v))me=v}catch(e){}
 if(navigator.geolocation)navigator.geolocation.getCurrentPosition(p=>{me=[p.coords.latitude,p.coords.longitude];try{localStorage.setItem('rafiq.watch.ll',JSON.stringify(me))}catch(e){}paint()},()=>{},{maximumAge:36e5,timeout:15000});
-function paint(){const p=me||[24.7136,46.6753],qb=brg(p,K);if(R)R.setAttribute('transform','rotate(0 100 100)');if(Q)Q.setAttribute('transform','rotate('+qb+' 100 100)');
-  if(D)D.textContent='N';if(QT)QT.textContent='القبلة '+Math.round(qb)+'°';
+const sel=q('dh');let hd=null;try{const v=localStorage.getItem('rafiq.deskHead');if(v!==null&&v!==''&&!isNaN(+v))hd=+v}catch(e){}if(hd!=null)sel.value=String(hd);
+sel.onchange=()=>{hd=sel.value===''?null:+sel.value;try{if(hd==null)localStorage.removeItem('rafiq.deskHead');else localStorage.setItem('rafiq.deskHead',String(hd))}catch(e){}paint()};
+function paint(){const p=me||[24.7136,46.6753],qb=brg(p,K),h=hd||0,rel=hd==null?null:((qb-hd)%360+540)%360-180;if(R)R.setAttribute('transform','rotate('+(-h)+' 100 100)');if(Q)Q.setAttribute('transform','rotate('+(qb-h)+' 100 100)');
+  if(D)D.textContent=hd==null?'N':Math.round(hd)+'°';if(QT)QT.textContent=rel==null?'القبلة '+Math.round(qb)+'°':Math.abs(rel)<4?'أنت على القبلة':'القبلة '+(rel>0?'يمين ':'يسار ')+Math.abs(Math.round(rel))+'°';
   cap.textContent='🕋 القبلة '+Math.round(qb)+'° نحو '+DIRS[Math.round(qb/45)%8]+' · مكة '+Math.round(dist(p,K)).toLocaleString('ar-SA')+' كم'+(me?'':' (محسوبة من الرياض، اسمح بالموقع للدقة)')}
 function frame(){const n=new Date(),s=n.getSeconds()+n.getMilliseconds()/1000,m=n.getMinutes()+s/60,h=(n.getHours()%12)+m/60;
   H.setAttribute('transform','rotate('+h*30+' 100 100)');M.setAttribute('transform','rotate('+m*6+' 100 100)');S.setAttribute('transform','rotate('+s*6+' 100 100)');requestAnimationFrame(frame)}

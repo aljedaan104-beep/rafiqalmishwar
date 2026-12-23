@@ -51,7 +51,11 @@
   el.style.setProperty('--s',size+'px');
   // الاتجاه: من بوصلة الجوال، وإذا تمشي بسيارة نعتمد اتجاه السير من GPS (حديد السيارة يخرّب البوصلة)
   const C=window.__cmp;
-  let hsrc='';function headNow(){try{const sp=+window.mySpd||0,d=window.__drvRef&&__drvRef(),c=C&&C.get();
+  // الكمبيوتر ما فيه بوصلة: بعض الأجهزة ترسل قراءة اتجاه وهمية، فنتجاهلها، ونخليك تحدد وين تواجه شاشتك بنفسك
+  const DESK=matchMedia('(hover:hover) and (pointer:fine)').matches&&!('ontouchstart' in window)&&!(navigator.maxTouchPoints>0);
+  const deskHead=()=>{const v=localStorage.getItem('rafiq.deskHead');return v===null||v===''||isNaN(+v)?null:((+v%360)+360)%360};
+  let hsrc='';function headNow(){try{if(DESK){const m=deskHead();if(m!=null){hsrc='man';return m}hsrc='';return null}
+      const sp=+window.mySpd||0,d=window.__drvRef&&__drvRef(),c=C&&C.get();
       if(d&&typeof d.head==='number'&&!isNaN(d.head)&&sp>2.5){hsrc='gps';return d.head}
       if(c&&typeof c.head==='number'&&c.src){hsrc='mag';return c.head}}catch(e){}hsrc='';return null}
   function sensOn(){try{if(C&&!C.on())C.start()}catch(e){}try{C&&C.geo()}catch(e){}}
@@ -68,14 +72,19 @@
     let rel=hd==null?null:((qb-hd)%360+540)%360-180;const ok=rel!=null&&Math.abs(rel)<4;el.classList.toggle('qok',ok);
     QT.textContent=rel==null?'القبلة '+Math.round(qb)+'°':ok?'أنت على القبلة':'القبلة '+(rel>0?'يمين ':'يسار ')+Math.abs(Math.round(rel))+'°';
     if(ok&&!qWas){try{navigator.vibrate&&navigator.vibrate([30,40,30])}catch(e){}}qWas=ok;
-    if(big&&!info.hidden&&(now.getMilliseconds()<40||!info.dataset.t)){info.dataset.t=1;paintInfo(hd,qb,rel,me)}
+    if(big&&!info.hidden&&(now.getMilliseconds()<40||!info.dataset.t)&&!(document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#luxInfo select'))){info.dataset.t=1;paintInfo(hd,qb,rel,me)}
     raf=requestAnimationFrame(frame)}
   function paintInfo(hd,qb,rel,me){const km=Math.round(dist(me,K));const pos=!!myLL();
-    info.innerHTML=(hd==null?'<div>🧭 البوصلة <b>متوقفة</b>. اضغط «شغّل البوصلة» عشان تدور الحلقة مع جوالك.</div>':`<div>🧭 اتجاهك: <b>${Math.round(hd)}°</b> ${dirAr(hd)}${hsrc==='gps'?' <small>(من اتجاه سيرك)</small>':''}</div>`)+
+    const DIRS8=[['0','الشمال'],['45','الشمال الشرقي'],['90','الشرق'],['135','الجنوب الشرقي'],['180','الجنوب'],['225','الجنوب الغربي'],['270','الغرب'],['315','الشمال الغربي']],dh=deskHead();
+    info.innerHTML=(DESK?`<div>💻 الكمبيوتر ما فيه بوصلة، فما يعرف وين تواجه شاشتك. ${dh==null?'الحين <b>الشمال فوق</b>، وعلامة الكعبة على اتجاه القبلة من الشمال.':'حددت إن شاشتك تواجه <b>'+dirAr(dh)+'</b>، والساعة تدور على كذا.'}</div>
+      <div class="row"><label style="flex:1;display:grid;gap:4px;font-size:12px">وأنت قدام الشاشة، وجهك على:<select data-x="dh" style="min-height:34px;border-radius:9px;font:inherit">${'<option value="">ما أدري (الشمال فوق)</option>'+DIRS8.map(([v,n])=>`<option value="${v}"${dh!=null&&Math.round(dh)==+v?' selected':''}>${n}</option>`).join('')}</select></label></div>
+      <div style="font-size:11.5px;opacity:.8">تعرفها من بوصلة جوالك: وقّف قدام الشاشة وشوف وين يأشر الجوال.</div>`
+     :hd==null?'<div>🧭 البوصلة <b>متوقفة</b>. اضغط «شغّل البوصلة» عشان تدور الحلقة مع جوالك.</div>':`<div>🧭 اتجاهك: <b>${Math.round(hd)}°</b> ${dirAr(hd)}${hsrc==='gps'?' <small>(من اتجاه سيرك)</small>':''}</div>`)+
       `<div class="q">🕋 القبلة: <b>${Math.round(qb)}°</b>${rel==null?'':Math.abs(rel)<4?' <span class="ok">· أنت متجه لها ✓</span>':' · لف '+(rel>0?'يمين':'يسار')+' '+Math.abs(Math.round(rel))+'°'}</div>`+
       `<div>📍 مكة المكرمة: <b>${km.toLocaleString('ar-SA')}</b> كم${pos?'':' (تقريبي، موقعك ما تحدد)'}</div>`+
-      (hd==null?'<div class="row"><button class="pri" data-x="sens">شغّل البوصلة</button></div>':'')+
+      (hd==null&&!DESK?'<div class="row"><button class="pri" data-x="sens">شغّل البوصلة</button></div>':'')+
       `<div class="row"><button class="sz" data-x="minus" aria-label="صغّر الساعة" ${size<=SZ.min?'disabled':''}>−</button><button class="sz" data-x="plus" aria-label="كبّر الساعة" ${size>=szMax()?'disabled':''}>+</button><button data-x="mini">تصغير لأيقونة</button><button data-x="close">إغلاق</button></div>`;
+    const sel=info.querySelector('select[data-x="dh"]');if(sel){sel.onclick=e=>e.stopPropagation();sel.onchange=()=>{try{if(sel.value==='')localStorage.removeItem('rafiq.deskHead');else localStorage.setItem('rafiq.deskHead',sel.value)}catch(e){}info.dataset.t='';window.use&&use('watch_deskhead')}}
     info.querySelectorAll('button').forEach(b=>b.onclick=e=>{e.stopPropagation();const x=b.dataset.x;if(x==='sens'){sensOn();info.dataset.t=''}else if(x==='close')setBig(false);else if(x==='mini'){setBig(false);setMini(true)}else if(x==='plus'||x==='minus'){setSize(size+(x==='plus'?SZ.step:-SZ.step))}})}
   function place(){const r=el.getBoundingClientRect();let x=r.left,y=r.bottom+8;if(y+150>innerHeight)y=Math.max(8,r.top-160);x=Math.min(Math.max(8,x),innerWidth-244);info.style.left=x+'px';info.style.top=y+'px'}
   function setBig(v){big=v;info.hidden=!v;info.dataset.t='';if(v){window.use&&use('watch_open');place();sensOn()}}
