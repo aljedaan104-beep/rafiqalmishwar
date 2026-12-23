@@ -1,14 +1,14 @@
 // رفيق المشوار: المحلات على الخريطة (من ملفات Overture Maps المحفوظة مع التطبيق). تطلع لما تقرّب الخريطة
-const SHM={lay:L.layerGroup(),key:'',seq:0};
+const SHM={lay:L.layerGroup(),key:'',seq:0,mk:new Map()};
 OVL.push(['shops','flag','المحلات']);if(OV.shops===undefined)OV.shops=true;
 function shIcon(p,lab){return L.divIcon({className:'',html:`<div class="shmk k-${p[3]}"><i>${(PNEAR[p[3]]||PNEAR.store).e}</i>${lab?`<b>${esc(p[2].slice(0,22))}</b>`:''}</div>`,iconSize:[26,26],iconAnchor:[13,13]})}
 function shShow(p){const ll=[p[0],p[1]],me=myPos,lab=OVC[p[4]]||OVKL[p[3]];
   qkShow(`<div class="qkp"><b>${(PNEAR[p[3]]||PNEAR.store).e} ${esc(p[2])}</b><span>${esc(lab)}${me?' · يبعد عنك '+fmtD(hav(me,ll)):''}</span><div class="shpBtns"><button type="button" id="shGo">توجّه</button><button type="button" class="g" id="shSv">احفظ في أماكني</button></div><span class="src">المصدر: Overture Maps (بيانات مفتوحة)، وقد يكون المحل تغيّر</span></div>`);
   $('shGo').onclick=()=>{$('qkInfo').hidden=true;bsTarget(ll,p[2],'pt')};
   $('shSv').onclick=()=>{try{BS.pts.unshift({id:rnd(8),n:p[2].slice(0,40),ll,c:p[3]==='fuel'?'fuel':'pin',t:Date.now()});bsSave();ptMarks();toast('📌 حفظته في أماكني')}catch(e){toast('ما قدرت أحفظه')}$('qkInfo').hidden=true}}
-async function shDraw(){const z=map.getZoom();if(!OV.shops||z<15||document.body.classList.contains('driving')||/^(measure|rul)$/.test(document.body.dataset.view)){SHM.lay.clearLayers();SHM.key='';map.removeLayer(SHM.lay);return}
+async function shDraw(){const z=map.getZoom();if(!OV.shops||z<15||document.body.classList.contains('driving')||/^(measure|rul)$/.test(document.body.dataset.view)){SHM.lay.clearLayers();SHM.mk.clear();SHM.key='';map.removeLayer(SHM.lay);return}
   const b=map.getBounds(),la0=Math.floor(b.getSouth()*10),la1=Math.floor(b.getNorth()*10),lo0=Math.floor(b.getWest()*10),lo1=Math.floor(b.getEast()*10);
-  if((la1-la0+1)*(lo1-lo0+1)>9){SHM.lay.clearLayers();return}
+  if((la1-la0+1)*(lo1-lo0+1)>9){SHM.lay.clearLayers();SHM.mk.clear();return}
   const key=[la0,la1,lo0,lo1,z,b.getCenter().lat.toFixed(3),b.getCenter().lng.toFixed(3)].join();if(key===SHM.key)return;SHM.key=key;const s=++SHM.seq;
   const ks=[];for(let a=la0;a<=la1;a++)for(let o=lo0;o<=lo1;o++)ks.push(a+'_'+o);const ts=await Promise.all(ks.map(ovTile));if(s!==SHM.seq)return;
   const c=b.getCenter(),cc=[c.lat,c.lng];let pts=[];for(const t of ts)for(const p of t)if(b.contains([p[0],p[1]]))pts.push(p);
@@ -16,7 +16,10 @@ async function shDraw(){const z=map.getZoom();if(!OV.shops||z<15||document.body.
   pts.sort((x,y)=>hav(cc,[x[0],x[1]])-hav(cc,[y[0],y[1]]));pts=pts.slice(0,z>=17?260:180);
   const boxes=[],labOk=p=>{if(z<17)return false;const q=map.latLngToContainerPoint([p[0],p[1]]),w=Math.min(22,p[2].length)*6.5+34,r=[q.x-13,q.y-10,q.x+13+w,q.y+10];if(boxes.some(o=>!(r[2]<o[0]||r[0]>o[2]||r[3]<o[1]||r[1]>o[3])))return false;boxes.push(r);return true};
   const PR={fuel:0,pharm:1,shop:2,bank:3,fix:4,food:5,mosque:6,store:7},labs=new Set([...pts].sort((x,y)=>(PR[x[3]]??9)-(PR[y[3]]??9)).filter(labOk));
-  SHM.lay.clearLayers();for(const p of pts)L.marker([p[0],p[1]],{icon:shIcon(p,labs.has(p)),title:p[2],zIndexOffset:-100,keyboard:false}).on('click',e=>{L.DomEvent.stopPropagation(e);shShow(p)}).addTo(SHM.lay);
+  // نحدّث بالفرق بس: الأيقونة اللي باقية ما نعيد رسمها، عشان الضغط عليها ما يضيع لو الخريطة تحركت مع موقعك
+  const want=new Map(pts.map(p=>[p[0]+','+p[1]+','+p[2],p]));
+  for(const [k,o] of SHM.mk){const p=want.get(k);if(!p||o.lab!==labs.has(p)){SHM.lay.removeLayer(o.m);SHM.mk.delete(k)}}
+  for(const [k,p] of want){if(SHM.mk.has(k))continue;const lab=labs.has(p);const m=L.marker([p[0],p[1]],{icon:shIcon(p,lab),title:p[2],zIndexOffset:-100,keyboard:false,bubblingMouseEvents:false}).on('click',()=>shShow(p));m.addTo(SHM.lay);SHM.mk.set(k,{m,lab})}
   if(!map.hasLayer(SHM.lay))SHM.lay.addTo(map)}
 let shT=0;map.on('moveend zoomend',()=>{clearTimeout(shT);shT=setTimeout(shDraw,250)});
 window.shApply=()=>{SHM.key='';shDraw()};
