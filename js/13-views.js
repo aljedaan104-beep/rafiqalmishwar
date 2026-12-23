@@ -64,7 +64,7 @@ w1:{html(){return`<div class="v">${steps(1)}
     <div class="row2"><button class="btn ghost" id="wCancel">إلغاء</button><button class="btn pri" id="wNext">التالي</button></div></div>`},
  bind(){setTimeout(()=>{if(!wiz.title)$('wTitle').focus()},250);
   $('wCancel').onclick=()=>{if(!live.joined)placeDest(null);wiz.dest=null;setView('home')};
-  $('wNext').onclick=()=>{const t=$('wTitle').value.trim(),n=$('wName').value.trim();if(!t){$('wTitle').focus();return toast('اكتب اسم الرحلة')}if(!n){$('wName').focus();return toast('اكتب اسمك')}
+  $('wNext').onclick=()=>{const t=$('wTitle').value.trim(),n=$('wName').value.trim();if(!t){$('wTitle').focus();return toast('اكتب اسم الرحلة')}if(!n){$('wName').focus();return toast('اكتب اسمك')}if(!nameOk(n)){$('wName').focus();return nameBad()}
     wiz.title=t;LS.set('rafiq.name',n);$('wTitle').blur();$('wName').blur();setView('w2',false);if(myPos)map.setView(myPos,12);else startGeo()}}},
 
 w2:{html(){const D=wiz.dest;return`<div class="v">${steps(2)}
@@ -233,9 +233,9 @@ barr:{html(){const T=BR.tab,tb=[['now','حالة الربيع'],['fy','الفي�
   brLoad()}},
 w0:{html(){return`<div class="v">
     <h2 class="ttl">وش اسمك؟</h2><p class="sub">عشان يعرفك الربع على الخريطة.</p>
-    <input class="in lg" id="w0Name" maxlength="24" placeholder="اكتب اسمك" autocomplete="nickname">
+    <input class="in lg" id="w0Name" maxlength="24" placeholder="اكتب اسمك" autocomplete="nickname" value="${esc(myName())}">
     <button class="btn pri big" id="w0Go">${ico('users')}ابدأ المشاركة</button><button class="btn ghost" id="w0X">رجوع</button></div>`},
- bind(){setTimeout(()=>$('w0Name')&&$('w0Name').focus(),80);const go=()=>{const v=$('w0Name').value.trim();if(!v)return toast('اكتب اسمك');LS.set('rafiq.name',v.slice(0,24));startShare()};
+ bind(){setTimeout(()=>$('w0Name')&&$('w0Name').focus(),80);const go=()=>{const v=$('w0Name').value.trim();if(!v)return toast('اكتب اسمك');if(!nameOk(v))return nameBad();LS.set('rafiq.name',v.slice(0,24));startShare()};
   $('w0Go').onclick=go;$('w0Name').onkeydown=e=>{if(e.key==='Enter')go()};$('w0X').onclick=()=>setView('home')}},
 bsl:{html(){const T=BS.t,C=BS.camp,ck=C&&C.chk,m=BS.menu;
   const campBox=C?`<div class="bsCamp ${ck?ck.lv:''}"><div class="t">⛺ ${C.busy?'نفحص مخيمك…':ck?esc(ck.msg):'مخيمك محفوظ'}</div>
@@ -266,7 +266,7 @@ bsl:{html(){const T=BS.t,C=BS.camp,ck=C&&C.chk,m=BS.menu;
    if(x==='camp'){if(!BS.camp)campSave();else campCheck(true)}
    else if(x==='campchk')campCheck(true);else if(x==='campgo')bsTarget(BS.camp.ll,'المخيم','camp');
    else if(x==='campend'){BS.camp=null;if(BS.t&&BS.t.k==='camp')BS.t=null;bsSave();bsMarks();toast('أنهينا متابعة المخيم');render()}
-   else if(x==='room'){setView(live.joined||live.room?'trip':'w0',true)}
+   else if(x==='room'){if(live.joined||live.room)setView('trip',true);else if(myName())startShare();else setView('w0',true)}
    else if(x==='car'){BS.menu=BS.menu==='car'?'':'car';render()}
    else if(x==='carsave'){BS.menu='';await carSave()}else if(x==='cargo'){BS.menu='';bsTarget(BS.car.ll,'السيارة','car')}
    else if(x==='cardel'){BS.car=null;if(BS.t&&BS.t.k==='car')BS.t=null;BS.menu='';bsSave();bsMarks();render()}
@@ -361,7 +361,7 @@ grp:{html(){const L0=crew,sel=L0.filter(x=>x.sel!==false),selP=sel.filter(x=>x.s
     <div class="thead"><div class="ttl2">مجموعتي</div><button class="ib" id="gpClose" aria-label="إغلاق">${ico('x')}</button></div>
     <label class="fine" for="gpMe" style="margin:0">اسمك (هذا اللي يشوفه ربعك في الدعوة)</label>
     <input class="in" id="gpMe" maxlength="24" placeholder="اكتب اسمك هنا، مثل: أبو فهد" value="${esc(myName())}">
-    <h3 class="sh">➕ أضف ربعك</h3>
+    <label class="sh" for="gpN" style="display:block;font-weight:800;font-size:16px">أضف ربعك</label>
     <div class="gpadd"><input class="in" id="gpN" maxlength="24" placeholder="الاسم" autocomplete="off"><input class="in" id="gpP" inputmode="tel" maxlength="16" placeholder="رقم الجوال" autocomplete="off"><button class="btn pri" id="gpSave">أضف</button></div>
     ${L0.length?`<div class="gpbar"><b>${L0.length} في المجموعة · محدد ${sel.length}</b><button class="btn sm" id="gpAll">${sel.length===L0.length?'إلغاء الكل':'✓ تحديد الكل'}</button></div>
     <div class="gplist">${L0.map((x,i)=>{const on=x.sel!==false;return`<div class="gprow${on?' on':''}">
@@ -375,9 +375,9 @@ grp:{html(){const L0=crew,sel=L0.filter(x=>x.sel!==false),selP=sel.filter(x=>x.s
     <p class="fine">${selP.length?'يوصل إشعار على طول لـ '+selP.length+' ('+selP.map(x=>esc(x.n)).join('، ')+').':''}${selN.length?' والباقين ('+selN.length+') تنفتح لك محادثة واتساب كل واحد والرسالة جاهزة، لأن كل واحد له رابط خاص فيه.':''}</p>
     ${selN.length?`<div class="grid2"><button class="btn" id="gpSms">💬 رابط المجموعة برسالة وحدة</button><button class="btn" id="gpWa">🟢 رابط المجموعة بالواتساب</button></div>
     <p class="fine">رابط المجموعة يروح لـ ${selN.length} اللي ما انضموا. «رسالة وحدة» تفتح الرسائل وفيها أرقامهم كلهم، تضغط إرسال مرة وحدة${isIOS?' (في الآيفون تطلع رسالة جماعية)':''}. بعد ما يفتحه الواحد ويوافق، يصير يوصله إشعار.</p>`:''}`
-    :'<p class="fine">ما فيه أحد بعد. اكتب الاسم والرقم واضغط «أضف».</p>'}
+    :'<p class="fine">ما فيه أحد بعد في هذا الجهاز. اكتب الاسم والرقم واضغط «أضف».</p><div class="ajbox">📱 أضفت ربعك من جهاز ثاني؟ المجموعة تنحفظ في الجهاز اللي أضفتها فيه. تقدر تنقلها: في الجهاز الأول افتح «الإعدادات» واضغط «📤 احفظ نسخة كاملة»، ووصّل الملف لهذا الجهاز (واتساب أو إيميل)، وبعدها هنا في «الإعدادات» اضغط «📥 رجّع نسخة». <button class="btn sm" id="gpBk" style="width:auto;display:inline-flex">افتح الإعدادات</button></div>'}
     <p class="fine">الأرقام تنحفظ في جوالك بس. في الآيفون: اللي ينضم لازم يكون مضيف التطبيق لشاشته الرئيسية ويفتحه من هناك عشان توصله الإشعارات.</p></div>`},
- bind(){$('gpClose').onclick=()=>setView(live.joined?'trip':'home');if($('gpLink'))$('gpLink').onclick=()=>{use('trip_link');shareText('رفيق المشوار',inviteMsg())};$('gpMe').oninput=e=>{const v=e.target.value.trim().slice(0,24);LS.set('rafiq.name',v);e.target.classList.remove('need')};
+ bind(){$('gpClose').onclick=()=>setView(live.joined?'trip':'home');if($('gpBk'))$('gpBk').onclick=()=>setView('set',true);if($('gpLink'))$('gpLink').onclick=()=>{use('trip_link');shareText('رفيق المشوار',inviteMsg())};$('gpMe').oninput=e=>{const v=e.target.value.trim().slice(0,24);LS.set('rafiq.name',v);e.target.classList.toggle('need',!!v&&!nameOk(v))};$('gpMe').onchange=e=>{const v=e.target.value.trim();if(v&&!nameOk(v))nameBad()};
   const add=()=>{const n=$('gpN').value.trim().slice(0,24),raw=$('gpP').value.trim(),ph=raw?normPh(raw):'';if(!n){$('gpN').focus();return toast('اكتب الاسم')}if(raw&&!ph){$('gpP').focus();return toast('الرقم مو صحيح، اكتبه مثل 0555123456')}
     let c=crew.find(x=>normAr(x.n)===normAr(n));if(c){if(ph)c.p=ph;c.sel=true;toast('حدّثت '+c.n)}else{crew.push({n,p:ph,sel:true});toast('➕ أضفت '+n)}saveCrew();use('grp_add');render();setTimeout(()=>{const f=$('gpN');f&&f.focus()},60)};
   $('gpSave').onclick=add;$('gpN').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('gpP').focus()}};$('gpP').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();add()}};
@@ -386,7 +386,7 @@ grp:{html(){const L0=crew,sel=L0.filter(x=>x.sel!==false),selP=sel.filter(x=>x.s
   if($('gpAll'))$('gpAll').onclick=()=>{const all=crew.every(x=>x.sel!==false);crew.forEach(x=>x.sel=!all);saveCrew();render()};
   cv.querySelectorAll('[data-gpp]').forEach(inp=>inp.onchange=()=>{const c=crew[+inp.dataset.gpp],ph=normPh(inp.value);if(!c)return;if(!ph)return toast('الرقم مو صحيح');c.p=ph;saveCrew();toast('📇 حفظت رقم '+c.n);setTimeout(render,0)});
   cv.querySelectorAll('[data-gpd]').forEach(b=>b.onclick=()=>{const c=crew[+b.dataset.gpd];if(!c||!confirm('تحذف '+c.n+' من مجموعتك؟'))return;crew.splice(+b.dataset.gpd,1);saveCrew();setTimeout(render,0)});
-  const needName=()=>{if(myName())return false;const f=$('gpMe');f.focus();f.classList.add('need');toast('اكتب اسمك أول، عشان يعرف ربعك مين اللي يدعوهم');return true};
+  const needName=()=>{if(myName())return false;if($('gpMe').value.trim()){nameBad();$('gpMe').focus();$('gpMe').classList.add('need');return true}const f=$('gpMe');f.focus();f.classList.add('need');toast('اكتب اسمك أول، عشان يعرف ربعك مين اللي يدعوهم');return true};
   if($('gpTrip'))$('gpTrip').onclick=async()=>{if(needName())return;const L=crew.filter(x=>x.sel!==false).map(x=>x.n);if(!L.length)return;use('grp_trip_batch');$('gpTrip').disabled=true;try{await voiceInvite(L)}finally{const b=$('gpTrip');if(b)b.disabled=false}};
   if($('gpSms'))$('gpSms').onclick=()=>{if(needName())return;const L=crew.filter(x=>x.sel!==false&&!x.s),ph=L.filter(x=>x.p).map(x=>'+'+x.p),miss=L.filter(x=>!x.p).map(x=>x.n);
     if(!ph.length)return toast('ما عندي أرقامهم. أضف أرقامهم أول');use('grp_sms');const body=encodeURIComponent(grpMsg());

@@ -184,7 +184,7 @@ async function resumeSaved(s){if(!s||s.v!==3)return false;if(!await openRoom(s.r
 function updateJoinModal(){if($('joinModal').hidden)return;
   $('jBy').textContent=live.by?live.by+' يدعوك لرحلة':'وصلتك دعوة لرحلة';
   $('jTitle').textContent=live.title?('«'+live.title+'»'+(live.dest?' · الوجهة: '+live.dest.n:'')):(live.status==='on'?'رحلة مع الربع'+(live.dest?' · الوجهة: '+live.dest.n:''):'جاري تحميل تفاصيل الرحلة…')}
-$('joinForm').onsubmit=e=>{e.preventDefault();const v=$('jName').value.trim();if(!v){$('jName').focus();return toast('اكتب اسمك أولاً')}
+$('joinForm').onsubmit=e=>{e.preventDefault();const v=$('jName').value.trim();if(!v){$('jName').focus();return toast('اكتب اسمك أولاً')}if(!nameOk(v)){$('jName').focus();return nameBad()}
   LS.set('rafiq.name',v.slice(0,24));$('joinModal').hidden=true;requestJoin();toast('أرسلت طلبك لـ'+(live.by||'صاحب الرحلة'))};
 $('jNo').onclick=()=>{$('joinModal').hidden=true;closeRoom();setView('home')};
 

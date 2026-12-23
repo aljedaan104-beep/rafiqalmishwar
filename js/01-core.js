@@ -29,7 +29,8 @@ function loadCSS(h){const l=document.createElement('link');l.rel='stylesheet';l.
 const wide=()=>matchMedia('(min-width:900px)').matches;
 const isPhone=/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const typing=()=>{const a=document.activeElement;return a&&/INPUT|TEXTAREA/.test(a.tagName)&&$('cv').contains(a)};
-const myName=()=>LS.get('rafiq.name','');
+const nameOk=v=>/\p{L}/u.test(String(v||''));const myName=()=>{const v=LS.get('rafiq.name','');return nameOk(v)?v:''};
+const nameBad=()=>toast('الاسم لازم يكون فيه حروف. يمكن لوحة المفاتيح على الإنجليزي، حوّلها للعربي',5000);
 
 // ================= البطاقة السفلية =================
 const card=$('card');

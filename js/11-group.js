@@ -38,7 +38,7 @@ var pushEnable=async function(){if(!pushOK())return false;try{
     if(!sb)sb=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:ub64(vk)});
     const j=sb.toJSON();LS.set('rafiq.psub',JSON.stringify({endpoint:j.endpoint,keys:j.keys}));return true}catch(e){try{errLog('push',String(e&&e.message||e))}catch(_){}return false}}
 const gjoin={o:'',k:'',n:''};
-async function grpJoin(withPush){const nm=($('gjName')&&$('gjName').value.trim())||myName();if(!nm){toast('اكتب اسمك عشان يعرفك');return}LS.set('rafiq.name',nm.slice(0,24));
+async function grpJoin(withPush){const nm=($('gjName')&&$('gjName').value.trim())||myName();if(!nm){toast('اكتب اسمك عشان يعرفك');return}if(!nameOk(nm))return nameBad();LS.set('rafiq.name',nm.slice(0,24));
   const b=$('gjGo');if(b)b.disabled=true;let s=null;if(withPush){if(await pushEnable())s=LSj('rafiq.psub',null);else toast('ما تفعّلت الإشعارات، بتوصلك الدعوات على الواتساب',5000)}
   try{const cli=await grpMq();const k=await impAes(gjoin.k);cli.publish(grpTopic(gjoin.o,myId),await aesE(k,{id:myId,n:nm.slice(0,24),s,t:Date.now()}),{retain:true,qos:1});
     const g=LSj('rafiq.groups',[]);if(!g.find(x=>x.o===gjoin.o)){g.unshift({o:gjoin.o,n:gjoin.n});LS.set('rafiq.groups',JSON.stringify(g.slice(0,30)))}
