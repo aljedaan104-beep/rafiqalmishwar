@@ -1,0 +1,11 @@
+{
+ "shots": [
+  "s25_trip",
+  "s26_walkie",
+  "s27_video"
+ ],
+ "errsA": [
+  "Cannot set properties of null (setting 'textContent')"
+ ],
+ "errsB": []
+}
