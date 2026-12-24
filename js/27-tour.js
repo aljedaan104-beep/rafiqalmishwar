@@ -6,22 +6,22 @@ async function trType(t){const q=$('q');q.focus();q.value='';for(const ch of t){
 const trCenter=()=>{try{return myPos||[map.getCenter().lat,map.getCenter().lng]}catch(e){return[24.7136,46.6753]}};
 const trClick=s=>{const e=trEl(s);if(e)e.click()};
 const TSTEPS=[
- {say:'هلا والله! هذي جولة سريعة على رفيق المشوار. اترك الجوال عليّ، وإذا حبيت توقف اضغط إيقاف وكمّل بيدك.',act:()=>{setView('home');TR.save.c=trCenter();map.setView(TR.save.c,14,{animate:false})}},
- {say:'هنا الطقس عند مكانك الحين، وجنبه وقت الصلاة الجاية.',to:'#mWx'},
- {say:'والساعة الذهبية فيها بوصلة واتجاه القبلة، وتقدر تكبّرها وتصغّرها وتسحبها لأي مكان.',to:'#lux',tap:false},
- {say:'تقدر تسأل رفيق بالكتابة أو بالمايك. خلني أكتب: أقرب محطة.',to:'#q',tap:false,act:()=>trType('أقرب محطة'),after:2500},
- {say:'في الأماكن تلقى أقرب ماء ووقود وصيانة ومطاعم وصيدليات وبنوك، وكل مكان له زر توجّه يوديك له.',pre:()=>{$('res').hidden=true;try{askMode(false)}catch(e){}},to:'#tabs [data-tab="plc"]'},
- {say:'وتختار التصنيف اللي تبيه، مثلاً المطاعم والمقاهي.',to:'[data-f="food"]',after:1500},
- {say:'وإذا قرّبت الخريطة تطلع المحلات بأسمائها. اضغط أي محل، وتطلع لك بطاقته وكم يبعد عنك.',pre:async()=>{setView('home');map.setView(TR.save.c,17,{animate:false});for(let k=0;k<12&&!document.querySelector('.shmk');k++)await trW(250);await trW(500)},to:()=>{const cx=innerWidth/2,cy=innerHeight*.48;let best=null,bd=1e9;for(const e of document.querySelectorAll('.shmk i')){const r=e.getBoundingClientRect();if(r.top<innerHeight*.25||r.bottom>innerHeight*.7)continue;const d=Math.hypot(r.left+r.width/2-cx,r.top+r.height/2-cy);if(d<bd){bd=d;best=e}}return best&&best.parentElement}},
- {say:'الأجواء: الحرارة والرياح والغبار، وتوقعات الأيام الجاية، ووين بيجي المطر حولك.',pre:()=>{const k=$('qkInfo');if(k)k.hidden=true},to:'#tabs [data-tab="wx"]',after:1500},
- {say:'والبر: حالة الربيع حولك من صور القمر الصناعي، وأقرب الفياض، ومؤشر الفقع.',to:'#tabs [data-tab="barr"]',after:1500},
- {say:'من زر الطبقات تغيّر شكل الخريطة، وتضيف عليها طبقات مثل الزلازل والبراكين.',pre:()=>{setView('home');map.setView(TR.save.c,13,{animate:false})},to:'#fLay'},
- {say:'هذي آخر الزلازل حول المنطقة، والبراكين في المملكة، والتطبيق ينبهك إذا صار زلزال قوي قريب منك.',pre:()=>{$('lay').hidden=true;OV.quake=true;OV.volc=true;ovApply();map.setView([24.5,43],5,{animate:false})},after:2500},
- {say:'واضغط وقت الصلاة، وتطلع لك الأوقات كاملة حسب موقعك، ومعها منبه للصلاة ولأي موعد تبيه.',pre:()=>{OV.quake=TR.save.quake;OV.volc=TR.save.volc;ovApply();map.setView(TR.save.c,14,{animate:false})},to:'#mPr',after:1500},
- {say:'ومن القائمة تبدأ طلعة مع الربع، وتفتح مجموعتك والإعدادات.',pre:()=>setView('home'),to:'#hamb',after:900},
- {say:'في مجموعتي تضيف ربعك مرة وحدة، وتدعوهم لأي طلعة بضغطة. وفي الطلعة تشوفون مواقع بعض، وتتكلمون باللاسلكي، وترسلون فيديو قصير.',to:'#hGrp'},
- {say:'ووضع القيادة يعرض سرعتك، وينبهك على كاميرات ساهر، وتعطيه أوامر بالصوت.',pre:()=>setView('home'),to:'#fDrive',after:1500},
- {say:'خلصنا! التطبيق الحين بين يديك. والجولة تلقاها في القائمة متى ما بغيتها.',pre:()=>{try{if(drv.on)stopDrive()}catch(e){}setView('home');map.setView(TR.save.c,14,{animate:false})}}
+ {say:'أهلاً بك في جولة رفيق المشوار. سأستخدم التطبيق أمامك خطوةً بخطوة. ويمكنك الإيقاف في أي وقت.',act:()=>{setView('home');TR.save.c=trCenter();map.setView(TR.save.c,14,{animate:false})}},
+ {say:'هنا حالة الطقس في موقعك الآن. وبجانبها وقت الصلاة القادمة.',to:'#mWx'},
+ {say:'وهذه الساعة الذهبية، فيها بوصلة واتجاه القبلة. يمكنك تكبيرها وسحبها إلى أي مكان.',to:'#lux',tap:false},
+ {say:'يمكنك أن تسأل رفيق بالكتابة أو بالصوت. سأكتب الآن: أقرب محطة.',to:'#q',tap:false,act:()=>trType('أقرب محطة'),after:2500},
+ {say:'في صفحة الأماكن تجد أقرب الماء والوقود والصيانة والمطاعم والصيدليات. ولكل مكان زر توجّه.',pre:()=>{$('res').hidden=true;try{askMode(false)}catch(e){}},to:'#tabs [data-tab="plc"]'},
+ {say:'ويمكنك اختيار التصنيف الذي تريده، مثل المطاعم والمقاهي.',to:'[data-f="food"]',after:1500},
+ {say:'وعندما تقرّب الخريطة، تظهر المحلات بأسمائها. اضغط أي محل، لتظهر بطاقته والمسافة إليه.',pre:async()=>{setView('home');map.setView(TR.save.c,17,{animate:false});for(let k=0;k<12&&!document.querySelector('.shmk');k++)await trW(250);await trW(500)},to:()=>{const cx=innerWidth/2,cy=innerHeight*.48;let best=null,bd=1e9;for(const e of document.querySelectorAll('.shmk i')){const r=e.getBoundingClientRect();if(r.top<innerHeight*.25||r.bottom>innerHeight*.7)continue;const d=Math.hypot(r.left+r.width/2-cx,r.top+r.height/2-cy);if(d<bd){bd=d;best=e}}return best&&best.parentElement}},
+ {say:'في صفحة الأجواء: الحرارة والرياح والغبار. وتوقعات الأيام القادمة، وأماكن المطر حولك.',pre:()=>{const k=$('qkInfo');if(k)k.hidden=true},to:'#tabs [data-tab="wx"]',after:1500},
+ {say:'وفي صفحة البر: حالة الربيع من صور الأقمار الصناعية. وأقرب الفياض، ومؤشر الفقع.',to:'#tabs [data-tab="barr"]',after:1500},
+ {say:'ومن زر الطبقات تغيّر شكل الخريطة. وتضيف طبقات مثل الزلازل والبراكين.',pre:()=>{setView('home');map.setView(TR.save.c,13,{animate:false})},to:'#fLay'},
+ {say:'هذه آخر الزلازل في المنطقة، والبراكين في المملكة. وينبهك التطبيق إذا وقع زلزال قوي بالقرب منك.',pre:()=>{$('lay').hidden=true;OV.quake=true;OV.volc=true;ovApply();map.setView([24.5,43],5,{animate:false})},after:2500},
+ {say:'اضغط وقت الصلاة، لتظهر لك الأوقات كاملة. ومعها منبه للصلاة، أو لأي موعد.',pre:()=>{OV.quake=TR.save.quake;OV.volc=TR.save.volc;ovApply();map.setView(TR.save.c,14,{animate:false})},to:'#mPr',after:1500},
+ {say:'ومن القائمة تبدأ رحلة مع أصدقائك. وتفتح مجموعتك والإعدادات.',pre:()=>setView('home'),to:'#hamb',after:900},
+ {say:'في مجموعتي تضيف أصدقاءك مرة واحدة، ثم تدعوهم لأي رحلة بضغطة. وفي الرحلة ترون مواقع بعضكم، وتتحدثون باللاسلكي.',to:'#hGrp'},
+ {say:'ووضع القيادة يعرض سرعتك، وينبهك عند كاميرات ساهر. ويستقبل أوامرك بالصوت.',pre:()=>setView('home'),to:'#fDrive',after:1500},
+ {say:'انتهت الجولة. التطبيق الآن بين يديك. وتجد الجولة في القائمة متى شئت.',pre:()=>{try{if(drv.on)stopDrive()}catch(e){}setView('home');map.setView(TR.save.c,14,{animate:false})}}
 ];
 function trUI(){if($('tourBar'))return;const f=document.createElement('div');f.id='tourF';f.hidden=true;document.body.appendChild(f);
   const b=document.createElement('div');b.id='tourBar';b.setAttribute('role','dialog');b.setAttribute('aria-label','جولة تعريفية');
@@ -36,8 +36,8 @@ function trPaint(){$('tourPlay').textContent=TR.play?'⏸ إيقاف':'▶ كم�
 function trPause(byUser){TR.play=false;TR.tok++;try{speechSynthesis.cancel()}catch(e){}$('tourF').hidden=true;trPaint();if(byUser)toast('وقفت الجولة. كمّل بيدك، أو اضغط «كمّل»',3500)}
 function trPos(el){const b=$('tourBar'),r=el?el.getBoundingClientRect():null;b.classList.toggle('low',!!(r&&r.top<innerHeight*.45))}
 async function trFinger(el,tap){const f=$('tourF'),r=el.getBoundingClientRect();f.hidden=false;f.classList.remove('tap');f.style.left=(r.left+r.width/2)+'px';f.style.top=(r.top+r.height/2)+'px';await trW(650);if(tap!==false){f.classList.add('tap');await trW(260)}}
-function trSay(t,tok){return new Promise(res=>{const lim=Math.max(4000,t.length*95)+2500;let done=false;const fin=()=>{if(!done){done=true;res()}};setTimeout(fin,TR.mute?Math.max(3200,t.length*65):lim);
-  if(TR.mute||!('speechSynthesis' in window))return;try{const s=SPG;speechSynthesis.cancel();const u=spUtt(t,fin);u.rate=1;speechSynthesis.speak(u)}catch(e){fin()}})}
+function trSay(t,tok){return new Promise(res=>{const lim=Math.max(4500,t.length*110)+3000;let done=false;const fin=()=>{if(!done){done=true;res()}};setTimeout(fin,TR.mute?Math.max(3200,t.length*65):lim);
+  if(TR.mute||!('speechSynthesis' in window))return;try{speechSynthesis.cancel();const parts=t.split(/(?<=[.:؟!])\s+/).filter(Boolean);parts.forEach((x,k)=>{const u=spUtt(x,k===parts.length-1?fin:null);u.rate=.92;u.pitch=1;speechSynthesis.speak(u)})}catch(e){fin()}})}
 async function trGo(i){if(!TR.on)return;{const li=$('luxInfo');if(li&&!li.hidden&&window.luxInfoClose)luxInfoClose();else if(li)li.hidden=true}if(i>=TSTEPS.length)return trEnd();const tok=++TR.tok;TR.i=i;trPaint();try{speechSynthesis.cancel()}catch(e){}$('tourF').hidden=true;
   const S=TSTEPS[i];$('tourT').textContent=S.say;try{if(S.pre)await S.pre()}catch(e){}if(tok!==TR.tok)return;
   await trW(250);const el=S.to?trEl(S.to):null;trPos(el);

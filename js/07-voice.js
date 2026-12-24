@@ -2,7 +2,10 @@
 // ================= الأوامر الصوتية: أوامر سريعة تتنفذ على طول، والباقي يروح لرفيق الذكي =================
 const spClean=t=>String(t||'').replace(/[\u{1F000}-\u{1FFFF}\u2190-\u21FF\u2300-\u27BF\u2B00-\u2BFF\uFE0F\u200D·•«»*#_`|]/gu,' ').replace(/https?:\/\/\S+/g,'').replace(/\s+/g,' ').trim();
 var SPG=0;// رقم الجلسة: أي «أوقف» يرفعه، فما يكمل شي معلّق بعده
-function spUtt(t,done){const g=SPG;const d0=done;done=d0&&(()=>{if(g===SPG)d0()});const u=new SpeechSynthesisUtterance(t);u.lang='ar-SA';const v=speechSynthesis.getVoices().find(v=>/^ar/i.test(v.lang));if(v)u.voice=v;
+// أحسن صوت عربي في الجهاز: الأصوات المحسّنة والطبيعية أول، وبعدها السعودي
+function arVoice(){const L=speechSynthesis.getVoices().filter(v=>/^ar/i.test(v.lang));if(!L.length)return null;const sc=v=>(/premium|enhanced|neural|natural|online|wavenet/i.test(v.name)?100:0)+(/maged|majed|hamed|zariyah|laila|google/i.test(v.name)?20:0)+(/ar[-_]SA/i.test(v.lang)?10:0)+(v.localService?0:3);return L.sort((a,b)=>sc(b)-sc(a))[0]}
+try{speechSynthesis.onvoiceschanged=()=>{}}catch(e){}
+function spUtt(t,done){const g=SPG;const d0=done;done=d0&&(()=>{if(g===SPG)d0()});const u=new SpeechSynthesisUtterance(t);u.lang='ar-SA';const v=arVoice();if(v)u.voice=v;
   u.onend=u.onerror=()=>{try{done&&done()}catch(e){}if(window.vmLater)vmLater(700)};return u}
 function speak(t,done){if(!('speechSynthesis' in window)||(drv.on&&drv.mute)){done&&done();return}try{if(window.vmStop)vmStop();speechSynthesis.cancel();speechSynthesis.speak(spUtt(spClean(t),done))}catch(e){done&&done()}}
 // الوضع الصوتي: التنبيهات تنقرأ بالدور بدون ما تقطع بعض
