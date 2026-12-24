@@ -518,7 +518,7 @@ details summary{cursor:pointer;color:var(--mut);font-weight:700;min-height:40px;
 <script src="js/10-compass-places.js?v=a62ca0ef"></script>
 <script src="js/11-group.js?v=3cfb917b"></script>
 <script src="js/12-walkie.js?v=595fad9c"></script>
-<script src="js/13-views.js?v=3d760e28"></script>
+<script src="js/13-views.js?v=6f1f6b03"></script>
 <script src="js/14-offline-gpx.js?v=db043139"></script>
 <script src="js/15-settings-prayer.js?v=491b983c"></script>
 <script src="js/16-overlays.js?v=b15cf0af"></script>
@@ -1437,6 +1437,23 @@ body .res .pdl button.on{border-color:#0F1630!important;background:#F6EFE3!impor
 body .pdl button.on .pdt{color:#0F1630!important}
 /* لوحة رفيق الذكي */
 body .ansh{background:#FFFCF7!important}
+/* الجولة التعريفية */
+#tourBar{position:fixed;z-index:3100;left:50%;transform:translateX(-50%);top:calc(max(8px,env(safe-area-inset-top)) + 6px);width:min(440px,calc(100vw - 16px));background:rgba(15,27,61,.96);color:#fff;border:1.5px solid #D4A64A;border-radius:20px;padding:10px 12px 12px;box-shadow:0 12px 34px rgba(0,0,0,.4)}
+#tourBar[hidden]{display:none}
+body.touring #shhB{display:none!important}
+#tourBar.low{top:auto;bottom:calc(var(--tb,0px) + 12px + env(safe-area-inset-bottom))}
+.tbh{display:flex;align-items:center;gap:8px}.tbh span{flex:1;font:700 13px Tajawal,sans-serif;color:#F2D58C}
+.tbh button{width:34px;height:34px;border-radius:10px;border:0;background:rgba(255,255,255,.12);color:#fff;font-size:16px;cursor:pointer}
+#tourT{margin:6px 2px 10px;font:600 16px/1.6 Tajawal,sans-serif;min-height:52px}
+.tbc{display:flex;gap:8px}.tbc button{flex:1;min-height:42px;border-radius:12px;border:1px solid rgba(255,255,255,.25);background:transparent;color:#fff;font:700 15px Tajawal,sans-serif;cursor:pointer}
+.tbc button.pri{background:linear-gradient(180deg,#f2dc9c,#c9a24e);color:#1b1404;border:0}.tbc button:disabled{opacity:.4}
+#tourF{position:fixed;z-index:3090;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;background:rgba(255,255,255,.55);border:3px solid #D4A64A;box-shadow:0 4px 14px rgba(0,0,0,.35);pointer-events:none;transition:left .6s ease,top .6s ease;left:50%;top:50%}
+#tourF[hidden]{display:none}#tourF.tap{animation:trTap .26s ease}
+@keyframes trTap{50%{transform:scale(.7);background:rgba(212,166,74,.8)}}
+#tourStart{position:fixed;inset:0;z-index:3200;background:rgba(8,12,28,.6);display:flex;align-items:center;justify-content:center;padding:16px}
+.tsc{width:min(380px,100%);background:#FFFCF7;border-radius:24px;padding:22px 20px;text-align:center;display:flex;flex-direction:column;gap:10px;color:#1C2333}
+.tsi{font-size:44px}.tsc b{font:800 20px Tajawal,sans-serif}.tsc p{margin:0;font:500 15px/1.7 Tajawal,sans-serif;color:#3C4043}
+@media (prefers-reduced-motion:reduce){#tourF{transition:none}#tourF.tap{animation:none}}
 /* فيديو اللاسلكي */
 .wtvid{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:48px;margin-top:8px;border-radius:24px;border:1.5px solid #D4A64A;background:#fff;color:#1C2333;font:700 15px "Readex Pro",sans-serif;cursor:pointer}
 #wvR{position:fixed;inset:0;z-index:3000;background:rgba(8,12,28,.92);display:flex;align-items:center;justify-content:center;padding:max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom))}
@@ -1552,6 +1569,7 @@ body.redm::after{content:"";position:fixed;left:0;right:0;top:0;bottom:calc(-1 *
 <script src="js/24-quakes.js?v=02048053"></script>
 <script src="js/25-shops-map.js?v=b45e1df2"></script>
 <script src="js/26-walkie-video.js?v=f5d49dd9"></script>
+<script src="js/27-tour.js?v=8b743148"></script>
 <style>@media(min-width:900px){body:not([data-view="home"]) #card .grab,body:not([data-view="home"]) #card .thead{cursor:move}#card.cdrag{transition:none!important;user-select:none;box-shadow:0 24px 60px rgba(8,12,30,.5)!important}}</style>
 </body>
 </html>

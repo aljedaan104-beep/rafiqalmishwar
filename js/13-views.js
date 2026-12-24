@@ -30,7 +30,7 @@ home:{html(){const saved=LSj('rafiq.trip',null);
       <button class="qa t-red qpeek" id="hNewP"><span class="qi">${ico('users')}</span><b>مع الربع</b><small>رحلة جماعية</small></button>
       <button class="qa t-amber qpeek" id="hShareP"><span class="qi">${ico('share')}</span><b>شارك التطبيق</b><small>للقروبات</small></button>
       <button class="qa t-teal" id="hMeasure"><span class="qi">${ico('ruler')}</span><b>طريق ومسافة</b><small>الوقت والزحمة وساهر</small></button>
-      <button class="qa t-blue qpeek" id="hSet"><span class="qi">⚙️</span><b>الإعدادات</b><small>المظهر والنسخة والأذونات</small></button>
+      <button class="qa t-blue qpeek" id="hSet"><span class="qi">⚙️</span><b>الإعدادات</b><small>المظهر والنسخة والأذونات</small></button><button class="qa t-blue qpeek" id="hTour"><span class="qi">🎬</span><b>جولة بالصوت</b><small>شوف التطبيق يشتغل قدامك</small></button>
       <button class="qa t-teal" id="hGrp"><span class="qi">${ico('users')}</span><b>مجموعتي</b><small>${crew.filter(x=>x.s).length?crew.filter(x=>x.s).length+' يوصلهم إشعار':'دعوات بإشعار فوري'}</small></button>
     </div>
     ${track.pts.length>1?`<button class="strip back" id="hBack"><span class="ic">${ico('home')}</span><span class="tx"><small>${track.on?'<i class="recdot"></i>يتسجّل · ':''}الرجوع الآمن · مشيت ${esc(fmtD(trackLen()))}</small><b>${myPos?fmtDh(hav(myPos,track.pts[0])):'—'}</b><small>${myPos?'للبداية · '+bearing(myPos,track.pts[0]):'لنقطة البداية'}</small></span><span class="go">افتح</span></button>`:''}
@@ -49,7 +49,7 @@ home:{html(){const saved=LSj('rafiq.trip',null);
   $('hNew').onclick=()=>startShare();
   if($('hTrack'))$('hTrack').onclick=()=>{if(track.on){stopTrack();render()}else{startTrack();render()}};
   $('hMeasure').onclick=()=>setView('measure',false);
-  if($('hSet'))$('hSet').onclick=()=>setView('set',true);if($('hSugg'))$('hSugg').onclick=()=>setView('sugg',true);if($('hGrp'))$('hGrp').onclick=()=>setView('grp',true);if($('hBsl'))$('hBsl').onclick=()=>setView('bsl',true);if($('hPlc'))$('hPlc').onclick=()=>setView('plc',true);if($('hClean'))$('hClean').onclick=()=>{cleanOpen=true;setView('saved',true)};if($('hSaved'))$('hSaved').onclick=()=>setView('saved',true);
+  if($('hSet'))$('hSet').onclick=()=>setView('set',true);if($('hTour'))$('hTour').onclick=()=>{try{hmOpen(false)}catch(e){}window.trOffer&&trOffer()};if($('hSugg'))$('hSugg').onclick=()=>setView('sugg',true);if($('hGrp'))$('hGrp').onclick=()=>setView('grp',true);if($('hBsl'))$('hBsl').onclick=()=>setView('bsl',true);if($('hPlc'))$('hPlc').onclick=()=>setView('plc',true);if($('hClean'))$('hClean').onclick=()=>{cleanOpen=true;setView('saved',true)};if($('hSaved'))$('hSaved').onclick=()=>setView('saved',true);
   if($('hBack'))$('hBack').onclick=()=>setView('back',true);
   if($('hHideTrack'))$('hHideTrack').onclick=()=>{map.removeLayer(shownTrack);shownTrack=null;render()};
   if($('hWx'))$('hWx').onclick=wxOpen;
