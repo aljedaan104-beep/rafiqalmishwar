@@ -1,5 +1,5 @@
 // رفيق المشوار: فيديو اللاسلكي — صوّر مقطع لين 10 ثواني وأرسله للربع (مشفّر بمفتاح الطلعة، يوصل للي فاتحين التطبيق، وما ينحفظ في الخادم)
-const WV={MAX:10,CH:150000,LIM:1400000,parts:new Map(),st:null,rec:null,blob:null,url:null,face:'environment',t0:0,iv:0};
+const WV={MAX:10,CH:60000,LIM:1400000,parts:new Map(),st:null,rec:null,blob:null,url:null,face:'environment',t0:0,iv:0};
 function wvMime(){const M=window.MediaRecorder;if(!M)return null;for(const m of['video/mp4;codecs=avc1,mp4a','video/mp4','video/webm;codecs=vp8,opus','video/webm'])try{if(M.isTypeSupported(m))return m}catch(e){}return ''}
 function wvUI(){let o=$('wvR');if(o)return o;o=document.createElement('div');o.id='wvR';o.hidden=true;o.setAttribute('role','dialog');o.setAttribute('aria-label','فيديو اللاسلكي');
   o.innerHTML=`<div class="wvbox"><div class="wvh"><b id="wvT">🎥 فيديو للربع</b><button type="button" class="ib sm" id="wvX" aria-label="إغلاق">${ico('x')}</button></div>
@@ -31,14 +31,17 @@ async function wvSend(){const b=WV.blob;if(!b)return;const btn=$('wvSend');btn.d
   try{if(!live.cli||!live.cli.connected)throw 0;const s=b64e(new Uint8Array(await b.arrayBuffer())),k=Math.ceil(s.length/WV.CH),id=rnd(8),t=Date.now(),mt=(b.type||'video/mp4').split(';')[0];
     const pub=p=>new Promise((ok,no)=>{live.cli.publish(base()+'/vv/'+myId,p,{retain:false,qos:1},e=>e?no(e):ok())});
     for(let i=0;i<k;i++){btn.textContent='أرسل… '+Math.round(i/k*100)+'٪';await pub(await enc({n:myName()||'رفيق',c:myColor,t,id,i,k,mt,du:WV.dur,d:s.slice(i*WV.CH,(i+1)*WV.CH)}))}
-    wvLog({id:myId,n:'أنا',t,url:URL.createObjectURL(b),dur:WV.dur,mine:true});radioTone('end');toast('🎥 وصل الفيديو للربع');wvClose()}
+    wvLog({id:myId,vid0:id,n:'أنا',t,url:URL.createObjectURL(b),dur:WV.dur,mine:true,seen:[]});radioTone('end');toast('🎥 وصل الفيديو للربع');wvClose()}
   catch(e){btn.disabled=false;btn.textContent='📤 أرسل للربع';toast('ما انرسل، تأكد من الإنترنت وجرّب مرة ثانية')}}
 function wvLog(it){it.vid=true;WT.log.unshift(it);while(WT.log.length>12){const x=WT.log.pop();if(x&&x.url)URL.revokeObjectURL(x.url)}wtPaint()}
-function wvGot(id,d){const key=id+':'+d.id;let p=WV.parts.get(key);if(!p){if(!(d.k>0&&d.k<=12))return;p={k:+d.k,got:new Array(+d.k),n:0,t0:Date.now()};WV.parts.set(key,p)}
+function wvGot(id,d){const key=id+':'+d.id;let p=WV.parts.get(key);if(!p){if(!(d.k>0&&d.k<=40))return;p={k:+d.k,got:new Array(+d.k),n:0,t0:Date.now()};WV.parts.set(key,p)}
   const i=+d.i;if(!(i>=0&&i<p.k)||p.got[i])return;p.got[i]=String(d.d);p.n++;
   for(const [kk,q] of WV.parts)if(Date.now()-q.t0>120000)WV.parts.delete(kk);
   if(p.n<p.k)return;WV.parts.delete(key);let u;try{u=b64d(p.got.join(''))}catch(e){return}
   const mt=/^video\/(mp4|webm|quicktime)$/.test(d.mt)?d.mt:'video/mp4',it={id,n:String(d.n||'رفيق').slice(0,24),t:+d.t||Date.now(),url:URL.createObjectURL(new Blob([u],{type:mt})),dur:Math.min(WV.MAX,Math.max(1,+d.du||0))};
-  wvLog(it);if(!WT.open)WT.unread++;radioTone('rx');toast('🎥 فيديو من '+it.n+'. افتح اللاسلكي وشوفه',5000);try{navigator.vibrate&&navigator.vibrate([60,60,60])}catch(e){}wtPaint();if(view==='trip')refresh(true)}
+  wvLog(it);try{live.cli&&live.cli.connected&&enc({id:d.id,to:id,n:myName()||'رفيق'}).then(p=>live.cli.publish(base()+'/va/'+myId,p,{retain:false,qos:1}))}catch(e){}if(!WT.open)WT.unread++;radioTone('rx');toast('🎥 فيديو من '+it.n+'. افتح اللاسلكي وشوفه',5000);try{navigator.vibrate&&navigator.vibrate([60,60,60])}catch(e){}wtPaint();if(view==='trip')refresh(true)}
 function wvPlay(it){try{speechSynthesis.cancel()}catch(e){}wvUI().hidden=false;wvStopCam();$('wvT').textContent='🎥 '+(it.mine?'فيديوك':'من '+it.n);const v=$('wvV');v.srcObject=null;v.classList.remove('mir');v.src=it.url;v.muted=false;v.controls=true;v.play().catch(()=>{});
   $('wvS').textContent=wtAgo(it.t)+' · '+it.dur+' ثواني';wvBtns('<button type="button" class="btn" id="wvDone">تم</button>');$('wvDone').onclick=wvClose}
+
+// إيصال: الربع يردون «وصلني» فيطلع لك مين شاف الفيديو
+function wvAck(id,d){if(d.to!==myId)return;const it=WT.log.find(x=>x.mine&&x.vid0===d.id);if(!it)return;const n=String(d.n||'رفيق').slice(0,24);if(it.seen.includes(n))return;it.seen.push(n);toast('✅ وصل الفيديو لـ'+n,3500);wtPaint()}
