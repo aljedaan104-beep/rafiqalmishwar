@@ -1,6 +1,6 @@
 // رفيق المشوار: يشغّل الصفحة والخرائط المحفوظة بدون إنترنت
-const APP='rafiq-app-v7',TILES='rafiq-tiles-v1';
-const PRE=['./','js/01-core.js','js/02-location.js','js/03-fuel-route.js','js/04-weather.js','js/05-drive.js','js/06-search-ai.js','js/07-voice.js','js/08-saved-barr.js','js/09-trip.js','js/10-compass-places.js','js/11-group.js','js/12-walkie.js','js/13-views.js','js/14-offline-gpx.js','js/15-settings-prayer.js','js/16-overlays.js','js/17-start.js','js/18-minimize.js','js/19-drag.js','js/20-menu.js','js/21-watch.js','js/22-map-credit.js','js/23-card-drag.js','js/24-quakes.js','js/25-shops-map.js','icon-192.png','icon-512.png','manifest.webmanifest','apple-touch-icon.png',
+const APP='rafiq-app-v8',TILES='rafiq-tiles-v1';
+const PRE=['./','js/01-core.js','js/02-location.js','js/03-fuel-route.js','js/04-weather.js','js/05-drive.js','js/06-search-ai.js','js/07-voice.js','js/08-saved-barr.js','js/09-trip.js','js/10-compass-places.js','js/11-group.js','js/12-walkie.js','js/13-views.js','js/14-offline-gpx.js','js/15-settings-prayer.js','js/16-overlays.js','js/17-start.js','js/18-minimize.js','js/19-drag.js','js/20-menu.js','js/21-watch.js','js/22-map-credit.js','js/23-card-drag.js','js/24-quakes.js','js/25-shops-map.js','js/26-walkie-video.js','icon-192.png','icon-512.png','manifest.webmanifest','apple-touch-icon.png',
   'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css',
   'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js',
   'https://cdn.jsdelivr.net/npm/mqtt@5.15.2/dist/mqtt.min.js'];

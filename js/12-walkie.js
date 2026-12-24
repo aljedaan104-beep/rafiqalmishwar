@@ -77,7 +77,7 @@ function wtPaint(){const fab=$('wtFab'),P=$('wtP');if(!fab||!P)return;const ok=w
   $('wtSt').textContent=WT.playing?'🔊 '+WT.now+' يتكلم…':WT.spk?'تسمع الربع أول ما يتكلمون':'السماعة مقفلة: الرسائل تنحفظ هنا وتسمعها متى ما بغيت';
   const L=$('wtL');L.innerHTML=WT.log.length?'':'<p class="fine">ما فيه رسائل للحين</p>';
   WT.log.forEach((it,i)=>{const b=document.createElement('button');b.type='button';b.className='wti'+(it.mine?' mine':'');b.innerHTML='<span>▶</span><b></b><small></small>';
-    b.querySelector('b').textContent=it.n;b.querySelector('small').textContent=wtAgo(it.t)+' · '+Math.max(1,Math.round(it.u.length/WT.SR))+' ث';b.onclick=()=>{wtCtx();wtPlay(it)};L.appendChild(b)})}
+    b.querySelector('b').textContent=it.n;if(it.vid){b.querySelector('span').textContent='🎥';b.querySelector('small').textContent=wtAgo(it.t)+' · فيديو '+it.dur+' ث';b.onclick=()=>wvPlay(it)}else{b.querySelector('small').textContent=wtAgo(it.t)+' · '+Math.max(1,Math.round(it.u.length/WT.SR))+' ث';b.onclick=()=>{wtCtx();wtPlay(it)}}L.appendChild(b)})}
 function wtUI(){if($('wtFab'))return;
   const f=document.createElement('button');f.id='wtFab';f.className='wtfab';f.hidden=true;f.setAttribute('aria-label','اللاسلكي: محادثة صوتية مع الربع');
   f.innerHTML='<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="7" width="12" height="15" rx="2.5"/><path d="M9 7 8 2"/><path d="M9.5 12h5M9.5 15h5"/><circle cx="12" cy="18.5" r=".6" fill="currentColor"/></svg><i hidden></i>';
@@ -86,13 +86,14 @@ function wtUI(){if($('wtFab'))return;
   P.innerHTML=`<div class="wth"><b>📻 اللاسلكي مع الربع</b><button class="ib sm" id="wtX" aria-label="إغلاق">${ico('x')}</button></div>
   <div class="wtt"><button type="button" id="wtMicB" aria-pressed="false"><span>🎙</span><b></b></button><button type="button" id="wtSpkB" aria-pressed="false"><span>🔈</span><b></b></button></div>
   <button type="button" class="wtptt" id="wtPtt"><span class="wtdot"></span><b></b></button>
+  <button type="button" class="wtvid" id="wtVid">🎥 صوّر فيديو 10 ثواني وأرسله للربع</button>
   <p class="wtst" id="wtSt"></p><div class="wtl" id="wtL"></div>
-  <p class="fine">ما أحد يسمعك إلا اللي فاتحين السماعة، ولا أحد ينجبر يتكلم. الصوت مشفّر، والرسالة لين ${WT.MAX} ثواني.</p>`;
+  <p class="fine">ما أحد يسمعك إلا اللي فاتحين السماعة، ولا أحد ينجبر يتكلم. الصوت والفيديو مشفّرين، ويوصلون للي فاتحين التطبيق الحين، والرسالة لين ${WT.MAX} ثواني.</p>`;
   document.body.appendChild(P);
-  $('wtX').onclick=()=>{WT.open=false;wtPaint()};$('wtMicB').onclick=()=>wtMic(!WT.mic);$('wtSpkB').onclick=()=>wtSpk(!WT.spk);
+  $('wtX').onclick=()=>{WT.open=false;wtPaint()};$('wtVid').onclick=()=>wvOpen();$('wtMicB').onclick=()=>wtMic(!WT.mic);$('wtSpkB').onclick=()=>wtSpk(!WT.spk);
   const pt=$('wtPtt');pt.addEventListener('pointerdown',e=>{e.preventDefault();try{pt.setPointerCapture(e.pointerId)}catch(_){}wtStart()});
   ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>pt.addEventListener(ev,()=>wtStop()));pt.addEventListener('contextmenu',e=>e.preventDefault());
-  let was=false;setInterval(()=>{const ok=wtOk();if(ok!==was){was=ok;if(!ok){WT.mic=false;WT.spk=false;WT.log=[];WT.q=[];WT.unread=0;if(WT.rec)wtStop()}wtPaint()}},1000)}
+  let was=false;setInterval(()=>{const ok=wtOk();if(ok!==was){was=ok;if(!ok){WT.mic=false;WT.spk=false;WT.log.forEach(x=>{if(x.url)URL.revokeObjectURL(x.url)});WT.log=[];if(window.wvClose)wvClose();WT.q=[];WT.unread=0;if(WT.rec)wtStop()}wtPaint()}},1000)}
 async function connect(){if(live.cli)return;setStatus('wait');
   try{if(!window.mqtt)await loadJS('https://cdn.jsdelivr.net/npm/mqtt@5.15.2/dist/mqtt.min.js')}catch(e){toast('تعذّر تحميل خدمة الرحلة، تأكد من الإنترنت');setStatus('off');setTimeout(()=>{if(live.room&&!live.cli)connect()},15000);return}
   const M=window.mqtt.connect?window.mqtt:window.mqtt.default;const room=live.room;

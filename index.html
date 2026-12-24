@@ -516,8 +516,8 @@ details summary{cursor:pointer;color:var(--mut);font-weight:700;min-height:40px;
 <script src="js/08-saved-barr.js?v=95a22e94"></script>
 <script src="js/09-trip.js?v=2389ad17"></script>
 <script src="js/10-compass-places.js?v=a62ca0ef"></script>
-<script src="js/11-group.js?v=d6136500"></script>
-<script src="js/12-walkie.js?v=8be23bab"></script>
+<script src="js/11-group.js?v=f528562c"></script>
+<script src="js/12-walkie.js?v=c8df848c"></script>
 <script src="js/13-views.js?v=3d760e28"></script>
 <script src="js/14-offline-gpx.js?v=db043139"></script>
 <script src="js/15-settings-prayer.js?v=491b983c"></script>
@@ -1437,6 +1437,20 @@ body .res .pdl button.on{border-color:#0F1630!important;background:#F6EFE3!impor
 body .pdl button.on .pdt{color:#0F1630!important}
 /* لوحة رفيق الذكي */
 body .ansh{background:#FFFCF7!important}
+/* فيديو اللاسلكي */
+.wtvid{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:48px;margin-top:8px;border-radius:24px;border:1.5px solid #D4A64A;background:#fff;color:#1C2333;font:700 15px "Readex Pro",sans-serif;cursor:pointer}
+#wvR{position:fixed;inset:0;z-index:3000;background:rgba(8,12,28,.92);display:flex;align-items:center;justify-content:center;padding:max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom))}
+#wvR[hidden]{display:none}
+.wvbox{width:min(460px,100%);max-height:100%;display:flex;flex-direction:column;gap:10px;color:#fff}
+.wvh{display:flex;align-items:center;justify-content:space-between;gap:8px}.wvh b{font:800 17px "Readex Pro",sans-serif}.wvh .ib{background:#fff;color:#1C2333}
+.wvstage{position:relative;flex:1 1 auto;min-height:0;border-radius:18px;overflow:hidden;background:#000;aspect-ratio:3/4;max-height:62vh}
+.wvstage video{width:100%;height:100%;object-fit:contain;background:#000;display:block}.wvstage video.mir{transform:scaleX(-1)}
+.wvc{position:absolute;top:10px;left:50%;transform:translateX(-50%);background:#d7263d;color:#fff;border-radius:999px;padding:4px 12px;font:800 15px "Readex Pro",sans-serif}
+.wvst{margin:0;text-align:center;font-size:14px;color:#e8e8ee}
+.wvb{display:flex;align-items:center;justify-content:space-between;gap:10px}.wvb .btn{flex:1}
+.wvsp{width:52px}.wvflip{width:52px;height:52px;border-radius:50%;border:0;background:rgba(255,255,255,.16);font-size:22px;cursor:pointer}
+.wvrec{width:76px;height:76px;border-radius:50%;border:4px solid #fff;background:transparent;display:grid;place-items:center;cursor:pointer}
+.wvrec i{width:56px;height:56px;border-radius:50%;background:#d7263d;transition:all .2s}.wvrec.on i{width:28px;height:28px;border-radius:6px}
 /* زر الإغلاق × لكل بطاقة */
 .closeb{flex:none;width:42px!important;height:42px!important;min-height:0!important;padding:0!important;display:grid!important;place-items:center;border:0!important;border-radius:13px!important;background:#F1F3F4!important;color:#3C4043!important;box-shadow:none!important;cursor:pointer;margin-inline-start:8px}
 .closeb.abs{position:absolute;top:10px;left:10px;z-index:5;width:36px!important;height:36px!important;margin:0}
@@ -1537,6 +1551,7 @@ body.redm::after{content:"";position:fixed;left:0;right:0;top:0;bottom:calc(-1 *
 <script src="js/23-card-drag.js?v=ac272024"></script>
 <script src="js/24-quakes.js?v=02048053"></script>
 <script src="js/25-shops-map.js?v=dbe55b31"></script>
+<script src="js/26-walkie-video.js?v=249ba97f"></script>
 <style>@media(min-width:900px){body:not([data-view="home"]) #card .grab,body:not([data-view="home"]) #card .thead{cursor:move}#card.cdrag{transition:none!important;user-select:none;box-shadow:0 24px 60px rgba(8,12,30,.5)!important}}</style>
 </body>
 </html>

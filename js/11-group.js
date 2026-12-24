@@ -130,6 +130,7 @@ async function onMsg(topic,payload){const parts=topic.split('/'),kind=parts[3],s
       if(isNew){toast('🙋 '+n+' يطلب الانضمام للرحلة',6000);try{navigator.vibrate&&navigator.vibrate([120,80,120])}catch(e){}}
       refresh(true);return}
     if(kind==='bye'){if(!live.owner||!id||!str)return;const d=await decL(str);if(live.roster.has(id)&&d.from===id){removeFromGroup(id,true)}return}
+    if(kind==='vv'){if(!str||!id||id===myId||live.state!=='member')return;const d=await dec(str);if(d&&typeof d.d==='string'&&d.d.length<=150000&&typeof d.id==='string'&&Math.abs(Date.now()-(+d.t||0))<180000&&window.wvGot)wvGot(id,d);return}
     if(kind==='v'){if(!str||!id||id===myId||live.state!=='member')return;const d=await dec(str);if(d&&typeof d.d==='string'&&d.d.length<220000&&Math.abs(Date.now()-(+d.t||0))<180000)wtGot(id,d);return}
     // بيانات المجموعة: نحفظ آخر نسخة، ونفكها إذا عندنا المفتاح الصحيح
     if(kind==='m'||kind==='p'||kind==='dest'){live.raw.set(topic,str);return applyRaw(topic,str)}
