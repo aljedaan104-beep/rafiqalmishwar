@@ -12,8 +12,8 @@ async function shDraw(){const z=map.getZoom();if(!OV.shops||z<15||document.body.
   const key=[la0,la1,lo0,lo1,z,b.getCenter().lat.toFixed(3),b.getCenter().lng.toFixed(3)].join();if(key===SHM.key)return;SHM.key=key;const s=++SHM.seq;
   const ks=[];for(let a=la0;a<=la1;a++)for(let o=lo0;o<=lo1;o++)ks.push(a+'_'+o);const ts=await Promise.all(ks.map(ovTile));if(s!==SHM.seq)return;
   const c=b.getCenter(),cc=[c.lat,c.lng];let pts=[];for(const t of ts)for(const p of t)if(b.contains([p[0],p[1]]))pts.push(p);
-  if(z<16)pts=pts.filter(p=>p[3]==='fuel'||p[3]==='pharm'||p[3]==='shop');
-  pts.sort((x,y)=>hav(cc,[x[0],x[1]])-hav(cc,[y[0],y[1]]));pts=pts.slice(0,z>=17?260:180);
+  if(z<16)pts=pts.filter(p=>p[3]==='fuel');else if(z<17)pts=pts.filter(p=>/^(fuel|pharm|shop|bank)$/.test(p[3]));
+  pts.sort((x,y)=>hav(cc,[x[0],x[1]])-hav(cc,[y[0],y[1]]));pts=pts.slice(0,z>=17?220:z>=16?140:60);
   const boxes=[],labOk=p=>{if(z<17)return false;const q=map.latLngToContainerPoint([p[0],p[1]]),w=Math.min(22,p[2].length)*6.5+34,r=[q.x-13,q.y-10,q.x+13+w,q.y+10];if(boxes.some(o=>!(r[2]<o[0]||r[0]>o[2]||r[3]<o[1]||r[1]>o[3])))return false;boxes.push(r);return true};
   const PR={fuel:0,pharm:1,shop:2,bank:3,fix:4,food:5,mosque:6,store:7},labs=new Set([...pts].sort((x,y)=>(PR[x[3]]??9)-(PR[y[3]]??9)).filter(labOk));
   // نحدّث بالفرق بس: الأيقونة اللي باقية ما نعيد رسمها، عشان الضغط عليها ما يضيع لو الخريطة تحركت مع موقعك
