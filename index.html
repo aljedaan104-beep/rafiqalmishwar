@@ -520,7 +520,7 @@ details summary{cursor:pointer;color:var(--mut);font-weight:700;min-height:40px;
 <script src="js/12-walkie.js?v=8be23bab"></script>
 <script src="js/13-views.js?v=3d760e28"></script>
 <script src="js/14-offline-gpx.js?v=db043139"></script>
-<script src="js/15-settings-prayer.js?v=adf0055e"></script>
+<script src="js/15-settings-prayer.js?v=491b983c"></script>
 <script src="js/16-overlays.js?v=b15cf0af"></script>
 <script src="js/17-start.js?v=e955dd35"></script>
 
@@ -1091,7 +1091,7 @@ body{font-size:15.5px;letter-spacing:0}
 .res .pdir .btn.drvgo{min-height:42px!important;border:0!important;border-radius:22px!important;color:#fff!important;background:#1A73E8!important;text-align:center;min-height:44px;font-size:15px}
 </style>
 
-<script src="js/18-minimize.js?v=831850b0"></script>
+<script src="js/18-minimize.js?v=5e80df86"></script>
 <script src="js/19-drag.js?v=574bc2bf"></script>
 <style>body[data-view="home"]:not(.driving) #card:not(.open){touch-action:none}#card.dragging{box-shadow:0 12px 32px rgba(0,0,0,.35)!important;opacity:.96}#dvVoice.dragging,#minDock.dragging .mzpill{transform:scale(1.08)!important;box-shadow:0 8px 24px rgba(0,0,0,.35)!important;cursor:grabbing}</style>
 <style>
@@ -1437,6 +1437,13 @@ body .res .pdl button.on{border-color:#0F1630!important;background:#F6EFE3!impor
 body .pdl button.on .pdt{color:#0F1630!important}
 /* لوحة رفيق الذكي */
 body .ansh{background:#FFFCF7!important}
+/* زر الإغلاق × لكل بطاقة */
+.closeb{flex:none;width:42px!important;height:42px!important;min-height:0!important;padding:0!important;display:grid!important;place-items:center;border:0!important;border-radius:13px!important;background:#F1F3F4!important;color:#3C4043!important;box-shadow:none!important;cursor:pointer;margin-inline-start:8px}
+.closeb.abs{position:absolute;top:10px;left:10px;z-index:5;width:36px!important;height:36px!important;margin:0}
+#cv:has(>.closeb.abs)>.minb.abs{left:52px}
+#cv:has(>.closeb.abs)>.v>h2:first-child,#cv:has(>.closeb.abs)>.v>.ttl:first-child{padding-left:92px}
+.layx{position:absolute;top:8px;left:8px;z-index:3}
+.alrc{position:relative}.alx{position:absolute;top:10px;left:10px}
 /* المحلات على الخريطة */
 .shmk{display:flex;align-items:center;gap:4px;transform:translateZ(0)}.shmk i{display:grid;place-items:center;flex:0 0 26px;width:26px;height:26px;border-radius:50%;background:#fff;border:1.5px solid #D4A64A;font-style:normal;font-size:14px;box-shadow:0 1px 4px rgba(15,22,48,.3)}
 .shmk b{white-space:nowrap;font:700 11.5px Tajawal,sans-serif;color:#1C2333;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 2px #fff}

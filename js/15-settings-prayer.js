@@ -120,7 +120,7 @@ function alStop(){prBusy=0;prIdle(400);if(alSnd){alSnd.stop();alSnd=null}clearIn
 function alRingUI(a){alStop();prBusy=1;alSnd=a.snd==='chime'?alChimeLoop():alSiren();const vib=()=>{try{navigator.vibrate&&navigator.vibrate([700,300,700,300,700])}catch(e){}};vib();alStop.v=setInterval(vib,3000);
   setTimeout(()=>{if(alSnd)alStop()},a.test?6000:60000);
   const m=document.createElement('div');m.id='alRing';m.setAttribute('role','alertdialog');m.setAttribute('aria-label','منبه '+a.label);
-  m.innerHTML=`<div class="alrc"><div class="alri">${a.snd==='chime'?'🔔':'🚨'}</div><b>${esc(a.label||'منبه')}</b><span class="num">${clock(Date.now())}</span>
+  m.innerHTML=`<div class="alrc"><button type="button" class="ib sm alx" aria-label="إغلاق المنبه" onclick="document.getElementById('alOff').click()">${ico('x')}</button><div class="alri">${a.snd==='chime'?'🔔':'🚨'}</div><b>${esc(a.label||'منبه')}</b><span class="num">${clock(Date.now())}</span>
     ${a.test?'<button class="btn pri" id="alOff">إيقاف</button>':'<div class="grid2"><button class="btn pri" id="alOff">إيقاف</button><button class="btn" id="alSnooze">غفوة 5 دقايق</button></div>'}</div>`;
   document.body.appendChild(m);$('alOff').onclick=alStop;$('alOff').focus();
   if($('alSnooze'))$('alSnooze').onclick=()=>{alStop();const L=ALM.list(),t=Date.now()+5*60000,d=new Date(t);L.push({id:rnd(8),label:(a.label||'منبه')+' (غفوة)',h:d.getHours(),m:d.getMinutes(),d:[],snd:a.snd,on:true,once:Math.floor(t/60000)*60000,snz:1});ALM.save(L);toast('😴 بيرن بعد 5 دقايق')};

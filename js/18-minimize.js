@@ -15,7 +15,14 @@
   window.unMin=restore;window.minEl=minimize;
   function btn(el){const b=document.createElement('button');b.type='button';b.className='ib minb';b.setAttribute('aria-label','تصغير');b.title='تصغير';b.innerHTML=SVG;
     b.onclick=e=>{e.preventDefault();e.stopPropagation();minimize(el)};return b}
-  function ensure(el){if(el.hidden||el.querySelector('.minb'))return;
+  // زر الإغلاق (×) لأي بطاقة ما فيها واحد
+  const hasX=root=>[...root.querySelectorAll('button')].some(b=>/^(إغلاق|سكّر)/.test(b.getAttribute('aria-label')||''));
+  function closeCard(){const c=x=>{const b=document.getElementById(x);if(b){b.click();return true}};if(c('wCancel')||c('w0X'))return;const v=document.body.dataset.view;setView(live.joined&&!/^(trip|w\d|wait)$/.test(v)?'trip':'home')}
+  function ensureX(el){if(el.id!=='card'||el.hidden||document.body.dataset.view==='home')return;const cv=el.querySelector('#cv');if(!cv||hasX(cv))return;
+    const b=document.createElement('button');b.type='button';b.className='ib closeb';b.setAttribute('aria-label','إغلاق');b.title='إغلاق';b.innerHTML='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+    b.onclick=e=>{e.preventDefault();e.stopPropagation();closeCard()};const m=cv.querySelector('.minb');if(m&&m.parentNode){if(m.classList.contains('abs')){m.after(b);b.classList.add('abs')}else m.parentNode.appendChild(b)}else{b.classList.add('abs');cv.prepend(b)}}
+  function ensure(el){ens0(el);ensureX(el)}
+  function ens0(el){if(el.hidden||el.querySelector('.minb'))return;
     if(el.id==='card'){if(document.body.dataset.view==='home'){if(document.body.classList.contains('driving'))return;const b=btn(el);b.classList.add('hm');el.querySelector('#cv').prepend(b);return}const h=el.querySelector('#cv .thead');
       if(h){const x=h.querySelector(':scope>.ib:last-of-type');x?h.insertBefore(btn(el),x):h.appendChild(btn(el))}
       else{const b=btn(el);b.classList.add('abs');el.querySelector('#cv').prepend(b)}return}
@@ -30,3 +37,6 @@
   mo.observe(document.body,{attributes:true,attributeFilter:['data-view']});
   els.forEach(ensure);
 })();
+
+// لوحة الطبقات: زر إغلاق
+(function(){const l=document.getElementById('lay');if(!l||l.querySelector('.layx'))return;const b=document.createElement('button');b.type='button';b.className='ib sm layx';b.setAttribute('aria-label','إغلاق الطبقات');b.innerHTML='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';b.onclick=()=>{l.hidden=true};l.prepend(b)})();
