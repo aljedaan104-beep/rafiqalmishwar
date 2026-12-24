@@ -19,7 +19,7 @@ async def main():
     async with async_playwright() as p:
         b=await p.chromium.launch(args=['--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream','--autoplay-policy=no-user-gesture-required','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist'])
         async def mk(name,loc,seed=''):
-            ctx=await b.new_context(viewport={'width':390,'height':844},device_scale_factor=3,is_mobile=True,has_touch=True,user_agent=UA,locale='ar-SA',timezone_id='Asia/Riyadh',
+            ctx=await b.new_context(viewport={'width':390,'height':844},device_scale_factor=2,is_mobile=True,has_touch=True,user_agent=UA,locale='ar-SA',timezone_id='Asia/Riyadh',
                 permissions=['geolocation','microphone','camera'],geolocation={'latitude':loc[0],'longitude':loc[1],'accuracy':8})
             pg=await ctx.new_page();errs=[];pg.on('pageerror',lambda e:errs.append(str(e)[:200]))
             await pg.route(lambda u:'mqtt' in u and u.endswith('.js'),lambda r:r.fulfill(body=FAKE,content_type='application/javascript'))
@@ -38,7 +38,9 @@ async def main():
             pages.append(pg);return pg,errs
         A,ea=await mk('أبو فهد',LOC)
         async def shot(name,wait=600):
-            await A.wait_for_timeout(wait);await A.screenshot(path=f'{OUT}/{name}.jpg',type='jpeg',quality=92);log.append(name);print('shot',name,flush=True)
+            await A.wait_for_timeout(wait)
+            try: await A.screenshot(path=f'{OUT}/{name}.jpg',type='jpeg',quality=92,animations='disabled',caret='hide',timeout=90000);log.append(name);print('shot',name,flush=True)
+            except Exception as e: print('SHOTFAIL',name,str(e)[:120],flush=True)
         async def ev(js,wait=0):
             try: r=await A.evaluate(js)
             except Exception as e: print('ERR',js[:80],e,flush=True);r=None
@@ -84,7 +86,7 @@ async def main():
         except Exception as e: print('wGo',e)
         B,eb=await mk('سعد',LOCB)
         await B.goto(url);await B.wait_for_timeout(5000)
-        await B.screenshot(path=f'{OUT}/s23_join.jpg',type='jpeg',quality=92);print('shot s23_join')
+        await B.screenshot(path=f'{OUT}/s23_join.jpg',type='jpeg',quality=92,animations='disabled',timeout=90000);print('shot s23_join')
         await B.fill('#jName','سعد');await B.click('#joinForm button.pri');await B.wait_for_timeout(2500)
         await ev("setView('trip',true)",1500);await shot('s24_request')
         try: await A.click('[data-ok]');await A.wait_for_timeout(3500)
