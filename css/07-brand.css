@@ -1,0 +1,127 @@
+/* Fourth Space corporate identity, December 2026.
+ * Source: fadaa4.com home page (aljedaan104-beep/rafiq-almishwar, index.html).
+ * Core brand tokens are literal source values. UI derivatives are intentionally
+ * contrast-safe; route/traffic/SOS/recording colors are not branding tokens. */
+:root {
+  --f4-navy: #0f1630;
+  --f4-navy-raised: #162042;
+  --f4-navy-glow: #1c2852;
+  --f4-navy-deep: #0a0f22;
+  --f4-gold: #c1ac5d;
+  --f4-gold-light: #e9d08a;
+  --f4-white: #ffffff;
+  /* Accessible functional derivatives (not additional brand colors). */
+  --f4-gold-ink: #806228;
+  --f4-ink: #1c2333;
+  --f4-muted: #566176;
+  --f4-paper: #fffcf7;
+  --f4-soft: #f5f1e7;
+  --f4-line: #e4dbc6;
+  --f4-dark-muted: #c5cde0;
+  --f4-dark-line: #394565;
+  --f4-primary: linear-gradient(145deg,var(--f4-gold-light),var(--f4-gold));
+  --f4-dark-surface: linear-gradient(150deg,var(--f4-navy-glow),var(--f4-navy));
+  --gold: var(--f4-gold);
+  --gold2: var(--f4-gold-light);
+  --goldT: var(--f4-soft);
+}
+body {color:var(--f4-ink)}
+/* The action dock remains a stable, high-contrast navy anchor in every mode. */
+body.tabsOn #tabs {
+  background:var(--f4-navy);
+  color:var(--f4-white);
+  border-color:var(--f4-dark-line);
+}
+body.tabsOn #tabs .rf-quick {border-color:var(--f4-dark-line)}
+body.tabsOn #tabs .rf-quick button {
+  background:var(--f4-navy-raised);
+  color:var(--f4-white);
+  border-color:var(--f4-dark-line);
+}
+body.tabsOn #tabs .rf-quick button:first-child {
+  background:var(--f4-primary);
+  color:var(--f4-navy);
+  border-color:var(--f4-gold);
+}
+body.tabsOn #tabs .rf-tabs button {color:var(--f4-dark-muted)}
+body.tabsOn #tabs .rf-tabs button.on {color:var(--f4-gold-light)}
+body.tabsOn #tabs .rf-tabs button.on span {background:var(--f4-navy-glow)}
+body.tabsOn #tabs button:focus-visible {outline-color:var(--f4-gold-light)!important}
+
+/* Clear daylight controls and the existing dark menu in night mode. */
+.rf-menu {
+  --rf-surface:var(--f4-white);
+  --rf-text:var(--f4-navy);
+  --rf-muted:var(--f4-muted);
+  --rf-soft:var(--f4-paper);
+  --rf-line:var(--f4-line);
+  --rf-navy:var(--f4-navy);
+  --rf-gold:var(--f4-gold-light);
+}
+html body.hmOn.hmOpen[data-view="home"]:not(.driving) #card {
+  --rf-surface:var(--f4-white);
+}
+html body.drvnight.hmOn.hmOpen[data-view="home"]:not(.driving) #card {
+  --rf-surface:var(--f4-navy);
+}
+body.drvnight .rf-menu {
+  --rf-surface:var(--f4-navy);
+  --rf-text:var(--f4-white);
+  --rf-muted:var(--f4-dark-muted);
+  --rf-soft:var(--f4-navy-raised);
+  --rf-line:var(--f4-dark-line);
+  --rf-navy:var(--f4-navy-glow);
+}
+.rf-menu .rf-menu-head img {background:var(--f4-navy)}
+.rf-menu button.rf-primary.rf-primary-alt {
+  background:var(--f4-primary);
+  border-color:var(--f4-gold);
+  color:var(--f4-navy);
+}
+.rf-menu button.rf-primary.rf-primary-alt>span:first-child {color:var(--f4-navy)}
+.rf-menu button.rf-primary-alt small {color:var(--f4-ink)}
+.rf-menu .rf-tool-icon {background:var(--f4-navy);color:var(--f4-gold-light)}
+body.drvnight .rf-menu .rf-tool-icon {
+  background:var(--f4-navy-glow);color:var(--f4-gold-light);
+}
+body.drvnight .rf-menu .rf-menu-head button {
+  background:var(--f4-navy-raised);color:var(--f4-white);
+}
+.rf-menu :is(button,a):focus-visible {outline-color:var(--f4-gold-ink)!important}
+body.drvnight .rf-menu :is(button,a):focus-visible {outline-color:var(--f4-gold-light)!important}
+
+/* Main action and selection, not safety/status colors or map data. */
+body .btn.pri:not(.danger):not(.sos),
+body .btn.drvgo,
+body .res .pdir .btn.drvgo,
+body .wtptt:not(:disabled):not(.rec) {
+  background:var(--f4-primary)!important;
+  color:var(--f4-navy)!important;
+  border-color:var(--f4-gold)!important;
+  box-shadow:0 2px 0 var(--f4-gold-ink)!important;
+}
+body .btn.drvgo .dgi {background:var(--f4-navy)!important;color:var(--f4-gold-light)!important}
+body :is(.modes,.seg) button[aria-pressed="true"] {
+  background:var(--f4-navy)!important;color:var(--f4-white)!important;
+}
+body .sset button.on {background:var(--f4-gold-light);border-color:var(--f4-gold);color:var(--f4-navy)}
+body .in:focus {border-color:var(--f4-gold-ink)!important;box-shadow:0 0 0 3px rgba(128,98,40,.18)!important}
+body :is(button,a,input,textarea,summary):focus-visible {outline-color:var(--f4-gold-ink)!important}
+body .search .mic:not(.on),body .locfab .fab,body .tb.more1 {color:var(--f4-gold-ink)!important}
+body .hamb {
+  background:var(--f4-dark-surface)!important;color:var(--f4-gold-light)!important;
+  border-color:var(--f4-gold)!important;
+}
+body #card .qa .qi {background:var(--f4-navy)!important;color:var(--f4-gold-light)!important}
+body .jhero,body #wel .wcard,body .byf4 {background:var(--f4-dark-surface)}
+body #wel .wico {background:var(--f4-primary);color:var(--f4-navy)}
+body #wel h2,body .dvmin {color:var(--f4-gold-light)!important}
+body .byf4 b {background:none;color:var(--f4-gold-light);-webkit-text-fill-color:var(--f4-gold-light)}
+body .dvvoice:not(.on) {background:var(--f4-navy)!important;color:var(--f4-gold-light)!important}
+body .modes {background:var(--f4-soft)!important}
+body #card .in {border-color:var(--f4-line)!important}
+body #card .in:focus {border-color:var(--f4-gold-ink)!important}
+body .rbox,body .ft.rbox {background:var(--f4-soft)!important;border-color:var(--f4-line)!important}
+body .card::before {background:var(--f4-gold)!important}
+body .rf-menu .rf-confirm {background:#b4232d!important;color:#fff!important}
+body :is(#hamb,.dvvoice,#drive button,#wel button):focus-visible {outline-color:var(--f4-gold-light)!important}
