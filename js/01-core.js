@@ -2,25 +2,19 @@
 // ================= أدوات عامة =================
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const LS={get(k,d){try{const v=localStorage.getItem(k);return v===null?d:v}catch(e){return d}},set(k,v){try{localStorage.setItem(k,v);return true}catch(e){return false}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v===null?d:v}catch(e){return d}},set(k,v){try{localStorage.setItem(k,v);return true}catch(e){return false}},del(k){try{localStorage.removeItem(k);return true}catch(e){return false}}};
 const LSj=(k,d)=>{try{const v=JSON.parse(LS.get(k,'null'));return v==null?d:v}catch(e){return d}};
-// ===== عداد استخدام المزايا: أرقام بس، بدون أسماء ولا مواقع ولا أرقام جوالات =====
-var SBU='https://gjxdervzhoyekezwequb.supabase.co/rest/v1/',SBK='sb_publishable_2P4DrLKr9TDb1nYkIVV7YQ_7t79TrLL';
-function use(k){try{k=String(k).slice(0,40);const o=JSON.parse(localStorage.getItem('rafiq.use')||'{}');const d=new Date().toISOString().slice(0,10);
-  if(!o.d)o.d=d;if(o.d!==d){useFlush(true);return use(k)}o.c=o.c||{};o.c[k]=(o.c[k]||0)+1;localStorage.setItem('rafiq.use',JSON.stringify(o))}catch(e){}}
-function useFlush(force){try{const o=JSON.parse(localStorage.getItem('rafiq.use')||'{}');if(!o.c||!Object.keys(o.c).length)return;
-  const last=+localStorage.getItem('rafiq.usef')||0;if(!force&&Date.now()-last<10*60e3)return;
-  let dev=localStorage.getItem('rafiq.anon')||'';if(!/^[a-z0-9]{12}$/.test(dev))return;
-  localStorage.setItem('rafiq.use',JSON.stringify({d:new Date().toISOString().slice(0,10),c:{}}));localStorage.setItem('rafiq.usef',String(Date.now()));
-  fetch(SBU+'rafiq_usage',{method:'POST',keepalive:true,headers:{apikey:SBK,Authorization:'Bearer '+SBK,'Content-Type':'application/json',Prefer:'return=minimal'},
-    body:JSON.stringify({day:o.d,dev,c:o.c,v:'web-1'})}).catch(()=>{})}catch(e){}}
+// ===== عداد استخدام المزايا عبر بوابة رفيق =====
+function use(k){RafiqIngest.record(k)}
+function useFlush(force){return RafiqIngest.flush(force)}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)useFlush()});
+addEventListener('online',()=>useFlush(true));
 function toast(m,ms){try{if(VM&&VM.on&&!/^🎙/.test(m))speakQ(m)}catch(e){}const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),ms||2800)}
 const fmtD=m=>!m?'—':m<1000?Math.round(m)+' م':(m/1000).toFixed(m<10000?2:1)+' كم';
 const fmtDh=m=>{const t=fmtD(m).split(' ');return esc(t[0])+(t[1]?'<small> '+esc(t[1])+'</small>':'')};
 function fmtT(s){if(!s)return'—';const mi=Math.round(s/60);if(mi<60)return mi+' د';const h=Math.floor(mi/60),r=mi%60;return h+' س'+(r?' '+r+' د':'')}
 function ago(t){const s=Math.max(0,(Date.now()-t)/1000);if(s<30)return'الحين';if(s<90)return'قبل دقيقة';if(s<3600)return'قبل '+Math.round(s/60)+' د';return'قبل '+Math.round(s/3600)+' س'}
-function hav(a,b){const R=6371000,r=x=>x*Math.PI/180,dLa=r(b[0]-a[0]),dLo=r(b[1]-a[1]);const h=Math.sin(dLa/2)**2+Math.cos(r(a[0]))*Math.cos(r(b[0]))*Math.sin(dLo/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
+function hav(a,b){const R=6371000,r=x=>x*Math.PI/180,dLa=r(b[0]-a[0]),dLo=r(b[1]-a[1]);const h=Math.sin(dLa/2)**2+Math.cos(r(a[0]))*Math.cos(r(b[0]))*Math.sin(dLo/2)**2;return 2*R*Math.asin(Math.sqrt(Math.max(0,Math.min(1,h))))}
 function bearing(a,b){const r=x=>x*Math.PI/180,y=Math.sin(r(b[1]-a[1]))*Math.cos(r(b[0])),x=Math.cos(r(a[0]))*Math.sin(r(b[0]))-Math.sin(r(a[0]))*Math.cos(r(b[0]))*Math.cos(r(b[1]-a[1]));const d=(Math.atan2(y,x)*180/Math.PI+360)%360;return['شمال','شمال شرق','شرق','جنوب شرق','جنوب','جنوب غرب','غرب','شمال غرب'][Math.round(d/45)%8]}
 const lineLen=p=>p.reduce((s,x,i)=>i?s+hav(p[i-1],x):0,0);
 const WALK=1.3;
@@ -62,8 +56,8 @@ let tErr=0;topo.on('tileerror',()=>{if(++tErr===6){const on=map.hasLayer(topo);i
 const ter=L.layerGroup([L.tileLayer(ESRI+'World_Terrain_Base/MapServer/tile/{z}/{y}/{x}',{maxNativeZoom:13,maxZoom:19,attribution:'&copy; Esri, USGS'}),
   L.tileLayer(ESRI+'Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,opacity:.85}),L.tileLayer(ESRI+'Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{maxZoom:19})]);
 // خرائط قوقل الرسمية (Map Tiles API): تحتاج مفتاح مقيّد على نطاق الموقع
-const GKEY='AIzaSyAFL8ELIKhUGZN5HtRWCx2gEaQNtgQA6bU';// مقيّد على rafiqalmishwar.com وعلى Map Tiles API فقط
-let gKey=GKEY||LS.get('rafiq.gkey',''),gType=LS.get('rafiq.gtype','roadmap'),gLayer=L.layerGroup(),gLogo=null;
+const GKEY=RafiqConfig.googleKey;// مقيّد على rafiqalmishwar.com وعلى Map Tiles API فقط
+let gKey=GKEY||(RafiqConfig.manualMapKeys?LS.get('rafiq.mapsKey',''):''),gType=LS.get('rafiq.gtype','roadmap'),gLayer=L.layerGroup(),gLogo=null;
 async function gSession(t){const c=LSj('rafiq.gsess.'+t,null);if(c&&c.k===gKey&&c.exp*1000>Date.now()+36e5)return c.s;
   const body={mapType:t,language:'ar',region:'SA'};if(t!=='roadmap')body.layerTypes=['layerRoadmap'];
   const r=await fetch('https://tile.googleapis.com/v1/createSession?key='+encodeURIComponent(gKey),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
@@ -95,7 +89,7 @@ vec.on('add',async()=>{try{await glLibs();if(!map.hasLayer(vec))return;
     vec.gl.on('add',()=>{const m=vec.gl.getMaplibreMap();const go=()=>{ar();mapPal()};if(m.isStyleLoaded())go();m.once('load',go)})}
   vec.addLayer(vec.gl)}catch(e){if(map.hasLayer(vec)){toast('تعذّر تحميل الخريطة الحديثة، شغّلت الخريطة العامة');showBase('gen')}}});
 const bases={vec:()=>vec,gen:()=>generic,sat:()=>sat,topo:()=>topo,ter:()=>ter,goo:()=>gLayer};
-let hudLayer=null,hudKey=LS.get('rafiq.hudhud','');
+let hudLayer=null,hudKey=RafiqConfig.manualMapKeys?LS.get('rafiq.hudhud',''):'';
 function setBase(b){for(const[k,id]of[['hud','tHud'],['gen','tGen'],['sat','tSat'],['topo','tTopo'],['ter','tTer'],['goo','tGoo'],['vec','tVec']])$(id).setAttribute('aria-pressed',b===k);if(b!=='goo'){$('gSeg').hidden=true;$('gooBox').hidden=true;if(gLogo)gLogo.hidden=true;if(gAttr.last){map.attributionControl.removeAttribution(gAttr.last);gAttr.last=''}}}
 function showBase(b){if(hudLayer){map.removeLayer(hudLayer);hudLayer=null}
   for(const k in bases){const l=bases[k]();if(k!==b&&map.hasLayer(l))map.removeLayer(l)}
@@ -103,7 +97,7 @@ function showBase(b){if(hudLayer){map.removeLayer(hudLayer);hudLayer=null}
   // ما نسمح بالتقريب أكثر من دقة الخريطة نفسها، عشان الكتابة ما تصير باهتة ومكبّرة
   const mz=BASE_MAXZ[b]||19;map.setMaxZoom(mz);if(map.getZoom()>mz){map.setZoom(mz);toast('هذي أقصى دقة لهالخريطة. للتفاصيل الأدق اختر «عامة» أو «فضائية»')}}
 const BASE_MAXZ={vec:20,topo:17,ter:15,gen:19,sat:19,goo:21,hud:20};
-async function useHudhud(key){toast('جاري تحميل خريطة هدهد…');
+async function useHudhud(key){if(!RafiqConfig.manualMapKeys)return toast('هدهد غير متاح في بيئة المعاينة');toast('جاري تحميل خريطة هدهد…');
   const url=`https://b.hudhud.sa/v1/maps/styles?variant=${matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}&lang=ar&api_key=${encodeURIComponent(key)}`;
   try{const r=await fetch(url);if(!r.ok)throw new Error(r.status===401||r.status===403?'key':'net');
     await glLibs();
@@ -112,7 +106,7 @@ async function useHudhud(key){toast('جاري تحميل خريطة هدهد…'
     LS.set('rafiq.hudhud',key);LS.set('rafiq.base','hud');hudKey=key;setBase('hud');document.body.dataset.base='hud';try{lastBox='';loadNames()}catch(e){}$('hudBox').hidden=true;toast('تم تشغيل خريطة هدهد');
   }catch(e){if(!Object.values(bases).some(f=>map.hasLayer(f())))showBase('topo');$('hudBox').hidden=false;toast(e.message==='key'?'مفتاح هدهد غير صحيح':'تعذّر تحميل خريطة هدهد')}}
 $('hudKey').value=hudKey;
-$('tHud').onclick=()=>{if(hudKey)useHudhud(hudKey);else{$('hudBox').hidden=false;$('hudKey').focus()}};
+$('tHud').onclick=()=>{if(!RafiqConfig.manualMapKeys)return toast('هدهد غير متاح في بيئة المعاينة');if(hudKey)useHudhud(hudKey);else{$('hudBox').hidden=false;$('hudKey').focus()}};
 $('bHud').onclick=()=>{const k=$('hudKey').value.trim();if(!k)return toast('الصق المفتاح أولاً');useHudhud(k)};
 for(const[k,id]of[['vec','tVec'],['gen','tGen'],['sat','tSat'],['topo','tTopo'],['ter','tTer']])$(id).onclick=()=>{$('hudBox').hidden=true;showBase(k)};
 $('tGoo').onclick=async()=>{$('hudBox').hidden=true;if(!gKey){$('lay').hidden=true;gEmbed('m');return}if(await useGoogle(gType))showBase('goo');else{$('gooBox').hidden=true;$('lay').hidden=true;toast('تعذّر تشغيل قوقل كخريطة أساسية، فتحتها لك كنافذة');gEmbed('m')}};
@@ -123,7 +117,7 @@ function gEmbed(t){gvT=t||gvT;const c=map.getCenter(),z=Math.min(21,Math.max(3,M
   $('gView').hidden=false;document.body.classList.add('gmode');$('gView').querySelectorAll('[data-gv]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.gv===gvT))}
 $('gBack').onclick=()=>{$('gView').hidden=true;document.body.classList.remove('gmode');$('gFrame').src='about:blank'};
 $('gView').querySelectorAll('[data-gv]').forEach(b=>b.onclick=()=>gEmbed(b.dataset.gv));
-$('bGoo').onclick=async()=>{const k=$('gooKey').value.trim();if(!k)return toast('الصق المفتاح أولاً');gKey=k;LS.set('rafiq.gkey',k);if(await useGoogle(gType))showBase('goo');else{gKey=GKEY;LS.set('rafiq.gkey','')}};
+$('bGoo').onclick=async()=>{if(!RafiqConfig.manualMapKeys)return toast('مفاتيح الخرائط غير متاحة في بيئة المعاينة');const k=$('gooKey').value.trim();if(!k)return toast('الصق المفتاح أولاً');gKey=k;LS.set('rafiq.mapsKey',k);if(await useGoogle(gType))showBase('goo');else{gKey=GKEY;LS.set('rafiq.mapsKey','')}};
 $('gSeg').querySelectorAll('button').forEach(b=>b.onclick=async()=>{if(await useGoogle(b.dataset.gt))showBase('goo')});
 $('fLay').onclick=()=>{$('lay').hidden=!$('lay').hidden};
 {if(!LS.get('rafiq.d2','')){LS.set('rafiq.d2','1');if(LS.get('rafiq.base','topo')==='topo')LS.set('rafiq.base','vec')}if(!LS.get('rafiq.d3','')){LS.set('rafiq.d3','1');if(LS.get('rafiq.base','vec')==='vec'&&gKey)LS.set('rafiq.base','goo')}const b=LS.get('rafiq.base','vec');if(b==='hud'&&hudKey)useHudhud(hudKey);else if(b==='goo'){showBase('vec');if(gKey)useGoogle(gType).then(ok=>ok&&showBase('goo'))}else showBase(bases[b]?b:'topo')}

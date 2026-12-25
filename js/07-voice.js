@@ -24,7 +24,7 @@ const ACTIONS={
   back_track:['أرجعك على نفس أثرك',()=>btStart()],
   heading_up:['الخريطة مع اتجاه سيرك',()=>{drv.hup=true;LS.set('rafiq.hup','1');hupApply()}],north_up:['الشمال فوق',()=>{drv.hup=false;LS.set('rafiq.hup','0');hupApply()}],
   my_location:['هذا موقعك',()=>{drv.follow=0;locate()}],zoom_in:['',()=>map.zoomIn()],zoom_out:['',()=>map.zoomOut()],
-  share_location:['بدأت مشاركة موقعك',()=>startShare()],walkie:['فتحت اللاسلكي',()=>{if(!wtOk())return 'nogroup';WT.open=true;WT.unread=0;wtPaint()}],
+  share_location:['فتحت مشاركة الرحلة',()=>openTripEntry()],walkie:['فتحت اللاسلكي',()=>{if(!wtOk())return 'nogroup';WT.open=true;WT.unread=0;wtPaint()}],
   speaker_on:['شغّلت سماعة اللاسلكي',()=>{if(!wtOk())return 'nogroup';wtSpk(true)}],speaker_off:['قفلت سماعة اللاسلكي',()=>{if(!wtOk())return 'nogroup';wtSpk(false)}],
   weather:['هذا الطقس',()=>setView('wx',true)],route_screen:['فتحت طريق ومسافة',()=>setView('measure',true)],offline_maps:['فتحت الخرائط بدون نت',()=>setView('offline',true)],
   clear_saved:['فتحت مسح المحفوظات',()=>{cleanOpen=true;setView('saved',true)}],clear_search:['مسحت سجل البحث',()=>qhClear()],

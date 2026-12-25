@@ -117,9 +117,12 @@ function plCoordInputs(ll){const fmt=PL.fmt,a=llParts(ll[0],fmt),b=llParts(ll[1]
 const invq={list:[],next:''};
 
 // ===== محلات Overture Maps (بيانات مفتوحة: ميتا ومايكروسوفت وFoursquare وغيرهم) مقسمة مربعات 0.1° =====
-const OVT={};const OVKL={fuel:'محطة وقود',fix:'صيانة سيارات',mosque:'مسجد',pharm:'صحة',food:'مطعم أو مقهى',shop:'تموين',bank:'بنك أو صراف',store:'محل'};
+const OVT=RafiqRuntime.createBatchCache({ttlMs:3600000,retryMs:30000,maxEntries:32,maxWeight:60000,weight:v=>v.length,batchSize:4,maxConcurrent:2,maxPending:128,load:keys=>Promise.all(keys.map(async k=>{
+  if(!/^-?\d+_-?\d+$/.test(k))return null;const[la,lo]=k.split('_').map(Number);if(Math.abs(la)>900||Math.abs(lo)>1800)return [];
+  const{status,data}=await RafiqRuntime.fetchJSON('data/ov/'+k+'.json');return status===404?[]:Array.isArray(data)?data:null
+}))});const OVKL={fuel:'محطة وقود',fix:'صيانة سيارات',mosque:'مسجد',pharm:'صحة',food:'مطعم أو مقهى',shop:'تموين',bank:'بنك أو صراف',store:'محل'};
 const OVC={restaurant:'مطعم','fast food restaurant':'وجبات سريعة',cafe:'مقهى','coffee shop':'مقهى',bakery:'مخبز',pharmacy:'صيدلية',hospital:'مستشفى',clinic:'عيادة',dentist:'أسنان',atm:'صراف آلي',bank:'بنك',supermarket:'سوبرماركت','grocery store':'بقالة','convenience store':'بقالة','gas station':'محطة وقود','car wash':'مغسلة سيارات','automotive repair':'صيانة سيارات','tire shop':'بنشر وإطارات',mosque:'مسجد','clothing store':'ملابس','mobile phone store':'جوالات','electronics store':'إلكترونيات','furniture store':'أثاث','hardware store':'أدوات','jewelry store':'مجوهرات',barber:'حلاق','beauty salon':'تجميل',laundry:'مغسلة ملابس','shopping mall':'مجمع تجاري','dessert shop':'حلويات','juice bar':'عصيرات','ice cream shop':'آيس كريم'};
-async function ovTile(k){if(k in OVT)return OVT[k];OVT[k]=fetch('data/ov/'+k+'.json').then(r=>r.ok?r.json():[]).catch(()=>[]);return OVT[k]=await OVT[k]}
+async function ovTile(k){return (await OVT.get([k]))[0]||[]}
 async function ovNear(me,kinds){try{const R=kinds.length===1?(PNEAR[kinds[0]].r||50000):25000,dl=Math.min(3,Math.ceil(R/11000)),la=Math.floor(me[0]*10),lo=Math.floor(me[1]*10),ks=[];
   for(let i=-dl;i<=dl;i++)for(let j=-dl;j<=dl;j++)ks.push((la+i)+'_'+(lo+j));const ts=await Promise.all(ks.map(ovTile)),out=[];
   for(const t of ts)for(const [a,b,n,k,c] of t){if(!kinds.includes(k))continue;const ll=[a,b],d=hav(me,ll);if(d>R)continue;out.push({ll,n,lab:OVC[c]||OVKL[k],k,d,b:brg(me,ll),src:'ov'})}
@@ -130,15 +133,15 @@ function ovSame(p,o){const d=hav(p.ll,o.ll);if(d<40&&p.k===o.k)return true;if(d>
 // ===== محلات قوقل (Google Places الرسمي عن طريق خادم رفيق؛ المفتاح ما يطلع للجوال) =====
 const GPK=new Set(['fuel','fix','mosque','food','pharm','bank','shop','store']),GPC=new Map();
 const GPP=new Map();
-async function gpNear(me,f){if(!GPK.has(f)||!navigator.onLine)return[];const key=f+':'+me[0].toFixed(3)+','+me[1].toFixed(3);
+async function gpNear(me,f){if(!AI_URL||!GPK.has(f)||!navigator.onLine)return[];const key=f+':'+me[0].toFixed(3)+','+me[1].toFixed(3);
   // طلب واحد بس لنفس المكان حتى لو انطلب مرتين بنفس اللحظة
   if(GPP.has(key)){await GPP.get(key);if(GPC.has(key))return GPC.get(key).map(p=>({...p,d:hav(me,p.ll),b:brg(me,p.ll)}));return[]}
   let rel;GPP.set(key,new Promise(r=>rel=r));try{return await gpFetch(me,f,key)}finally{rel();GPP.delete(key)}}
-async function gpFetch(me,f,key){
+async function gpFetch(me,f,key){if(!AI_URL)return [];
   // نفس الجلسة بس (شروط قوقل ما تسمح نخزّن نتائجهم)
   if(GPC.has(key))return GPC.get(key).map(p=>({...p,d:hav(me,p.ll),b:brg(me,p.ll)}));
   try{const ac=new AbortController(),t=setTimeout(()=>ac.abort(),8000);
-    const r=await fetch(AI_URL+'/places?lat='+me[0].toFixed(5)+'&lng='+me[1].toFixed(5)+'&k='+f+'&r='+Math.min(50000,PNEAR[f].r||50000),{signal:ac.signal});clearTimeout(t);
+    const r=await RafiqConfig.workerFetch('/places?lat='+me[0].toFixed(5)+'&lng='+me[1].toFixed(5)+'&k='+f+'&r='+Math.min(50000,PNEAR[f].r||50000),{signal:ac.signal});clearTimeout(t);
     if(!r.ok){const j=await r.json().catch(()=>({}));if(j.error==='daily'&&!gpNear.told){gpNear.told=1;toast('خلص حد قوقل لليوم، أعرض لك المصادر المفتوحة',4000)}return[]}
     const j=await r.json(),src=j.src==='tt'?'tt':'g',TTL={'petrol station':'محطة وقود','café/pub':'مقهى','cafe/pub':'مقهى','pharmacy':'صيدلية','hospital':'مستشفى','doctor':'عيادة','dentist':'أسنان','place of worship':'مسجد','bank':'بنك','cash dispenser':'صراف آلي','car wash':'مغسلة سيارات','repair facility':'صيانة سيارات'},lb=p=>src==='tt'?(TTL[String(p.t).toLowerCase()]||OVC[String(p.t).toLowerCase()]||OVKL[f]):(p.t||PNEAR[f].n),out=(j.places||[]).map(p=>({ll:[p.la,p.lo],n:p.n||lb(p),lab:lb(p)+(p.tmp?' · مغلق مؤقتاً':''),k:f,src,gid:p.id,ad:p.ad}));
     GPC.set(key,out);return out.map(p=>({...p,d:hav(me,p.ll),b:brg(me,p.ll)}))}catch(e){return[]}}

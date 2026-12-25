@@ -1,22 +1,75 @@
-// رفيق المشوار: يشغّل الصفحة والخرائط المحفوظة بدون إنترنت
-const APP='rafiq-app-v13',TILES='rafiq-tiles-v1';
-const PRE=['./','js/01-core.js','js/02-location.js','js/03-fuel-route.js','js/04-weather.js','js/05-drive.js','js/06-search-ai.js','js/07-voice.js','js/08-saved-barr.js','js/09-trip.js','js/10-compass-places.js','js/11-group.js','js/12-walkie.js','js/13-views.js','js/14-offline-gpx.js','js/15-settings-prayer.js','js/16-overlays.js','js/17-start.js','js/18-minimize.js','js/19-drag.js','js/20-menu.js','js/21-watch.js','js/22-map-credit.js','js/23-card-drag.js','js/24-quakes.js','js/25-shops-map.js','js/26-walkie-video.js','js/27-tour.js','js/28-clear-routes.js','js/29-near-marks.js','js/30-map-pick.js','js/31-keep.js','icon-192.png','icon-512.png','manifest.webmanifest','apple-touch-icon.png',
-  'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css',
-  'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js',
-  'https://cdn.jsdelivr.net/npm/mqtt@5.15.2/dist/mqtt.min.js'];
-self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(APP).then(c=>Promise.all(PRE.map(u=>c.add(u).catch(()=>{})))))});
-self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith('rafiq-app-')&&k!==APP).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
-const ASSET_HOSTS=['cdnjs.cloudflare.com','cdn.jsdelivr.net','fonts.googleapis.com','fonts.gstatic.com'];
-self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET')return;const u=new URL(r.url);
-  // صور الخريطة: المحفوظ أولاً، وإلا من الشبكة
+// Rafiq: coherent, version-specific application shell; explicit map cache is separate.
+importScripts('./app-release.js');
+const APP='rafiq-app-'+RAFIQ_RELEASE.id, TILES='rafiq-tiles-v1', ASSETS='rafiq-assets-v1';
+const scope=new URL(self.registration.scope);
+const absolute=p=>new URL(p,scope).href;
+const local=new Map(RAFIQ_RELEASE.local.map(x=>[absolute(x.url),x.sha256]));
+const remote=new Set(RAFIQ_RELEASE.remote);
+const versionedPaths=new Set([...local.keys()].filter(u=>/\.(js|css)$/.test(new URL(u).pathname)).map(u=>new URL(u).pathname));
+const ASSET_HOSTS=new Set(['cdnjs.cloudflare.com','cdn.jsdelivr.net','fonts.googleapis.com','fonts.gstatic.com']);
+const ASSET_TYPES=new Set(['script','style','font','image']);
+const ASSET_MAX=96;
+const hex=b=>Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,'0')).join('');
+async function verifiedResponse(url){
+  const hash=local.get(url);
+  const res=await fetch(url,{cache:'no-store',credentials:hash?'same-origin':'omit',mode:hash?'same-origin':'cors',redirect:'error'});
+  if(!res.ok||res.type==='opaque')throw new Error('asset unavailable');
+  if(hash){
+    const actual=hex(await crypto.subtle.digest('SHA-256',await res.clone().arrayBuffer()));
+    if(actual!==hash)throw new Error('asset version mismatch');
+  }
+  return res;
+}
+async function installShell(){
+  const cache=await caches.open(APP);
+  try{
+    // Wait for all in-flight cache writes before cleaning up a failed installation.
+    const urls=[...local.keys(),...remote];
+    for(let i=0;i<urls.length;i+=6){
+      const batch=await Promise.allSettled(urls.slice(i,i+6).map(async url=>cache.put(url,await verifiedResponse(url))));
+      if(batch.some(x=>x.status==='rejected'))throw new Error('incomplete app shell');
+    }
+  }catch(e){await caches.delete(APP);throw e}
+}
+// Do not force activation or reload: a trip may still be open in an old controlled tab.
+self.addEventListener('install',e=>e.waitUntil(installShell()));
+self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('rafiq-app-')&&k!==APP).map(k=>caches.delete(k))))));
+const aliases=new Map([[scope.pathname,absolute('index.html')],[new URL('i/',scope).pathname,absolute('i/index.html')]]);
+const navPaths=new Map([...local.keys()].filter(u=>new URL(u).pathname.endsWith('.html')).map(u=>[new URL(u).pathname,u]));
+function unavailable(navigate){
+  return navigate?new Response('<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>رفيق المشوار</title><body><main style="font:18px sans-serif;padding:24px"><h1>التطبيق غير متاح دون اتصال</h1><p>اتصل بالإنترنت لإكمال تحميل هذا الإصدار، ثم افتح التطبيق من جديد.</p></main></body></html>',{status:503,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}}):new Response('',{status:503,headers:{'Cache-Control':'no-store'}});
+}
+async function shellResponse(key,navigate){
+  let cache;
+  try{cache=await caches.open(APP);const cached=await cache.match(key);if(cached)return cached}catch(_){}
+  // If the browser evicted a file, recover only the precise verified bytes.
+  try{const res=await verifiedResponse(key);try{await cache?.put(key,res.clone())}catch(_){}return res}catch(_){return unavailable(navigate)}
+}
+async function optionalAsset(req){
+  let cache;try{cache=await caches.open(ASSETS);const cached=await cache.match(req);if(cached)return cached}catch(_){}
+  const res=await fetch(req);
+  if(cache&&(res.ok||res.type==='opaque')){
+    try{
+      await cache.put(req,res.clone());
+      const keys=await cache.keys();
+      for(const key of keys.slice(0,Math.max(0,keys.length-ASSET_MAX)))await cache.delete(key);
+    }catch(_){} // Optional assets must not break online functionality when storage is full.
+  }
+  return res;
+}
+self.addEventListener('fetch',e=>{
+  const r=e.request;if(r.method!=='GET')return;const u=new URL(r.url),mine=u.origin===scope.origin;
+  // Only explicit map downloads populate TILES; online viewing never silently fills storage.
   if(u.hostname==='server.arcgisonline.com'&&u.pathname.includes('/tile/')){
-    e.respondWith(caches.open(TILES).then(c=>c.match(r.url)).then(m=>m||fetch(r)));return}
-  const mine=u.origin===self.location.origin&&(u.pathname==='/'||u.pathname==='/index.html'||/\.(png|ico|webmanifest)$/.test(u.pathname)||/^\/js\/[\w.-]+\.js$/.test(u.pathname));
-  if(!mine&&!ASSET_HOSTS.includes(u.hostname))return;
-  // الصفحة والمكتبات: من الشبكة إذا فيه نت (عشان التحديثات)، ومن المحفوظ إذا ما فيه
-  // no-cache: نتحقق من الخادم كل مرة عشان التحديثات تنزل على طول
-  e.respondWith((mine?fetch(r.url,{cache:'no-cache',credentials:'same-origin'}):fetch(r)).then(res=>{if(res&&(res.ok||res.type==='opaque')){const cp=res.clone();caches.open(APP).then(c=>c.put(mine&&u.pathname==='/index.html'?'./':r,cp))}return res})
-    .catch(()=>caches.open(APP).then(c=>c.match(r,{ignoreSearch:mine}).then(m=>m||(mine&&r.mode==='navigate'?c.match('./'):null))).then(m=>m||Response.error())))});
+    e.respondWith(caches.open(TILES).then(c=>c.match(r.url)).catch(()=>null).then(m=>m||fetch(r)));return;
+  }
+  const nav=r.mode==='navigate'&&mine?(aliases.get(u.pathname)||navPaths.get(u.pathname)):null;
+  if(nav){e.respondWith(shellResponse(nav,true));return}
+  if(local.has(u.href)||remote.has(u.href)){e.respondWith(shellResponse(u.href,false));return}
+  // Exact version URLs only; never serve newer script or style bytes under an older version query.
+  if(mine&&versionedPaths.has(u.pathname)){e.respondWith(Promise.resolve(unavailable(false)));return}
+  if(!mine&&ASSET_HOSTS.has(u.hostname)&&ASSET_TYPES.has(r.destination))e.respondWith(optionalAsset(r));
+});
 
 // إشعارات «مجموعتي»: دعوة الطلعة توصل حتى لو التطبيق مقفول، وضغطها يفتح رابط الرحلة
 self.addEventListener('push',e=>{let d={};try{d=e.data?e.data.json():{}}catch(_){d={b:e.data?e.data.text():''}}

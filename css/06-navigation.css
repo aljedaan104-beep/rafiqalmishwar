@@ -1,0 +1,175 @@
+/* Rafiq phase 06: a map-first action dock and a compact, grouped tools panel.
+   All selectors are scoped to new navigation/UI classes; existing map controls remain intact. */
+body.tabsOn[data-view="home"]:not(.driving):not(.gmode) {
+  --tb: calc(114px + env(safe-area-inset-bottom));
+}
+body.tabsOn #tabs {
+  flex-direction: column;
+  gap: 0;
+  background: #101b35;
+  color: #e8edf6;
+}
+body.tabsOn #tabs .rf-tabs {
+  display: flex;
+  flex: 1 0 61px;
+  min-height: 61px;
+  align-items: stretch;
+}
+body.tabsOn #tabs .rf-quick {
+  display: none;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 6px;
+  height: 52px;
+  padding: 4px 6px 3px;
+  border-bottom: 1px solid #304160;
+}
+body.tabsOn[data-view="home"]:not(.driving):not(.gmode) #tabs .rf-quick { display:grid; }
+body.tabsOn #tabs .rf-quick button {
+  flex-direction: row;
+  justify-content: center;
+  gap: 5px;
+  min-height: 44px;
+  border: 1px solid #42516b;
+  border-radius: 12px;
+  padding: 4px 5px;
+  background: #25334e;
+  color: #f6f8fc;
+  font: 700 12px/1.15 Tajawal,system-ui,sans-serif;
+  text-align: center;
+}
+body.tabsOn #tabs .rf-quick button:first-child {
+  color: #1d2635;
+  background: #eac875;
+  border-color: #eac875;
+}
+body.tabsOn #tabs .rf-quick button:disabled { opacity:.65; cursor:wait; }
+body.tabsOn #tabs .rf-quick button span {
+  padding: 0;
+  flex: none;
+  display: flex;
+  background:none;
+}
+body.tabsOn #tabs .rf-quick button span .i { width:18px;height:18px; }
+body.tabsOn #tabs .rf-tabs button {
+  min-height: 60px;
+  padding: 4px 2px;
+  gap: 3px;
+  color: #c0cada;
+}
+body.tabsOn #tabs .rf-tabs button span {
+  padding: 4px 12px;
+  border-radius: 12px;
+  display:grid;
+  place-items:center;
+  min-height:28px;
+}
+body.tabsOn #tabs .rf-tabs button span .i { width:21px;height:21px; }
+body.tabsOn #tabs .rf-tabs button.on {color:#f1d38e;}
+body.tabsOn #tabs .rf-tabs button.on span {background:#3d4351;}
+body.tabsOn #tabs button:focus-visible {outline:2px solid #f7d992;outline-offset:-3px;}
+@media(min-width:900px){
+  body.tabsOn #tabs {width:min(620px,calc(100vw - 28px));}
+  body.tabsOn #tabs .rf-quick button {font-size:14px;}
+}
+/* The panel is bounded by menuLayout; stronger than earlier home-card shortcuts. */
+html body.hmOn.hmOpen[data-view="home"]:not(.driving) #card {
+  box-sizing:border-box;
+  width:var(--hw,min(352px,calc(100vw - 16px)))!important;
+  max-width:var(--hw,min(352px,calc(100vw - 16px)))!important;
+  max-height:var(--hh,65dvh)!important;
+  min-height:0!important;
+  padding:12px!important;
+  border-radius:20px!important;
+  overflow-y:auto!important;
+  overflow-x:hidden!important;
+  touch-action:pan-y!important;
+  background:var(--rf-surface,#fff)!important;
+}
+body.hmOn.hmOpen[data-view="home"] #card #cMore,
+body.hmOn.hmOpen[data-view="home"] #card::before {display:none!important;}
+.rf-menu{
+  --rf-surface: #fff;
+  --rf-text:#1a263b;
+  --rf-muted:#546378;
+  --rf-soft:#f3f5f8;
+  --rf-line:#dfe5ed;
+  --rf-navy:#14233e;
+  --rf-gold:#eac875;
+  color:var(--rf-text);
+  display:grid;
+  gap:12px!important;
+}
+.rf-menu .rf-menu-head {
+  display:grid;
+  grid-template-columns:36px minmax(0,1fr) 44px;
+  align-items:center;
+  gap:9px;
+}
+.rf-menu .rf-menu-head img{border-radius:10px;background:#12223e;}
+.rf-menu .rf-menu-head h2{font:700 17px/1.4 "Readex Pro",Tajawal,sans-serif;margin:0;color:var(--rf-text);}
+.rf-menu .rf-menu-head p{font-size:12px;line-height:1.4;margin:0;color:var(--rf-muted);overflow-wrap:anywhere;}
+.rf-menu .rf-menu-head button {width:44px;height:44px;}
+.rf-menu .rf-main-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.rf-menu button.rf-primary{
+  border:1px solid var(--rf-navy);
+  background:var(--rf-navy);
+  color:#fff;
+  border-radius:16px;
+  min-height:86px;
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  text-align:start;
+  gap:5px;
+  padding:11px;
+  cursor:pointer;
+}
+.rf-menu button.rf-primary>span:first-child{color:var(--rf-gold);display:flex;}
+.rf-menu button.rf-primary.rf-primary-alt {background:#f6ecd0;color:#332712;border-color:#ead9ad;}
+.rf-menu button.rf-primary.rf-primary-alt>span:first-child{color:#705218;}
+.rf-menu button.rf-primary b,.rf-menu button.rf-tool b{display:block;font-size:14px;line-height:1.4;overflow-wrap:anywhere;}
+.rf-menu button.rf-primary small{display:block;font-size:11.5px;line-height:1.4;color:#d7dfe9;font-weight:500;}
+.rf-menu button.rf-primary-alt small{color:#5b492c;}
+.rf-menu .rf-group{display:grid;gap:6px;}
+.rf-menu .rf-group h3{font:700 13px/1.4 "Readex Pro",Tajawal,sans-serif;color:var(--rf-muted);margin:0 2px;}
+.rf-menu .rf-tools{display:grid;grid-template-columns:1fr 1fr;gap:6px;}
+.rf-menu button.rf-tool{
+  display:flex;align-items:center;gap:7px;min-height:58px;padding:8px;
+  border:1px solid var(--rf-line);background:var(--rf-soft);color:var(--rf-text);
+  border-radius:12px;text-align:start;cursor:pointer;
+}
+.rf-menu .rf-tool-icon{display:grid;place-items:center;flex:none;width:28px;height:28px;border-radius:9px;background:#e7ecf4;color:#263957;}
+.rf-menu .rf-tool-icon .i{width:17px;height:17px;}
+.rf-menu button.rf-tool small{display:block;color:var(--rf-muted);font-size:11px;line-height:1.35;font-weight:500;}
+.rf-menu .rf-resume,.rf-menu .rf-current-route{display:flex;align-items:center;gap:6px;padding:8px;border:1px solid var(--rf-line);border-radius:12px;background:var(--rf-soft);}
+.rf-menu .rf-resume .btn,.rf-menu .rf-current-route>div{flex:1;min-width:0;overflow-wrap:anywhere;}
+.rf-menu .rf-current-route small{display:block;color:var(--rf-muted);font-size:11px;}
+.rf-menu .rf-current-route b{display:block;font-size:13px;}
+.rf-menu .rf-resume .ib,.rf-menu .rf-current-route .ib{flex:none;width:44px;height:44px;}
+.rf-menu .rf-credit{display:flex;justify-content:center;align-items:center;gap:6px;padding:7px;color:var(--rf-muted);font-size:12px;text-decoration:none;border-top:1px solid var(--rf-line);}
+.rf-menu .rf-credit img{object-fit:contain;}
+.rf-menu :is(button,a):focus-visible{outline:3px solid #967123;outline-offset:2px;}
+@media(hover:hover){.rf-menu .rf-tool:hover{border-color:#be9c55}.rf-menu .rf-primary:hover{filter:brightness(1.08)}}
+/* Labels are visible, not just placeholders. Keep advanced route input compact. */
+body #card .ftr .rf-end-label{flex:none;width:30px;min-height:30px;display:grid;place-items:center;border-radius:9px;color:#fff;font-size:12px;font-weight:700;}
+body #card .rf-end-label.pa{background:#157567;}
+body #card .rf-end-label.pb{background:#aa4929;}
+body #card details.rf-route-advanced{display:block;margin:4px 0;border:1px solid var(--line);border-radius:13px;padding:0 10px 8px;}
+body #card details.rf-route-advanced:not([open]){padding-bottom:0;}
+body #card details.rf-route-advanced summary{min-height:44px;display:list-item;color:var(--ink);padding-block:9px;font-size:14px;}
+body #card details.rf-route-advanced label{display:block;margin-bottom:4px;}
+body #card details.rf-route-advanced #rDraw{width:100%;margin-top:6px;}
+/* Night-mode tokens are explicit; red filter and driving UI are unchanged. */
+html body.drvnight.hmOn.hmOpen[data-view="home"]:not(.driving) #card {--rf-surface:#172239;}
+body.drvnight .rf-menu{--rf-surface:#172239;--rf-text:#f4f6fa;--rf-muted:#b7c4d9;--rf-soft:#23314a;--rf-line:#40506a;--rf-navy:#293f60;}
+body.drvnight .rf-menu .rf-tool-icon{background:#3c4d66;color:#f1d38e;}
+body.drvnight .rf-menu .rf-menu-head button{background:#364762;color:#fff;}
+@media(max-width:340px){
+  body.tabsOn #tabs .rf-quick button{font-size:11px;gap:3px;}
+  body.tabsOn #tabs .rf-quick button span .i{width:16px;height:16px;}
+  body.tabsOn #tabs .rf-tabs button span{padding-inline:8px;}
+  .rf-menu button.rf-tool{gap:5px;padding:6px;}
+  .rf-menu .rf-tool-icon{width:24px;height:24px;}
+}
+@media(prefers-reduced-motion:reduce){.rf-menu *,#tabs *{transition:none!important;animation:none!important;}}
+.rf-menu .rf-confirm{background:#b4232d!important;color:#fff!important;}

@@ -1,6 +1,6 @@
 // رفيق المشوار: الرحلة المباشرة ودعوة الربع
 // ================= الرحلة المباشرة =================
-const BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'];
+const BROKERS=RafiqConfig.brokers;
 const COLORS=['#ff7a3d','#0fb38f','#3d8bff','#e0a91b','#d35bd0','#5fb836','#ff4f6d','#18b6d6'];
 const te=new TextEncoder(),td=new TextDecoder();
 const b64u=b=>btoa(String.fromCharCode(...b)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
@@ -15,7 +15,9 @@ const myColor=COLORS[[...myId].reduce((s,c)=>s+c.charCodeAt(0),0)%COLORS.length]
 const live={room:null,keyStr:null,lk:null,gk:null,gkStr:null,ep:0,fp:'',opub:null,opubJ:null,oid:'',me:null,meJ:null,priv:null,
   state:'none',roster:new Map(),reqs:new Map(),rej:new Set(),inv:new Map(),ic:'',raw:new Map(),grantRaw:null,
   cli:null,status:'off',members:new Map(),joined:false,owner:false,title:'',by:'',sending:true,sos:false,lastSent:0,lastSentPos:null,dest:null,destMk:null,picking:false,wake:null,keepAwake:false,pend:{},pois:new Map(),pickPoi:false};
-const base=()=>'rafiq/v3/'+live.room;
+let roomEpoch=0; // invalidates work started by a previous room
+const roomBase=room=>RafiqConfig.topicRoot+'/v3/'+room;
+const base=()=>roomBase(live.room);
 async function aesE(k,o){const iv=crypto.getRandomValues(new Uint8Array(12));const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},k,te.encode(JSON.stringify(o))));const out=new Uint8Array(12+ct.length);out.set(iv);out.set(ct,12);return b64u(out)}
 async function aesD(k,s){const b=ub64(s);return JSON.parse(td.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},k,b.slice(12))))}
 const impAes=raw=>crypto.subtle.importKey('raw',typeof raw==='string'?ub64(raw):raw,'AES-GCM',false,['encrypt','decrypt']);

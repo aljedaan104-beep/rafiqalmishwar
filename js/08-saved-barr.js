@@ -1,8 +1,8 @@
 // رفيق المشوار: المحفوظات، المسطرة، البر، المشاركة، إضافة للشاشة الرئيسية
 // ================= المحفوظات =================
 const KEY='rafiq.routes.v1';
-const loadR=()=>LSj(KEY,[]);
-const storeR=a=>LS.set(KEY,JSON.stringify(a))||(toast('المتصفح منع الحفظ'),false);
+const loadR=()=>RafiqData.readSaved(LSj(KEY,[]));
+const storeR=a=>{if(!Array.isArray(a)||a.length>RafiqData.LIMIT.saved){toast('المحفوظات ممتلئة. احذف ما لا تحتاجه أولاً');return false}if(a.length){let raw;try{raw=JSON.parse(LS.get(KEY,'[]'))}catch(_){}if((!Array.isArray(raw)||RafiqData.readSaved(raw).length!==raw.length)&&!confirm('توجد بيانات قديمة غير صالحة في المحفوظات. حفظ هذا التغيير سيستبعدها؛ هل تتابع؟'))return false}return LS.set(KEY,JSON.stringify(a))||(toast('المتصفح منع الحفظ'),false)};
 let shownTrack=null;
 function thin(p,max){if(p.length<=max)return p;const step=p.length/max,out=[];for(let i=0;i<max;i++)out.push(p[Math.floor(i*step)]);out.push(p[p.length-1]);return out}
 
@@ -78,8 +78,8 @@ function showSavedTrack(r){if(shownTrack)map.removeLayer(shownTrack);
 
 // ================= المشاركة =================
 const code=()=>'RM1:'+btoa(unescape(encodeURIComponent(JSON.stringify({n:mname,m:mode,p:pts.map(p=>[+p[0].toFixed(5),+p[1].toFixed(5)])}))));
-function gmaps(p){const f=x=>x[0].toFixed(5)+','+x[1].toFixed(5);const mid=p.slice(1,-1).slice(0,9).map(f).join('|');return'https://www.google.com/maps/dir/?api=1&origin='+f(p[0])+'&destination='+f(p[p.length-1])+(mid?'&waypoints='+encodeURIComponent(mid):'')+'&travelmode=walking'}
-const routeMsg=()=>{const d=cur.dist||cur.line;return`«${mname||'مشوار'}»\n${mnote?'📝 '+mnote+'\n':''}المسافة: ${fmtD(d)} · تقريباً ${mode==='car'?fmtT(cur.dur||d/13.9)+' بالسيارة':mode==='bar'?(cur.dur?fmtT(cur.dur):'—')+' بالسيارة (طريق بري)':fmtT(d/WALK)+' مشي'}\n\nافتح المسار في خرائط Google:\n${gmaps(pts)}\n\nرمز المسار لرفيق المشوار:\n${code()}`};
+function gmaps(p){const f=x=>x[0].toFixed(5)+','+x[1].toFixed(5);const mid=p.slice(1,-1).slice(0,9).map(f).join('|');return'https://www.google.com/maps/dir/?api=1&origin='+f(p[0])+'&destination='+f(p[p.length-1])+(mid?'&waypoints='+encodeURIComponent(mid):'')+'&travelmode='+(mode==='car'||mode==='bar'?'driving':'walking')}
+const routeMsg=()=>{const d=cur.dist||cur.line;return`«${mname||'مشوار'}»\n${mnote?'📝 '+mnote+'\n':''}المسافة: ${fmtD(d)} · تقريباً ${mode==='car'?fmtT(cur.dur||d/13.9)+' بالسيارة':mode==='bar'?(cur.dur?fmtT(cur.dur):'—')+' بالسيارة (طريق بري)':fmtT(d/WALK)+' مشي'}\n\nافتح اتجاهات تقريبية في خرائط Google (قد تختلف عن المسار المختار وتتضمن حتى 9 نقاط مرور):\n${gmaps(pts)}\n\nرمز المسار لرفيق المشوار:\n${pts.length<=RafiqData.LIMIT.route?code():'المسار كبير؛ شارك ملف GPX من خيارات المسار بدلاً من الرمز.'}`};
 async function copy(t){try{await navigator.clipboard.writeText(t);toast('تم النسخ')}catch(e){prompt2(t)}}
 function prompt2(t){const ta=document.createElement('textarea');ta.className='in';ta.value=t;ta.readOnly=true;$('cv').prepend(ta);ta.select();toast('انسخ النص من الخانة')}
 // ===== إضافة التطبيق للشاشة الرئيسية =====
@@ -102,12 +102,15 @@ $('instX').onclick=()=>{$('instModal').hidden=true};$('instModal').onclick=e=>{i
 // الرابط المختصر rafiqalmishwar.com/i يفتح التطبيق ويعرض خطوات الإضافة مباشرة
 if(/^#install$/.test(location.hash)||/[?&]install\b/.test(location.search)){try{history.replaceState(null,'',location.pathname)}catch(e){}setTimeout(openInstall,900)}
 // مشاركة رابط التطبيق مع رسالة جاهزة (واتساب والقروبات)
-const APP_URL='https://rafiqalmishwar.com/i';
+const APP_URL=location.origin+'/i/';
 const APP_MSG='جرّب «رفيق المشوار»: الطرق والزحمة والطقس وكاميرات ساهر، ورحلات البر مع الربع، كله في تطبيق واحد ومجاني. افتح الرابط ويضيفه لشاشة جوالك بضغطتين 👇';
 async function shareApp(){if(navigator.share){try{await navigator.share({title:'رفيق المشوار',text:APP_MSG,url:APP_URL});return}catch(e){if(e.name==='AbortError')return}}
   copy(APP_MSG+'\n'+APP_URL);toast('نسخت رابط التطبيق مع رسالة جاهزة، الصقها في القروب')}
 async function shareText(title,t){if(navigator.share){try{await navigator.share({title,text:t});return true}catch(e){if(e.name==='AbortError')return false}}copy(t);return true}
 function openWhatsApp(text){if(isPhone)location.href='whatsapp://send?text='+encodeURIComponent(text);else{const w=window.open('https://wa.me/?text='+encodeURIComponent(text),'_blank','noopener');if(!w)copy(text)}}
-function importCode(s){const m=String(s).match(/RM1:[A-Za-z0-9+/=]+/);if(!m)return false;
-  try{const o=JSON.parse(decodeURIComponent(escape(atob(m[0].slice(4)))));if(!Array.isArray(o.p))throw 0;pts=o.p.map(p=>[+p[0],+p[1]]).filter(p=>isFinite(p[0])&&isFinite(p[1]));mname=String(o.n||'مسار مشارَك').slice(0,60);mode=o.m==='line'?'line':o.m==='car'?'car':'walk';setView('measure',false);update();if(pts.length)map.fitBounds(L.latLngBounds(pts).pad(.3));return true}catch(e){return false}}
-
+function importCode(s,{hash=false}={}){const result=hash?RafiqData.routeHash(s):RafiqData.routeCode(s);
+  if(!result.ok){toast(result.error==='size'?'رمز المسار كبير جداً':result.error==='route'?'المسار غير صالح: تحقق من الإحداثيات وعدد النقاط':'رمز المسار غير صحيح');return false}
+  if(drv.on){toast('أوقف وضع القيادة قبل فتح مسار جديد');return false}
+  if(pts.length&&!confirm('فتح هذا المسار يستبدل المسار الحالي. احفظ مسارك أولاً إن كنت تحتاجه. هل تتابع؟'))return false;
+  const r=result.route;pts=r.points;mname=r.name;mnote='';LS.del('rafiq.mnote');ends={a:null,b:null};pendB=null;wantSel=0;mode=r.mode;
+  setView('measure',false);setMode(r.mode);map.fitBounds(L.latLngBounds(pts).pad(.3));toast('فتحت المسار «'+r.name+'»');return true}

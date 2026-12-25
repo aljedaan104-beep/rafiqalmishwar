@@ -1,6 +1,6 @@
 // تحريك زر المايك وشريط «رفيق» المصغّر: اسحبه بإصبعك لأي مكان، ويتذكر مكانه
 (function(){
-  const clampTo=(el,x,y)=>{const r=el.getBoundingClientRect(),W=innerWidth,H=innerHeight;return[Math.max(6,Math.min(W-r.width-6,x)),Math.max(6,Math.min(H-r.height-6,y))]};
+  const clampTo=(el,x,y)=>{const r=el.getBoundingClientRect(),W=innerWidth,H=document.body.classList.contains('tabsOn')&&!document.body.classList.contains('driving')&&!document.body.classList.contains('gmode')?Math.min(innerHeight,document.body.getBoundingClientRect().bottom):innerHeight;return[Math.max(6,Math.min(W-r.width-6,x)),Math.max(6,Math.min(H-r.height-6,y))]};
   const put=(el,x,y)=>{const st=el.style;st.setProperty('left',x+'px','important');st.setProperty('top',y+'px','important');st.setProperty('right','auto','important');st.setProperty('bottom','auto','important');st.setProperty('transform','none','important')};
   const clr=el=>['left','top','right','bottom','transform'].forEach(p=>el.style.removeProperty(p));
   function load(el,key,when){if(when&&!when()){if(el.style.getPropertyValue('top'))clr(el);return}let v=null;try{v=JSON.parse(localStorage.getItem(key)||'null')}catch(e){}if(!v||el.offsetParent===null&&getComputedStyle(el).position!=='fixed')return;

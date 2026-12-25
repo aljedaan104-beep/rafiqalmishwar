@@ -18,8 +18,9 @@ const TSTEPS=[
  {say:'ومن زر الطبقات تغيّر شكل الخريطة. وتضيف طبقات مثل الزلازل والبراكين.',pre:()=>{setView('home');map.setView(TR.save.c,13,{animate:false})},to:'#fLay'},
  {say:'هذه آخر الزلازل في المنطقة، والبراكين في المملكة. وينبهك التطبيق إذا وقع زلزال قوي بالقرب منك.',pre:()=>{$('lay').hidden=true;OV.quake=true;OV.volc=true;ovApply();map.setView([24.5,43],5,{animate:false})},after:2500},
  {say:'اضغط وقت الصلاة، لتظهر لك الأوقات كاملة. ومعها منبه للصلاة، أو لأي موعد.',pre:()=>{OV.quake=TR.save.quake;OV.volc=TR.save.volc;ovApply();map.setView(TR.save.c,14,{animate:false})},to:'#mPr',after:1500},
- {say:'ومن القائمة تبدأ رحلة مع أصدقائك. وتفتح مجموعتك والإعدادات.',pre:()=>setView('home'),to:'#hamb',after:900},
- {say:'في مجموعتي تضيف أصدقاءك مرة واحدة، ثم تدعوهم لأي رحلة بضغطة. وفي الرحلة ترون مواقع بعضكم، وتتحدثون باللاسلكي.',to:'#hGrp'},
+ {say:'في الشريط أسفل الخريطة يمكنك تخطيط طريقك، وفتح الرحلة الجماعية، أو حفظ الخرائط قبل الطلعة.',pre:()=>setView('home'),to:'#tabs [data-quick="route"]',tap:false,after:900},
+ {say:'ومن هذه القائمة تفتح أدوات المشوار ومجموعتك والإعدادات.',to:'#hamb',after:900},
+ {say:'في مجموعتي تضيف أصدقاءك مرة واحدة، ثم تدعوهم لأي رحلة بضغطة. وفي الرحلة ترون مواقع بعضكم، وتتحدثون باللاسلكي.',pre:()=>$('hGrp')?.scrollIntoView({block:'center'}),to:'#hGrp'},
  {say:'ووضع القيادة يعرض سرعتك، وينبهك عند كاميرات ساهر. ويستقبل أوامرك بالصوت.',pre:()=>setView('home'),to:'#fDrive',after:1500},
  {say:'انتهت الجولة. التطبيق الآن بين يديك. وتجد الجولة في القائمة متى شئت.',pre:()=>{try{if(drv.on)stopDrive()}catch(e){}setView('home');map.setView(TR.save.c,14,{animate:false})}}
 ];

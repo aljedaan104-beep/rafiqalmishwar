@@ -94,21 +94,31 @@ function wtUI(){if($('wtFab'))return;
   const pt=$('wtPtt');pt.addEventListener('pointerdown',e=>{e.preventDefault();try{pt.setPointerCapture(e.pointerId)}catch(_){}wtStart()});
   ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>pt.addEventListener(ev,()=>wtStop()));pt.addEventListener('contextmenu',e=>e.preventDefault());
   let was=false;setInterval(()=>{const ok=wtOk();if(ok!==was){was=ok;if(!ok){WT.mic=false;WT.spk=false;WT.log.forEach(x=>{if(x.url)URL.revokeObjectURL(x.url)});WT.log=[];if(window.wvClose)wvClose();WT.q=[];WT.unread=0;if(WT.rec)wtStop()}wtPaint()}},1000)}
-async function connect(){if(live.cli)return;setStatus('wait');
-  try{if(!window.mqtt)await loadJS('https://cdn.jsdelivr.net/npm/mqtt@5.15.2/dist/mqtt.min.js')}catch(e){toast('تعذّر تحميل خدمة الرحلة، تأكد من الإنترنت');setStatus('off');setTimeout(()=>{if(live.room&&!live.cli)connect()},15000);return}
-  const M=window.mqtt.connect?window.mqtt:window.mqtt.default;const room=live.room;
-  for(let i=0;i<BROKERS.length;i++){
-    const ok=await new Promise(res=>{
-      const cli=M.connect(BROKERS[i],{clientId:'rafiq_'+myId+'_'+rnd(4),clean:true,keepalive:30,reconnectPeriod:4000,connectTimeout:9000});
-      let done=false;const fail=()=>{if(done)return;done=true;try{cli.end(true)}catch(e){}res(false)};
-      const tm=setTimeout(fail,10000);
-      cli.on('connect',()=>{if(live.room!==room){try{cli.end(true)}catch(e){}return}
-        if(!done){done=true;clearTimeout(tm);live.cli=cli;res(true)}
-        setStatus('on');cli.subscribe(base()+'/#',{qos:1});flushPend();maybeSend(true);heal()});
-      cli.on('message',onMsg);cli.on('reconnect',()=>{if(live.cli===cli)setStatus('wait')});cli.on('offline',()=>{if(live.cli===cli)setStatus('off')});
-      cli.on('error',()=>{if(!done)fail()})});
-    if(ok)return;if(live.room!==room)return}
-  setStatus('off');toast('ما قدرت أتصل بخدمة الرحلة، بحاول مرة ثانية بعد شوي');setTimeout(()=>{if(live.room===room&&!live.cli)connect()},15000)}
+let connectJob=null,connectRetry=0,cancelConnectAttempt=null;
+function connect(){if(!BROKERS.length)return Promise.resolve(false);if(!live.room||live.cli)return Promise.resolve(false);const room=live.room,epoch=roomEpoch;
+  if(connectJob&&connectJob.epoch===epoch)return connectJob.promise;
+  const active=()=>live.room===room&&roomEpoch===epoch,job={epoch};connectJob=job;
+  const retry=()=>{if(!active())return;clearTimeout(connectRetry);connectRetry=setTimeout(()=>{if(active()&&!live.cli)connect()},15000)};
+  job.promise=(async()=>{
+    setStatus('wait');try{if(!window.mqtt){let timer;try{await Promise.race([loadJS('https://cdn.jsdelivr.net/npm/mqtt@5.15.2/dist/mqtt.min.js'),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('timeout')),12000)})])}finally{clearTimeout(timer)}}}catch(_){if(active()){toast('تعذّر تحميل خدمة الرحلة، تأكد من الإنترنت');setStatus('off');retry()}return false}
+    if(!active())return false;const M=window.mqtt.connect?window.mqtt:window.mqtt.default;
+    for(const broker of BROKERS){if(!active())return false;
+      const ok=await new Promise(res=>{
+        let cli,done=false,tm=0;
+        const fail=()=>{if(done)return;done=true;clearTimeout(tm);if(cancelConnectAttempt===fail)cancelConnectAttempt=null;try{cli?.end(true)}catch(_){}res(false)};
+        try{cli=M.connect(broker,{clientId:'rafiq_'+myId+'_'+rnd(4),clean:true,keepalive:30,reconnectPeriod:4000,connectTimeout:9000})}catch(_){fail();return}
+        cancelConnectAttempt=fail;tm=setTimeout(fail,10000);
+        cli.on('connect',()=>{if(!active()||done&&live.cli!==cli){try{cli.end(true)}catch(_){}if(!done)fail();return}
+          if(!done){done=true;clearTimeout(tm);if(cancelConnectAttempt===fail)cancelConnectAttempt=null;live.cli=cli;res(true)}
+          setStatus('on');cli.subscribe(roomBase(room)+'/#',{qos:1});flushPend();maybeSend(true);heal()});
+        cli.on('message',(t,b)=>{if(active()&&live.cli===cli)onMsg(t,b)});
+        cli.on('reconnect',()=>{if(active()&&live.cli===cli)setStatus('wait')});cli.on('offline',()=>{if(active()&&live.cli===cli)setStatus('off')});
+        cli.on('error',()=>{if(!done)fail()})});
+      if(ok)return true}
+    if(active()){setStatus('off');toast('ما قدرت أتصل بخدمة الرحلة، بحاول مرة ثانية بعد شوي');retry()}return false
+  })().catch(()=>{if(active()){setStatus('off');retry()}return false}).finally(()=>{if(connectJob===job)connectJob=null});
+  return job.promise
+}
 
 // إصلاح ذاتي: كل ما رجع الاتصال (خصوصاً بعد ما يرجع الجوال من الواتساب وسوكت الاتصال ميت)
 // صاحب الرحلة يعيد نشر معلومات الرحلة والموافقات، واللي طلبه معلّق يعيد إرسال طلبه. كلها رسائل محفوظة فما يصير تكرار
@@ -125,67 +135,91 @@ async function maybeSend(force){
   if(!live.joined||live.state!=='member'||!live.cli||!live.cli.connected||!myPos||!live.gk||!live.sending)return;
   const now=Date.now(),moved=live.lastSentPos?hav(live.lastSentPos,myPos):Infinity;
   if(!force&&now-live.lastSent<20000&&moved<15)return;
-  live.lastSent=now;live.lastSentPos=myPos.slice();
-  live.cli.publish(base()+'/m/'+myId,await enc({n:myName(),c:myColor,la:+myPos[0].toFixed(6),ln:+myPos[1].toFixed(6),a:Math.round(myAcc||0),v:Math.round((window.mySpd||0)*10)/10,t:now,s:false}),{retain:true,qos:0})}
+  live.lastSent=now;live.lastSentPos=myPos.slice();const room=live.room,cli=live.cli,epoch=roomEpoch;
+  try{const data=await enc({n:myName(),c:myColor,la:+myPos[0].toFixed(6),ln:+myPos[1].toFixed(6),a:Math.round(myAcc||0),v:Math.round((window.mySpd||0)*10)/10,t:now,s:false});
+    if(epoch!==roomEpoch||room!==live.room||cli!==live.cli||!cli.connected||!live.joined||!live.sending)return;
+    cli.publish(roomBase(room)+'/m/'+myId,data,{retain:true,qos:0})
+  }catch(_){}}
 async function wake(){try{if(live.keepAwake&&live.joined&&'wakeLock' in navigator&&document.visibilityState==='visible'){live.wake=await navigator.wakeLock.request('screen')}else if(live.wake){await live.wake.release();live.wake=null}}catch(e){}}
 
-async function openRoom(room,keyStr,fp){
-  try{live.lk=await impAes(keyStr)}catch(e){toast('رابط الدعوة غير صالح');return false}
-  live.room=room;live.keyStr=keyStr;live.fp=fp;connect();return true}
+let roomOpening=false;
+async function openRoom(room,keyStr,fp,{defer=false}={}){
+  if(!BROKERS.length){toast('الرحلات المشتركة غير متاحة في هذه البيئة');return false}
+  if(live.room||roomOpening||typeof room!=='string'||!/^[a-z0-9]{8,16}$/.test(room)||typeof keyStr!=='string'||!/^[A-Za-z0-9_-]{22}$/.test(keyStr)||typeof fp!=='string'||!/^[A-Za-z0-9_-]{16}$/.test(fp)){toast('رابط الدعوة غير صالح أو توجد رحلة مفتوحة');return false}
+  roomOpening=true;const epoch=roomEpoch;try{const key=await impAes(keyStr);if(roomEpoch!==epoch||live.room)return false;
+    roomEpoch++;live.lk=key;live.room=room;live.keyStr=keyStr;live.fp=fp;healT=0;if(!defer)connect();return true
+  }catch(_){toast('رابط الدعوة غير صالح');return false}finally{roomOpening=false}}
 // استرجاع مفتاح جهازي لهذي الرحلة (أو إنشاؤه)
-async function ensureMyKey(saved){if(saved&&saved.priv&&saved.me){live.priv=await impPriv(saved.priv);live.meJ=saved.me;live.privJ=saved.priv;return}
-  const kp=await newPair();const pj=await expJ(kp.privateKey),pb=await expJ(kp.publicKey);live.privJ=pj;live.priv=await impPriv(pj);live.meJ={x:pb.x,y:pb.y}}
+async function ensureMyKey(saved){const epoch=roomEpoch;let privJ,meJ;
+  if(saved&&saved.priv&&saved.me){privJ=saved.priv;meJ=saved.me}else{const kp=await newPair();privJ=await expJ(kp.privateKey);const pb=await expJ(kp.publicKey);meJ={x:pb.x,y:pb.y}}
+  const priv=await impPriv(privJ);if(epoch!==roomEpoch)throw Error('room changed');live.priv=priv;live.meJ=meJ;live.privJ=privJ}
 function acceptTrip(){live.joined=true;saveTrip();try{history.replaceState(null,'','#g='+live.room+'.'+live.keyStr+'.'+live.fp)}catch(e){}
   startGeo();maybeSend(true);setView('trip');
   const vis=[...live.members.values()].map(m=>[m.la,m.ln]);if(live.dest)vis.push([live.dest.la,live.dest.ln]);if(myPos)vis.push(myPos);
   if(vis.length>1)map.fitBounds(L.latLngBounds(vis).pad(.25))}
 // طلب الانضمام: يوصل لصاحب الرحلة، وننتظر موافقته
-async function requestJoin(){await ensureMyKey(LSj('rafiq.trip',null)&&LSj('rafiq.trip',null).room===live.room?LSj('rafiq.trip',null):null);
-  live.state='pending';saveTrip();await pubL('req/'+myId,{n:myName(),pub:live.meJ,t:Date.now(),ic:live.ic});
-  try{history.replaceState(null,'','#g='+live.room+'.'+live.keyStr+'.'+live.fp)}catch(e){}setView('wait',true)}
-async function cancelJoin(){await pubRaw('req/'+myId,'');closeRoom();setView('home');toast('لغيت طلب الانضمام')}
+async function requestJoin(){if(!live.room||live.joined||live.state!=='none')return{ok:false};
+  const epoch=roomEpoch,room=live.room,saved=LSj('rafiq.trip',null);await ensureMyKey(saved?.room===room?saved:null);
+  if(epoch!==roomEpoch||room!==live.room)return{ok:false};
+  live.state='pending';if(!saveTrip()){live.state='none';return{ok:false,storage:true}}
+  const req={n:myName(),pub:live.meJ,t:Date.now(),ic:live.ic};let sent=false;try{sent=await pubL('req/'+myId,req)}catch(_){if(epoch===roomEpoch)live.pend['L:req/'+myId]=req}
+  if(epoch!==roomEpoch||room!==live.room)return{ok:false};
+  try{history.replaceState(null,'','#g='+live.room+'.'+live.keyStr+'.'+live.fp)}catch(_){}if(!live.joined)setView('wait',true);
+  return{ok:true,queued:!sent}}
+async function cancelJoin(){const epoch=roomEpoch,connected=!!live.cli?.connected;await pubRaw('req/'+myId,'');if(epoch!==roomEpoch)return;closeRoom();setView('home');toast(connected?'لغيت طلب الانضمام':'ألغيت الطلب من جهازك؛ قد يبقى عند صاحب الرحلة لحين الاتصال')}
 // إنهاء الرحلة (صاحبها): يوصل كل عضو إشعار، ومع الحذف نمسح كل البيانات
-async function endTrip(wipe){const t=live.title;
-  for(const id of live.roster.keys())if(id!==myId)await sendGrant(id,{st:'end'});
-  for(const id of live.reqs.keys())await sendGrant(id,{st:'end',to:live.reqs.get(id)});
-  await pub('dest',null).catch(()=>{});
-  if(wipe){for(const id of live.pois.keys())await pubRaw('p/'+id,'');for(const id of live.roster.keys())await pubRaw('m/'+id,'');for(const id of live.reqs.keys())await pubRaw('req/'+id,'');
-    setTimeout(()=>{try{live.cli&&live.cli.publish(base()+'/info','',{retain:true,qos:0})}catch(e){}},1500)}
-  setTimeout(()=>{closeRoom();setView('home')},wipe?1800:400);toast(wipe?'حذفت الطلعة «'+(t||'')+'» وكل بياناتها':'أنهيت الرحلة، ووصل إشعار لكل الربع')}
+async function endTrip(wipe){if(!live.cli?.connected)return toast('اتصل بالإنترنت قبل إنهاء الرحلة للجميع. يمكنك إيقاف مشاركة موقعك مؤقتاً.');const t=live.title,epoch=roomEpoch;
+  for(const id of live.roster.keys()){if(epoch!==roomEpoch)return;if(id!==myId)await sendGrant(id,{st:'end'})}
+  for(const id of live.reqs.keys()){if(epoch!==roomEpoch)return;await sendGrant(id,{st:'end',to:live.reqs.get(id)})}
+  if(epoch!==roomEpoch)return;await pub('dest',null).catch(()=>{});if(epoch!==roomEpoch)return;
+  if(wipe){for(const [prefix,items] of [['p/',live.pois],['m/',live.roster],['req/',live.reqs]])for(const id of items.keys()){if(epoch!==roomEpoch)return;await pubRaw(prefix+id,'')}
+    setTimeout(()=>{if(epoch!==roomEpoch)return;try{live.cli&&live.cli.publish(base()+'/info','',{retain:true,qos:0})}catch(e){}},1500)}
+  setTimeout(()=>{if(epoch===roomEpoch){closeRoom();setView('home')}},wipe?1800:400);toast(wipe?'تم تجهيز طلب حذف «'+(t||'')+'» وإنهائها':'تم إرسال طلب إنهاء الرحلة؛ تحقق من وصوله للربع')}
 // خروج العضو: يمسح موقعه ونقاطه، ويبلّغ صاحب الرحلة
-async function delMine(){for(const p of live.pois.values())if(p.from===myId)await pubRaw('p/'+p.id,'');await leaveTrip(true)}
-async function leaveTrip(quiet){try{await pubL('bye/'+myId,{from:myId,t:Date.now()})}catch(e){}closeRoom();setView('home');toast(quiet?'طلعت من الرحلة ومسحت نقاطك منها':'طلعت من الرحلة')}
-function closeRoom(silent){
-  if(live.cli){const c=live.cli;try{if(live.joined&&!silent)c.publish(base()+'/m/'+myId,'',{retain:true,qos:0},()=>c.end());else c.end(true)}catch(e){}}
+async function delMine(){const epoch=roomEpoch;for(const p of live.pois.values()){if(epoch!==roomEpoch)return;if(p.from===myId)await pubRaw('p/'+p.id,'')}if(epoch===roomEpoch)await leaveTrip(true)}
+async function leaveTrip(quiet){const epoch=roomEpoch,connected=!!live.cli?.connected;try{await pubL('bye/'+myId,{from:myId,t:Date.now()})}catch(e){}if(epoch!==roomEpoch)return;closeRoom();setView('home');toast(connected?'طلعت من الرحلة وأوقفت مشاركة موقعك':'طلعت من الرحلة على جهازك؛ قد تبقى آخر بيانات عند الربع لحين الاتصال',5000)}
+function closeRoom(silent,preserveSaved=false){
+  roomEpoch++;clearTimeout(connectRetry);if(cancelConnectAttempt)cancelConnectAttempt();connectJob=null;healT=0;
+  if(live.cli){const c=live.cli;try{if(live.joined&&!silent&&c.connected){const timer=setTimeout(()=>{try{c.end(true)}catch(_){}},1500);c.publish(base()+'/m/'+myId,'',{retain:true,qos:0},()=>{clearTimeout(timer);c.end()})}else c.end(true)}catch(e){}}
   for(const m of live.members.values())map.removeLayer(m.mk);for(const p of live.pois.values())map.removeLayer(p.mk);live.pois=new Map();live.pickPoi=false;placeDest(null);endPick();
   Object.assign(live,{room:null,keyStr:null,lk:null,gk:null,gkStr:null,ep:0,fp:'',opub:null,opubJ:null,oid:'',priv:null,privJ:null,meJ:null,ownPrivKey:null,state:'none',grantRaw:null,
     cli:null,status:'off',joined:false,owner:false,title:'',by:'',sos:false,sending:true,dest:null,lastSent:0,lastSentPos:null,pend:{}});
-  live.members=new Map();live.roster=new Map();live.reqs=new Map();live.rej=new Set();live.raw=new Map();
-  LS.del('rafiq.trip');wake();try{history.replaceState(null,'',location.pathname)}catch(e){}stopGeoIfIdle()}
+  live.members=new Map();live.roster=new Map();live.reqs=new Map();live.rej=new Set();live.raw=new Map();live.inv=new Map();live.blk=new Set();live.ic='';
+  if(!preserveSaved)LS.del('rafiq.trip');wake();try{history.replaceState(null,'',location.pathname)}catch(e){}stopGeoIfIdle()}
 // صاحب الرحلة: مفاتيح جديدة، وهو أول عضو
-async function createTrip(){const room=rnd(10),key=b64u(crypto.getRandomValues(new Uint8Array(16)));
-  const kp=await newPair();const pj=await expJ(kp.privateKey),pb=await expJ(kp.publicKey);
-  live.privJ=pj;live.priv=await impPriv(pj);live.ownPrivKey=live.priv;live.meJ={x:pb.x,y:pb.y};live.opubJ=live.meJ;live.opub=await impPub(live.meJ);
-  const fp=await fpOf(live.meJ);if(!await openRoom(room,key,fp))return false;
+async function createTrip(){if(!BROKERS.length){toast('الرحلات المشتركة غير متاحة في هذه البيئة');return false}if(live.room)return false;const startEpoch=roomEpoch,room=rnd(10),key=b64u(crypto.getRandomValues(new Uint8Array(16)));
+  const kp=await newPair(),pj=await expJ(kp.privateKey),pb=await expJ(kp.publicKey),me={x:pb.x,y:pb.y},priv=await impPriv(pj),pub=await impPub(me),fp=await fpOf(me);
+  if(startEpoch!==roomEpoch||live.room||!await openRoom(room,key,fp,{defer:true}))return false;const epoch=roomEpoch;
+  live.privJ=pj;live.priv=priv;live.ownPrivKey=priv;live.meJ=me;live.opubJ=me;live.opub=pub;
   live.owner=true;live.oid=myId;live.title=wiz.title;live.by=myName();live.state='member';
-  await rotateKey();live.roster=new Map([[myId,{n:myName(),pub:live.meJ}]]);
+  if(!await rotateKey()||epoch!==roomEpoch)return false;live.roster=new Map([[myId,{n:myName(),pub:live.meJ}]]);
   pubL('info',{title:live.title,by:live.by,oid:myId,opub:live.meJ,t:Date.now()});
   if(wiz.dest){live.dest={...wiz.dest,by:myName(),from:myId,t:Date.now()};placeDest(live.dest);pub('dest',live.dest)}
-  live.joined=true;saveTrip();try{history.replaceState(null,'','#g='+room+'.'+key+'.'+fp)}catch(e){}
+  live.joined=true;if(!saveTrip())toast('بدأت الرحلة ولكن تعذّر حفظ سجل الاستئناف على جهازك',6000);connect();try{history.replaceState(null,'','#g='+room+'.'+key+'.'+fp)}catch(_){}
   startGeo();return true}
 // استكمال رحلة محفوظة بعد إعادة فتح التطبيق
-async function resumeSaved(s){if(!s||s.v!==3)return false;if(!await openRoom(s.room,s.key,s.fp))return false;
-  live.title=s.title||'';live.owner=!!s.owner;await ensureMyKey(s);
-  if(live.owner){live.ownPrivKey=live.priv;live.opubJ=live.meJ;live.opub=await impPub(live.meJ);live.oid=myId;live.gkStr=s.gk;live.gk=await impAes(s.gk);live.ep=+s.ep||1;
-    live.roster=new Map((s.roster||[]).map(r=>[r.id,{n:r.n,pub:r.pub}]));live.rej=new Set(s.rej||[]);live.inv=new Map(Array.isArray(s.inv)?s.inv:[]);live.state='member';acceptTrip();return true}
-  live.ic=s.ic||live.ic||'';live.state=s.state==='member'?'member-wait':'pending';
-  if(s.state==='member'){toast('جاري الرجوع للرحلة…')}else setView('wait',true);return true}
-
+async function resumeSaved(s){if(!BROKERS.length)return false;if(!s||s.v!==3||live.room||!s.priv||!s.me||!['member','pending'].includes(s.state))return false;let openedEpoch=-1;
+  try{if(!await openRoom(s.room,s.key,s.fp,{defer:true}))return false;openedEpoch=roomEpoch;
+    live.title=String(s.title||'').slice(0,50);live.owner=!!s.owner;await ensureMyKey(s);if(openedEpoch!==roomEpoch)return false;
+    if(live.owner){const pub=await impPub(live.meJ),gk=await impAes(s.gk);if(openedEpoch!==roomEpoch)return false;live.ownPrivKey=live.priv;live.opubJ=live.meJ;live.opub=pub;live.oid=myId;live.gkStr=s.gk;live.gk=gk;live.ep=+s.ep||1;
+      live.roster=new Map((s.roster||[]).map(r=>[r.id,{n:r.n,pub:r.pub}]));live.rej=new Set(s.rej||[]);live.inv=new Map(Array.isArray(s.inv)?s.inv:[]);live.state='member';acceptTrip();connect();return true}
+    live.ic=s.ic||'';live.state=s.state==='member'?'member-wait':'pending';connect();
+    if(s.state==='member')toast('جاري الرجوع للرحلة…');else setView('wait',true);return true
+  }catch(_){if(openedEpoch===roomEpoch)closeRoom(true,true);return false}}
 // شاشة الموافقة للمدعو
 function updateJoinModal(){if($('joinModal').hidden)return;
   $('jBy').textContent=live.by?live.by+' يدعوك لرحلة':'وصلتك دعوة لرحلة';
   $('jTitle').textContent=live.title?('«'+live.title+'»'+(live.dest?' · الوجهة: '+live.dest.n:'')):(live.status==='on'?'رحلة مع الربع'+(live.dest?' · الوجهة: '+live.dest.n:''):'جاري تحميل تفاصيل الرحلة…')}
-$('joinForm').onsubmit=e=>{e.preventDefault();const v=$('jName').value.trim();if(!v){$('jName').focus();return toast('اكتب اسمك أولاً')}if(!nameOk(v)){$('jName').focus();return nameBad()}
-  LS.set('rafiq.name',v.slice(0,24));$('joinModal').hidden=true;requestJoin();toast('أرسلت طلبك لـ'+(live.by||'صاحب الرحلة'))};
-$('jNo').onclick=()=>{$('joinModal').hidden=true;closeRoom();setView('home')};
+let joinBusy=false;
+$('joinForm').onsubmit=async e=>{e.preventDefault();if(joinBusy)return;const v=$('jName').value.trim();if(!v){$('jName').focus();return toast('اكتب اسمك أولاً')}if(!nameOk(v)){$('jName').focus();return nameBad()}
+  if(!LS.set('rafiq.name',v.slice(0,24)))return toast('تعذّر حفظ اسمك في الجهاز');
+  joinBusy=true;const submit=$('jSubmit'),cancel=$('jNo');submit.disabled=cancel.disabled=true;submit.setAttribute('aria-busy','true');const label=submit.textContent;submit.textContent='جاري تجهيز الطلب…';
+  try{const r=await requestJoin();if(!r.ok)return toast(r.storage?'لم نتمكن من حفظ طلب الانضمام؛ تحقق من مساحة التخزين':'تعذّر تجهيز الطلب، جرّب مرة ثانية');
+    $('joinModal').hidden=true;if(!live.joined)toast(r.queued?'طلبك محفوظ، وسيعاد إرساله عند الاتصال':'تم إرسال الطلب؛ انتظر موافقة صاحب الرحلة')
+  }catch(_){toast('تعذّر تجهيز طلب الانضمام، حاول مرة ثانية')}
+  finally{joinBusy=false;submit.disabled=cancel.disabled=false;submit.removeAttribute('aria-busy');submit.textContent=label}
+};
+$('jNo').onclick=()=>{if(joinBusy)return;$('joinModal').hidden=true;const saved=LSj('rafiq.trip',null);closeRoom(true,!!saved&&saved.room!==live.room);setView('home')};
+$('joinModal').addEventListener('keydown',e=>{if(e.key==='Escape'&&!joinBusy){e.preventDefault();$('jNo').click()}else if(e.key==='Tab'){const a=[...$('joinModal').querySelectorAll('input,button')].filter(x=>!x.disabled);if(!a.length)return;const first=a[0],last=a[a.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}}});
+
 

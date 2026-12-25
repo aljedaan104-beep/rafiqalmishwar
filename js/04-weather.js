@@ -1,22 +1,36 @@
 // رفيق المشوار: الأجواء
 // ===== الأجواء: توقع 7 أيام، اتفاق 3 نماذج على المطر، المطر حولك لحد 150 كم، الرياح، الغبار، الصلاة =====
 let WXP=null,WXT=LS.get('rafiq.wxt','now');if(!['now','days','wind','rain'].includes(WXT))WXT='now';
-const WXX={d:null,at:0,key:'',err:false,busy:false};
+const WXX={pending:'',failed:'',token:0};
 const MDL=[['ecmwf_ifs025','الأوروبي'],['gfs_seamless','الأمريكي'],['icon_seamless','الألماني']];
 const DIR8=['شمال','شمال شرق','شرق','جنوب شرق','جنوب','جنوب غرب','غرب','شمال غرب'],dir8=d=>DIR8[Math.round(((d%360)+360)%360/45)%8];
 const dayName=t=>{const d=dayOf(t);return d===''?'اليوم':d===' (بكرة)'?'بكرة':new Date(t).toLocaleDateString('ar-SA-u-nu-latn',{weekday:'long'})};
 function ajOff(ll,km,b){const r=Math.PI/180,R=6371,d=km/R,a1=ll[0]*r,o1=ll[1]*r,t=b*r,a2=Math.asin(Math.sin(a1)*Math.cos(d)+Math.cos(a1)*Math.sin(d)*Math.cos(t));
   return[+(a2/r).toFixed(3),+((o1+Math.atan2(Math.sin(t)*Math.sin(d)*Math.cos(a1),Math.cos(d)-Math.sin(a1)*Math.sin(a2)))/r).toFixed(3)]}
-async function ajLoad(force){const[ll]=wxSpot(),key=wxKey(ll);if(WXX.busy||(!force&&WXX.d&&WXX.key===key&&Date.now()-WXX.at<1800000))return;if(!force&&WXX.err&&WXX.ek===key&&Date.now()-WXX.et<60000)return;
-  WXX.busy=true;WXX.err=false;const la=(+ll[0]).toFixed(3),lo=(+ll[1]).toFixed(3),j=u=>fetch(u).then(r=>r.ok?r.json():null).catch(()=>null);
-  const ring=[];for(const km of[75,150])for(let b=0;b<360;b+=45)ring.push({km,b,p:ajOff(ll,km,b)});
-  const[D,M,A]=await Promise.all([
-    j(`https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_gusts_10m_max,wind_direction_10m_dominant&timeformat=unixtime&timezone=auto&forecast_days=7`),
-    j(`https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&daily=precipitation_sum&models=${MDL.map(m=>m[0]).join(',')}&timeformat=unixtime&timezone=auto&forecast_days=7`),
-    j(`https://api.open-meteo.com/v1/forecast?latitude=${ring.map(x=>x.p[0]).join(',')}&longitude=${ring.map(x=>x.p[1]).join(',')}&hourly=precipitation&timeformat=unixtime&forecast_hours=6`)]);
-  WXX.busy=false;if(!D||!D.daily){WXX.err=true;WXX.ek=key;WXX.et=Date.now();if(view==='wx')render();return}
-  const around=Array.isArray(A)?ring.map((x,i)=>({...x,mm:A[i]&&A[i].hourly&&A[i].hourly.precipitation?A[i].hourly.precipitation.reduce((s,v)=>s+(v||0),0):null})):[];
-  WXX.d={day:D.daily,mod:M&&M.daily?M.daily:null,around};WXX.at=Date.now();WXX.key=key;if(view==='wx')render()}
+const ajDaily=RafiqRuntime.createBatchCache({maxEntries:12,batchSize:1,maxConcurrent:1,load:async ([key])=>{
+  const[la,lo]=key.split(',');const D=await wxJSON(`https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_gusts_10m_max,wind_direction_10m_dominant&timeformat=unixtime&timezone=auto&forecast_days=7`);
+  const day=D?.daily;return [day&&['time','weather_code','temperature_2m_max','temperature_2m_min','precipitation_sum','precipitation_probability_max','wind_gusts_10m_max'].every(k=>Array.isArray(day[k])&&day[k].length===day.time.length)&&day.time.length?day:null]
+}});
+const ajRainCache=RafiqRuntime.createBatchCache({maxEntries:12,batchSize:1,maxConcurrent:1,load:async ([key])=>{
+  const[la,lo]=key.split(','),ll=[+la,+lo],ring=[];for(const km of[75,150])for(let b=0;b<360;b+=45)ring.push({km,b,p:ajOff(ll,km,b)});
+  const[M,A]=await Promise.all([
+    wxJSON(`https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&daily=precipitation_sum&models=${MDL.map(m=>m[0]).join(',')}&timeformat=unixtime&timezone=auto&forecast_days=7`),
+    wxJSON(`https://api.open-meteo.com/v1/forecast?latitude=${ring.map(x=>x.p[0]).join(',')}&longitude=${ring.map(x=>x.p[1]).join(',')}&hourly=precipitation&timeformat=unixtime&forecast_hours=6`)]);
+  const around=Array.isArray(A)&&A.length===ring.length?ring.map((x,i)=>({...x,mm:A[i]?.hourly?.precipitation?.reduce((s,v)=>s+(v||0),0)??null})):[];
+  return [M?.daily||around.some(x=>x.mm!=null)?{mod:M?.daily||null,around}:null]
+}});
+function ajIdentity(){return WXT+'|'+wxKey(wxSpot()[0])}
+function ajCurrent(){const k=wxKey(wxSpot()[0]),day=ajDaily.peek(k);if(!day)return null;if(WXT==='days')return{day};
+  const rain=ajRainCache.peek(k);return rain?{day,...rain}:null}
+function ajInvalidate(){ajDaily.clear();ajRainCache.clear();WXX.token++;WXX.pending='';WXX.failed=''}
+async function ajLoad(){if(document.hidden||view!=='wx')return;const[ll]=wxSpot(),k=wxKey(ll),id=ajIdentity(),T=WXT;
+  if(WXX.pending===id||WXX.failed===id&&Date.now()-WXX.failedAt<60000)return;
+  if(T==='now'||T==='wind'){if(WXC.peek(k))return}else if(ajCurrent())return;
+  const token=++WXX.token;WXX.pending=id;
+  const result=T==='now'||T==='wind'?(await wxGet([ll]))[0]:T==='days'?(await ajDaily.get([k]))[0]:(await Promise.all([ajDaily.get([k]),ajRainCache.get([k])])).every(v=>v[0]);
+  if(token!==WXX.token)return;WXX.pending='';if(!result){WXX.failed=id;WXX.failedAt=Date.now()}
+  if(view==='wx'&&!document.hidden&&id===ajIdentity())render()
+}
 function ajDays(P){const d=P.day,n=d.time.length;let lo=99,hi=-99;for(let i=0;i<n;i++){lo=Math.min(lo,d.temperature_2m_min[i]);hi=Math.max(hi,d.temperature_2m_max[i])}const sp=Math.max(1,hi-lo);
   return`<div class="ajd">${d.time.map((t,i)=>{const c=d.weather_code[i],mn=d.temperature_2m_min[i],mx=d.temperature_2m_max[i],pp=d.precipitation_probability_max[i]||0,mm=d.precipitation_sum[i]||0,g=d.wind_gusts_10m_max[i]||0,hail=c===96||c===99;
     const ic=c>=95?'⛈️':(c>=51&&c<=67)||(c>=80&&c<=82)?'🌧️':g>=50?'💨':c<=1?'☀️':c<=2?'🌤️':'☁️';
@@ -24,19 +38,19 @@ function ajDays(P){const d=P.day,n=d.time.length;let lo=99,hi=-99;for(let i=0;i<
       <span class="ajx">${pp>=20||mm>=.5?`<span class="${pp>=50?'hot':''}">💧${pp}%${mm>=.5?' · '+mm.toFixed(mm<10?1:0)+' ملم':''}</span>`:''}${g>=40?`<span>💨 ${Math.round(g)}</span>`:''}${hail?'<span class="hot">🧊 برد</span>':''}</span></div>`}).join('')}</div>
     <p class="sub">🧊 البرد يطلع إذا النموذج توقع عاصفة رعدية مع برد. 💨 أقوى هبة رياح باليوم (كم/س).</p>`}
 function ajRain(P){const M=P.mod,d=P.day,ar=P.around.filter(x=>x.mm!=null),wet=ar.filter(x=>x.mm>=.3).sort((a,b)=>a.km-b.km||b.mm-a.mm);
-  const near=ar.length?(wet.length?`<div class="ajbox hot">🌧️ فيه مطر متوقع خلال 6 ساعات على بعد <b>${wet[0].km} كم</b> جهة <b>${dir8(wet[0].b)}</b>${wet.length>1?' ('+wet.length+' مواقع حولك)':''}</div>`:'<div class="ajbox">☀️ ما فيه مطر متوقع حولك لحد 150 كم خلال 6 ساعات</div>'):'';
+  const near=ar.length?(wet.length?`<div class="ajbox hot">🌧️ فيه مطر متوقع خلال 6 ساعات على بعد <b>${wet[0].km} كم</b> جهة <b>${dir8(wet[0].b)}</b>${wet.length>1?' ('+wet.length+' مواقع حولك)':''}</div>`:ar.length===16?'<div class="ajbox">☀️ ما فيه مطر متوقع حولك لحد 150 كم خلال 6 ساعات</div>':'<div class="ajbox">⚠️ توقع المطر حولك غير مكتمل</div>'):'';
   let rows='';if(M){rows=d.time.map((t,i)=>{const v=MDL.map(([k])=>{const a=M['precipitation_sum_'+k];return a?a[i]:null}),ok=v.filter(x=>x!=null),y=ok.filter(x=>x>=1).length;
       if(!ok.length)return'';const lab=y===ok.length&&y?['متفقين على مطر','agree']:y>=2?['أغلبها تتوقع مطر','most']:y===1?['نموذج واحد بس','one']:['ما فيه مطر','none'];
       return`<div class="ajr"><b>${dayName(t*1000)}</b><span class="ajm">${v.map((x,j)=>`<i class="${x!=null&&x>=1?'w':''}" title="${MDL[j][1]}">${x==null?'–':x>=1?'💧':'·'}</i>`).join('')}</span><span class="ajl ${lab[1]}">${lab[0]}${y?' · حتى '+Math.round(Math.max(...ok))+' ملم':''}</span></div>`}).join('')}
   return`${near}<h3 class="sh">متى المطر؟ ٣ نماذج عالمية</h3>${rows?`<div class="ajd">${rows}</div><p class="sub">💧 كل قطرة نموذج يتوقع ملم أو أكثر (الأوروبي، الأمريكي، الألماني). كل ما اتفقت أكثر، كان التوقع أوثق.</p>`:'<div class="empty">ما قدرت أجيب مقارنة النماذج</div>'}
     <p class="sub">«المطر حولك» محسوب من نماذج التوقع على 16 نقطة حولك، مو من رادار.</p>`}
 const windArr=(d,z)=>`<svg viewBox="0 0 24 24" width="${z}" height="${z}" aria-hidden="true" style="transform:rotate(${(d+180)%360}deg)"><path d="M12 2l6.5 19L12 16.5 5.5 21z" fill="currentColor"/></svg>`;
-function ajWind(){const[ll]=wxSpot(),w=WXC[wxKey(ll)];if(!w)return'<div class="empty">جاري تحميل الرياح…</div>';const now=Date.now(),x=wxAt(w,now);if(!x)return'';
+function ajWind(){const[ll]=wxSpot(),w=WXC.peek(wxKey(ll));if(!w)return'<div class="empty">تعذّر تحميل الرياح أو لم تصل بعد؛ جرّب التحديث ↻</div>';const now=Date.now(),x=wxAt(w,now);if(!x)return'';
   const hs=[];for(let k=0;k<24;k+=2){const y=wxAt(w,now+k*3600000);if(y)hs.push(y)}const d=x.dir!=null?x.dir:0;
   return`<div class="ajwind"><div class="ajrose"><span>ش</span>${windArr(d,40)}</div><div><b>${Math.round(x.wind)} كم/س</b><small>من ${x.dir!=null?dir8(d)+' ('+Math.round(d)+'°)':'—'}</small><small>هبات ${Math.round(x.gust)} كم/س</small></div></div>
     <div class="wxh">${hs.map(y=>`<div><small>${hr(y.t)}</small><i>${windArr(y.dir||0,18)}</i><b>${Math.round(y.wind)}</b><em class="${y.gust>=45?'hot':''}">${Math.round(y.gust)}</em></div>`).join('')}</div>
     <p class="sub">السهم يأشر للجهة اللي رايحة لها الريح. الرقم السفلي هبات الرياح، والأحمر فوق 45 كم/س (تثير الغبار وتتعب الخيمة).</p>`}
-function ajDust(){const[ll]=wxSpot(),w=WXC[wxKey(ll)];if(!w||!w.dust)return'';const now=Date.now(),x=wxAt(w,now);if(!x)return'';let mx=0,at=0;for(let k=1;k<=24;k++){const y=wxAt(w,now+k*3600000);if(y&&y.dust>mx){mx=y.dust;at=y.t}}
+function ajDust(){const[ll]=wxSpot(),w=WXC.peek(wxKey(ll));if(!w||!w.dust)return'';const now=Date.now(),x=wxAt(w,now);if(!x)return'';let mx=0,at=0;for(let k=1;k<=24;k++){const y=wxAt(w,now+k*3600000);if(y&&y.dust>mx){mx=y.dust;at=y.t}}
   const lv=v=>v>=700?['عالي','hot']:v>=250?['متوسط','mid']:['خفيف',''];const a=lv(x.dust),b=lv(mx);
   return`<div class="ajbox ${a[1]}">🌪️ الغبار الحين: <b>${Math.round(x.dust)}</b> ميكروغرام/م³ (${a[0]})${mx>x.dust*1.3&&b[1]?` · يزيد لـ ${Math.round(mx)} الساعة ${hr(at)}`:''}</div>`}
 function ajPray(ll){const now=Date.now(),p=prayers(ll[0],ll[1],now);return`<div class="ajpr" role="button" tabindex="0" onclick="setView('pray',true)" title="أوقات الصلاة والمنبه">${Object.keys(PRN).map(k=>`<span class="${p[k]>now&&!Object.keys(PRN).some(j=>p[j]>now&&p[j]<p[k])?'nx':''}"><small>${PRN[k]}</small><b>${clock(p[k])}</b></span>`).join('')}<span><small>الشروق</small><b>${clock(p.sun)}</b></span></div>`}
@@ -142,7 +156,7 @@ async function geoSearch(q){const c=map.getCenter();let out=[];{const h=cityHit(
   try{const r=await nomFetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=10&accept-language=ar&countrycodes=sa&q=${encodeURIComponent(q)}&viewbox=${c.lng-1.5},${c.lat+1.5},${c.lng+1.5},${c.lat-1.5}`);
     if(r.ok){const j=await r.json();out=j.map((x,i)=>{const p=String(x.display_name).split(/[،,]/).map(s=>s.trim()).filter(Boolean);return{n:x.name||p[0],ll:[+x.lat,+x.lon],d:p.slice(1,3).join('، '),k:pri(x)*20+i}})
       .sort((a,b)=>a.k-b.k);const good=out.filter(x=>x.k<180);if(good.length)out=good}}catch(e){}
-  if(!out.length){// احتياط: بحث TomTom
+  if(!out.length&&TT_KEY){// احتياط: بحث TomTom
     try{const j=await(await fetch(`https://api.tomtom.com/search/2/search/${encodeURIComponent(q)}.json?key=${TT_KEY}&countrySet=SA&language=ar&limit=7&lat=${c.lat}&lon=${c.lng}`)).json();
       out=(j.results||[]).map(x=>{const a=x.address||{};return{n:(x.poi&&x.poi.name)||a.municipalitySubdivision||a.municipality||a.streetName||a.freeformAddress||q,ll:[x.position.lat,x.position.lon],d:[a.municipality,a.countrySubdivision].filter(Boolean).join('، ')}})}catch(e){}}
   return out.slice(0,7)}

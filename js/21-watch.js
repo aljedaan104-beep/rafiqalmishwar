@@ -47,13 +47,13 @@
   function bearing(a,b){const f1=rad(a[0]),f2=rad(b[0]),dl=rad(b[1]-a[1]);return(deg(Math.atan2(Math.sin(dl)*Math.cos(f2),Math.cos(f1)*Math.sin(f2)-Math.sin(f1)*Math.cos(f2)*Math.cos(dl)))+360)%360}
   function dist(a,b){const f1=rad(a[0]),f2=rad(b[0]),df=rad(b[0]-a[0]),dl=rad(b[1]-a[1]);const h=Math.sin(df/2)**2+Math.cos(f1)*Math.cos(f2)*Math.sin(dl/2)**2;return 6371*2*Math.asin(Math.sqrt(h))}
   const DIRS=['شمال','شمال شرق','شرق','جنوب شرق','جنوب','جنوب غرب','غرب','شمال غرب'],dirAr=h=>DIRS[Math.round(h/45)%8];
-  let shown=0,qWas=false,raf=0,big=false;const SZ={min:72,max:520,step:24};const szMax=()=>Math.max(SZ.min,Math.min(SZ.max,innerWidth-12,(document.body.clientHeight||innerHeight)-12));let size=Math.min(szMax(),Math.max(SZ.min,+localStorage.getItem('rafiq.luxs')||104));
+  let shown=0,qWas=false,big=false,lastInfoSecond=-1,lastQKey="",lastQ=0;const SZ={min:72,max:520,step:24};const szMax=()=>Math.max(SZ.min,Math.min(SZ.max,innerWidth-12,(document.body.clientHeight||innerHeight)-12));let size=Math.min(szMax(),Math.max(SZ.min,+localStorage.getItem('rafiq.luxs')||104));
   el.style.setProperty('--s',size+'px');
   // الاتجاه: من بوصلة الجوال، وإذا تمشي بسيارة نعتمد اتجاه السير من GPS (حديد السيارة يخرّب البوصلة)
   const C=window.__cmp;
   // الكمبيوتر ما فيه بوصلة: بعض الأجهزة ترسل قراءة اتجاه وهمية، فنتجاهلها، ونخليك تحدد وين تواجه شاشتك بنفسك
   const DESK=matchMedia('(hover:hover) and (pointer:fine)').matches&&!('ontouchstart' in window)&&!(navigator.maxTouchPoints>0);
-  const deskHead=()=>{const v=localStorage.getItem('rafiq.deskHead');return v===null||v===''||isNaN(+v)?null:((+v%360)+360)%360};
+  const readDeskHead=()=>{try{const v=localStorage.getItem('rafiq.deskHead');return v===null||v===''||isNaN(+v)?null:((+v%360)+360)%360}catch(_){return null}};let manualHead=readDeskHead();const deskHead=()=>manualHead;addEventListener('storage',e=>{if(e.key==='rafiq.deskHead'||e.key===null)manualHead=readDeskHead()});
   let hsrc='';function headNow(){try{if(DESK){const m=deskHead();if(m!=null){hsrc='man';return m}hsrc='';return null}
       const sp=+window.mySpd||0,d=window.__drvRef&&__drvRef(),c=C&&C.get();
       if(d&&typeof d.head==='number'&&!isNaN(d.head)&&sp>2.5){hsrc='gps';return d.head}
@@ -64,16 +64,18 @@
   setTimeout(()=>{try{C&&C.listen()}catch(e){}if(!needAsk)sensOn()},1500);
   const firstTap=()=>{sensOn();let ok=false;try{ok=C&&C.on()}catch(e){}if(ok){removeEventListener('click',firstTap,true);removeEventListener('touchend',firstTap,true)}};
   addEventListener('click',firstTap,true);addEventListener('touchend',firstTap,true);
-  function frame(){raf=0;if(el.hidden||document.hidden)return;const now=new Date(),ms=now.getMilliseconds(),s=now.getSeconds()+ms/1000,m=now.getMinutes()+s/60,h=(now.getHours()%12)+m/60;
+  const period=()=>el.hidden||document.hidden||['bsl','set'].includes(document.body.dataset.view)?0:el.classList.contains('mini')?1000:100;
+  const ticker=RafiqRuntime.createTicker({period,draw:frame});
+  function frame(){if(!period())return;const now=new Date(),ms=now.getMilliseconds(),s=now.getSeconds()+ms/1000,m=now.getMinutes()+s/60,h=(now.getHours()%12)+m/60;
     H.setAttribute('transform',`rotate(${h*30} 100 100)`);M.setAttribute('transform',`rotate(${m*6} 100 100)`);S.setAttribute('transform',`rotate(${s*6} 100 100)`);
-    const hd=headNow(),tgt=hd==null?0:-hd;let d=((tgt-shown)%360+540)%360-180;shown+=d*.14;R.setAttribute('transform',`rotate(${shown} 100 100)`);
-    const me=myLL()||[24.7136,46.6753],qb=bearing(me,K);Q.setAttribute('transform',`rotate(${shown+qb} 100 100)`);
+    const hd=headNow(),tgt=hd==null?0:-hd;let d=((tgt-shown)%360+540)%360-180;shown+=d*(period()===1000?1:.60);R.setAttribute('transform',`rotate(${shown} 100 100)`);
+    const me=myLL()||[24.7136,46.6753],key=me.join(',');if(key!==lastQKey){lastQKey=key;lastQ=bearing(me,K)}const qb=lastQ;Q.setAttribute('transform',`rotate(${shown+qb} 100 100)`);
     D.textContent=hd==null?'N':Math.round(hd)+'°'+(hsrc==='gps'?' 🚗':'');
     let rel=hd==null?null:((qb-hd)%360+540)%360-180;const ok=rel!=null&&Math.abs(rel)<4;el.classList.toggle('qok',ok);
     QT.textContent=rel==null?'القبلة '+Math.round(qb)+'°':ok?'أنت على القبلة':'القبلة '+(rel>0?'يمين ':'يسار ')+Math.abs(Math.round(rel))+'°';
     if(ok&&!qWas){try{navigator.vibrate&&navigator.vibrate([30,40,30])}catch(e){}}qWas=ok;
-    if(big&&!info.hidden&&(now.getMilliseconds()<40||!info.dataset.t)&&!(document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#luxInfo select'))){info.dataset.t=1;paintInfo(hd,qb,rel,me)}
-    raf=requestAnimationFrame(frame)}
+    if(big&&!info.hidden&&(Math.floor(+now/1000)!==lastInfoSecond||!info.dataset.t)&&!(document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#luxInfo select'))){lastInfoSecond=Math.floor(+now/1000);info.dataset.t=1;paintInfo(hd,qb,rel,me)}
+  }
   function paintInfo(hd,qb,rel,me){const km=Math.round(dist(me,K));const pos=!!myLL();
     const DIRS8=[['0','الشمال'],['45','الشمال الشرقي'],['90','الشرق'],['135','الجنوب الشرقي'],['180','الجنوب'],['225','الجنوب الغربي'],['270','الغرب'],['315','الشمال الغربي']],dh=deskHead();
     info.innerHTML=(DESK?`<div>💻 الكمبيوتر ما فيه بوصلة، فما يعرف وين تواجه شاشتك. ${dh==null?'الحين <b>الشمال فوق</b>، وعلامة الكعبة على اتجاه القبلة من الشمال.':'حددت إن شاشتك تواجه <b>'+dirAr(dh)+'</b>، والساعة تدور على كذا.'}</div>
@@ -84,7 +86,7 @@
       `<div>📍 مكة المكرمة: <b>${km.toLocaleString('ar-SA')}</b> كم${pos?'':' (تقريبي، موقعك ما تحدد)'}</div>`+
       (hd==null&&!DESK?'<div class="row"><button class="pri" data-x="sens">شغّل البوصلة</button></div>':'')+
       `<div class="row"><button class="sz" data-x="minus" aria-label="صغّر الساعة" ${size<=SZ.min?'disabled':''}>−</button><button class="sz" data-x="plus" aria-label="كبّر الساعة" ${size>=szMax()?'disabled':''}>+</button><button data-x="mini">تصغير لأيقونة</button><button data-x="close">إغلاق</button></div>`;
-    const sel=info.querySelector('select[data-x="dh"]');if(sel){sel.onclick=e=>e.stopPropagation();sel.onchange=()=>{try{if(sel.value==='')localStorage.removeItem('rafiq.deskHead');else localStorage.setItem('rafiq.deskHead',sel.value)}catch(e){}info.dataset.t='';window.use&&use('watch_deskhead')}}
+    const sel=info.querySelector('select[data-x="dh"]');if(sel){sel.onclick=e=>e.stopPropagation();sel.onchange=()=>{try{if(sel.value==='')localStorage.removeItem('rafiq.deskHead');else localStorage.setItem('rafiq.deskHead',sel.value)}catch(e){}manualHead=readDeskHead();info.dataset.t='';window.use&&use('watch_deskhead')}}
     info.querySelectorAll('button').forEach(b=>b.onclick=e=>{e.stopPropagation();const x=b.dataset.x;if(x==='sens'){sensOn();info.dataset.t=''}else if(x==='close')setBig(false);else if(x==='mini'){setBig(false);setMini(true)}else if(x==='plus'||x==='minus'){setSize(size+(x==='plus'?SZ.step:-SZ.step))}})}
   function place(){const r=el.getBoundingClientRect();let x=r.left,y=r.bottom+8;if(y+150>innerHeight)y=Math.max(8,r.top-160);x=Math.min(Math.max(8,x),innerWidth-244);info.style.left=x+'px';info.style.top=y+'px'}
   function setBig(v){big=v;info.hidden=!v;info.dataset.t='';if(v){window.use&&use('watch_open');place();sensOn()}}
@@ -92,7 +94,7 @@
     info.dataset.t='';setTimeout(()=>{fit();if(big)place()},380);window.use&&use('watch_size')}
   function fit(){const r=el.getBoundingClientRect();let x=r.left,y=r.top;const nx=Math.min(Math.max(6,x),innerWidth-r.width-6),ny=Math.min(Math.max(6,y),innerHeight-r.height-6);
     if(nx!==x||ny!==y){el.style.setProperty('left',nx+'px','important');el.style.setProperty('top',ny+'px','important');el.style.setProperty('right','auto','important');el.style.setProperty('bottom','auto','important')}}
-  function setMini(v){el.classList.toggle('mini',v);try{localStorage.setItem('rafiq.luxm',v?'1':'0')}catch(e){}if(v){big=false;info.hidden=true}setTimeout(fit,380);window.use&&use(v?'watch_mini':'watch_restore')}
+  function setMini(v){el.classList.toggle('mini',v);try{localStorage.setItem('rafiq.luxm',v?'1':'0')}catch(e){}if(v){big=false;info.hidden=true}setTimeout(fit,380);ticker.sync();window.use&&use(v?'watch_mini':'watch_restore')}
   // الساعة دائماً موجودة: الإخفاء القديم صار تصغير لأيقونة
   window.luxShow=v=>setMini(!v);window.luxSize=d=>setSize(size+d*SZ.step);
   const mb=document.createElement('button');mb.id='luxMin';mb.type='button';mb.setAttribute('aria-label','تصغير الساعة');mb.title='تصغير';
@@ -100,7 +102,7 @@
   mb.addEventListener('click',e=>{e.stopPropagation();setBig(false);setMini(true)});el.appendChild(mb);
   el.addEventListener('click',()=>{if(el.classList.contains('mini')){setMini(false);return}setBig(!big)});el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setBig(!big)}});
   addEventListener('resize',()=>{if(big)place()});
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!raf&&!el.hidden)raf=requestAnimationFrame(frame)});
+  document.addEventListener('visibilitychange',ticker.sync);new MutationObserver(ticker.sync).observe(document.body,{attributes:true,attributeFilter:['data-view']});
   el.hidden=false;if(localStorage.getItem('rafiq.luxm')==='1')el.classList.add('mini');
 
   // التكبير باليد: بإصبعين (قرصة) أو بسحب المقبض الذهبي في الزاوية، لحد 520 نقطة أو عرض الشاشة
@@ -147,20 +149,21 @@
     for(let k=10;k>=3;k--){const sc=k/10,w=r.width*sc,h=r.height*sc;
       for(const x of[r.left,W-w-8,8])for(let y=Math.max(top0,Math.min(r.top,H-h-8));y+h<=H-8;y+=12){if(!hits(x,y,w,h)){el.style.transformOrigin='0 0';if(sc<1)el.style.scale=String(sc);el.style.translate=Math.round(x-r.left)+'px '+Math.round(y-r.top)+'px';return}}}
     el.style.transformOrigin='0 0';el.style.scale='.3';el.style.translate=Math.round(8-r.left)+'px '+Math.round(top0-r.top)+'px'}
-  window.luxDrvClash=drvClash;new MutationObserver(()=>setTimeout(drvClash,80)).observe(document.body,{attributes:true,attributeFilter:['class']});
-  {const d=document.getElementById('drive');if(d){new MutationObserver(()=>setTimeout(drvClash,80)).observe(d,{attributes:true,childList:true,subtree:true});try{new ResizeObserver(()=>drvClash()).observe(d)}catch(e){}}}
+  let clashT=0;function scheduleClash(){if(clashT)return;clashT=setTimeout(()=>{clashT=0;if(!document.hidden)drvClash()},80)}
+  window.luxDrvClash=drvClash;new MutationObserver(scheduleClash).observe(document.body,{attributes:true,attributeFilter:['class']});
+  {const d=document.getElementById('drive');if(d){new MutationObserver(scheduleClash).observe(d,{attributes:true,childList:true,subtree:true});try{new ResizeObserver(scheduleClash).observe(d)}catch(e){}}}
   addEventListener('resize',()=>setTimeout(drvClash,200));
   window.luxUnclash=unclash;setTimeout(unclash,900);setTimeout(unclash,2500);
-  // فحص ذاتي: إذا الساعة طلعت برا الشاشة نرجعها، وإذا شي يغطيها نرفعها فوقه. وعلى جوال المالك بس نرسل تقرير تقني مختصر (بدون موقع ولا بيانات شخصية)
+  // فحص ذاتي: إذا الساعة طلعت برا الشاشة نرجعها، وإذا شي يغطيها نرفعها فوقه. وعلى جوال المالك نحفظ موجزاً فنياً محلياً للمراجعة قبل الإرسال الاختياري
   function selfCheck(send){try{if(el.hidden||document.body.dataset.view!=='home'||document.body.classList.contains('driving'))return;
     let r=el.getBoundingClientRect();if(r.right<20||r.bottom<20||r.left>innerWidth-20||r.top>innerHeight-20){el.style.left='12px';el.style.top='';el.style.right='';el.style.bottom='';try{localStorage.removeItem('rafiq.pos.lux')}catch(e){}unclash();r=el.getBoundingClientRect()}
     const c=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2),cov=c&&!el.contains(c)?(c.id||c.tagName)+'.'+String(c.className&&c.className.baseVal!=null?c.className.baseVal:c.className).slice(0,40):'';
     if(cov)el.style.zIndex='1320';
-    if(send&&localStorage.getItem('rafiq.owner')==='1'&&window.SBU){const cs=getComputedStyle(el),d={r:[r.left,r.top,r.width,r.height].map(Math.round),vw:[innerWidth,innerHeight],op:cs.opacity,vis:cs.visibility,dis:cs.display,z:cs.zIndex,cov,mini:el.classList.contains('mini'),pos:localStorage.getItem('rafiq.pos.lux'),
-        bt:getComputedStyle(document.body).transform.slice(0,30),ua:navigator.userAgent.slice(0,140),errs:(window.errList?errList().slice(-6).map(e=>e.m+' @'+e.s):[])};
-      fetch(SBU+'rafiq_feedback',{method:'POST',headers:{apikey:SBK,Authorization:'Bearer '+SBK,'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify({txt:('diag-lux '+JSON.stringify(d)).slice(0,1990),kind:'bug',dev:'diag',v:'lux-diag-1'})}).catch(()=>{})}}catch(e){}}
+    if(send&&localStorage.getItem('rafiq.owner')==='1'){const cs=getComputedStyle(el),d={r:[r.left,r.top,r.width,r.height].map(Math.round),vw:[innerWidth,innerHeight],op:cs.opacity,vis:cs.visibility,dis:cs.display,z:cs.zIndex,mini:el.classList.contains('mini'),covered:!!cov};
+      // Preserve the diagnostic locally; sending it requires explicit review in Suggestions.
+      LS.set('rafiq.luxdiag',JSON.stringify(d))}}catch(e){}}
   setTimeout(()=>selfCheck(true),3500);setTimeout(()=>selfCheck(false),8000);addEventListener('resize',()=>setTimeout(unclash,200));
   el.addEventListener('transitionend',unclash);
   {const h=document.getElementById('hamb');if(h)new MutationObserver(()=>setTimeout(unclash,50)).observe(h,{attributes:true,attributeFilter:['style']})}
-  raf=requestAnimationFrame(frame);
+  ticker.sync();
 })();

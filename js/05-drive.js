@@ -22,11 +22,11 @@ function overpass(q){const run=async()=>{for(const u of [...OVERPASS]){for(let t
       if(OVERPASS[0]!==u){OVERPASS=[u,...OVERPASS.filter(x=>x!==u)];LS.set('rafiq.ovp',u)}return j.elements||[]}catch(e){clearTimeout(tm);break}}}try{errLog('net','overpass: كل الخوادم فشلت')}catch(_){}return null};
   const p=ovq.then(run,run);ovq=p.catch(()=>{});return p}
 // طبقة GIS Cloud الخاصة (كاميرات ونقاط تفتيش يحررها صاحب التطبيق) عبر الوسيط، مع نسخة محفوظة للعمل بدون نت
-const gisPts=async()=>{const now=Date.now();if(gisPts.v&&now-gisPts.at<300000)return gisPts.v;if(gisPts.p)return gisPts.p;
-  gisPts.p=(async()=>{try{const r=await fetch(AI_URL+'/gis',{cache:'no-cache'});if(!r.ok)throw 0;const j=await r.json();gisPts.v=j.points||[];gisPts.at=Date.now();LS.set('rafiq.gis',JSON.stringify(gisPts.v))}
+const gisPts=async()=>{if(!AI_URL)return [];const now=Date.now();if(gisPts.v&&now-gisPts.at<300000)return gisPts.v;if(gisPts.p)return gisPts.p;
+  gisPts.p=(async()=>{try{const r=await RafiqConfig.workerFetch('/gis',{cache:'no-cache'});if(!r.ok)throw 0;const j=await r.json();gisPts.v=j.points||[];gisPts.at=Date.now();LS.set('rafiq.gis',JSON.stringify(gisPts.v))}
     catch(e){if(!gisPts.v){gisPts.v=LSj('rafiq.gis',[]);gisPts.at=Date.now()-240000}}gisPts.p=null;return gisPts.v})();return gisPts.p};
 // يشارك الكاميرا اللي أضافها المستخدم مع كل مستخدمي التطبيق عبر طبقة GIS Cloud
-async function shareCam(c,k){try{const r=await fetch(AI_URL+'/gis',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({k:k||'cam',p:c.p,s:c.max||null})});
+async function shareCam(c,k){if(!AI_URL)return toast("حُفظ البلاغ محليًا فقط");try{const r=await RafiqConfig.workerFetch('/gis',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({k:k||'cam',p:c.p,s:c.max||null})});
   const j=await r.json().catch(()=>({}));if(r.ok){gisPts.at=0;toast(j.dup?'الكاميرا مسجّلة عند الربع من قبل 👍':'📡 وصلت الكاميرا للربع، وبتظهر لهم خلال دقائق')}else if(r.status===429)toast('أرسلت بلاغات كثيرة، حفظتها في جوالك وتقدر ترسل بعد ساعة')}catch(e){}}
 const inBox=(p,b)=>p[0]>=b[0]&&p[0]<=b[2]&&p[1]>=b[1]&&p[1]<=b[3];
 async function fetchCams(box){// box=[s,w,n,e]

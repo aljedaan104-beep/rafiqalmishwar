@@ -1,6 +1,9 @@
 // رفيق المشوار: البداية وشاشة الترحيب
 // ================= البداية =================
+document.body.dataset.environment=RafiqConfig.profile;
+if(RafiqConfig.profile!=='production')setTimeout(()=>toast(RafiqConfig.profile==='staging'?'بيئة اختبار — استخدم بيانات تجريبية':RafiqConfig.profile==='pilot'?'نسخة اختبار على الموقع — الخدمات المشتركة معطّلة مؤقتًا':'نسخة معاينة — الخدمات المشتركة معطّلة',5000),1500);
 render();loadNames();
+try{const restored=sessionStorage.getItem('rafiq.restoreNotice');if(restored){sessionStorage.removeItem('rafiq.restoreNotice');setTimeout(()=>toast('✅ تم استرجاع '+restored+' خانات من بياناتك'),700)}}catch(_){}
 if(track.on)startGeo();
 try{if(sessionStorage.getItem('rafiq.moved')){sessionStorage.removeItem('rafiq.moved');setTimeout(()=>toast('نقلت محفوظاتك من العنوان القديم ✅ أهلاً بك في rafiqalmishwar.com',6000),900)}}catch(e){}
 // ===== شاشة ترحيب أول مرة: ثلاث مزايا أساسية بس =====
@@ -26,10 +29,14 @@ setTimeout(()=>{try{bsMarks();ptMarks();if(BS.camp&&(!BS.camp.chk||Date.now()-BS
 {const m=String(location.hash).match(/[#&]g=([a-z0-9]{8,16})\.([A-Za-z0-9_-]{16,32})\.([A-Za-z0-9_-]{16})(?:\.([a-z0-9]{6,16}))?/),old=/trip=[a-z0-9]{8,16}\./.test(location.hash);let saved=LSj('rafiq.trip',null);
   if(saved&&saved.v!==3){LS.del('rafiq.trip');saved=null}
   if(old&&!m){setTimeout(()=>toast('هذا رابط رحلة من النسخة القديمة. اطلب من صاحب الرحلة يرسل رابط جديد',8000),900);try{history.replaceState(null,'',location.pathname)}catch(e){}}
-  else if(m){(async()=>{if(saved&&saved.room===m[1]){await resumeSaved(saved);return}
-      live.ic=m[4]||'';
-      if(!await openRoom(m[1],m[2],m[3]))return;$('jName').value=myName();$('joinModal').hidden=false;updateJoinModal()})()}
-  else if(saved){(async()=>{await resumeSaved(saved)})()}
-  else if(location.hash.includes('RM1:'))importCode(decodeURIComponent(location.hash));
+  else if(m){(async()=>{try{
+      if(saved&&saved.room===m[1]){if(!await resumeSaved(saved))toast('تعذّر استئناف الرحلة المحفوظة؛ يمكنك حذف سجلها من القائمة');return}
+      if(saved){if(!confirm('لديك رحلة محفوظة. فتح دعوة أخرى يستبدل سجل الرحلة على هذا الجهاز فقط. هل تريد المتابعة؟')){try{history.replaceState(null,'',location.pathname+location.search)}catch(_){}await resumeSaved(saved);return}}
+      if(!await openRoom(m[1],m[2],m[3]))return;live.ic=m[4]||'';
+      // The saved record is retained until the new join request is successfully prepared.
+      $('jName').value=myName();$('joinModal').hidden=false;$('jName').focus();updateJoinModal()
+    }catch(_){toast('تعذّر فتح الدعوة. جرّب الرابط مجدداً')}})()}
+  else if(saved){resumeSaved(saved).then(ok=>{if(!ok)toast('تعذّر استئناف الرحلة المحفوظة؛ يمكنك حذف سجلها من القائمة')}).catch(()=>toast('تعذّر استئناف الرحلة'))}
+  else if(location.hash.includes('RM1:')){const hash=location.hash;try{history.replaceState(null,'',location.pathname+location.search)}catch(_){}importCode(hash,{hash:true})}
   else{LS.del('rafiq.draft')}}// ما نرجّع آخر طريق عند فتح التطبيق، عشان ما تظل نقطة قديمة على الخريطة
 setInterval(()=>{if(!$('joinModal').hidden)updateJoinModal()},2000);

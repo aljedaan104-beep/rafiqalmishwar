@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
+<meta name="robots" content="noindex,nofollow">
+
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0F1630">
@@ -12,9 +14,6 @@
 <meta property="og:site_name" content="رفيق المشوار">
 <meta property="og:title" content="رفيق المشوار: انضم للرحلة">
 <meta property="og:description" content="افتح الرابط واضغط «موافق»، وبتشوف مواقع الربع ووجهة الرحلة على الخريطة مباشرة.">
-<meta property="og:url" content="https://rafiqalmishwar.com/">
-<link rel="canonical" href="https://rafiqalmishwar.com/">
-<meta property="og:image" content="https://rafiqalmishwar.com/og.png?v=3">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:locale" content="ar_SA">
@@ -42,6 +41,7 @@ var rest=h.replace(/[#&]import=[A-Za-z0-9_-]+/,'');if(rest&&rest[0]!=='#')rest='
 <link rel="icon" type="image/svg+xml" href="logo.svg?v=3">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=3">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="css/06-navigation.css?v=bd00df02">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@500;600;700&family=Reem+Kufi:wght@500;600;700&family=Tajawal:wght@400;500;700;800&display=swap">
 <style>
 /* VOICE: رفيق برّ واثق وبسيط. IDEA: ثلاث خطوات ثم خريطة حيّة. PICTURE: الخريطة بكامل الشاشة وبطاقة واحدة تحت.
@@ -288,7 +288,7 @@ body.playing #card,body.playing .fabs{opacity:0;pointer-events:none;transition:o
     <div class="brand" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M22 2.5c.4 3.6 1.4 4.6 5 5-3.6.4-4.6 1.4-5 5-.4-3.6-1.4-4.6-5-5 3.6-.4 4.6-1.4 5-5z" fill="#1B1404"/><path d="M3 30c4.5-3.4 9.5-5.6 10-9.6.2-1.8 1.6-3.4 4-4.4-1.2 1.4-1.4 2.8-.6 4.4 1.8 3.6 6.2 6 10.6 9.6z" fill="#1B1404"/><path d="M15.6 29.4l.2-2.6M16 24.6l.2-1.8" stroke="#F2B544" stroke-width="1.4" stroke-linecap="round" fill="none"/></svg></div>
     <input id="q" type="search" enterkeyhint="search" placeholder="ابحث أو اسأل رفيق…" aria-label="بحث" autocomplete="off">
     <button type="button" class="mic" id="bMic" aria-label="اسأل بصوتك" title="اسأل بصوتك"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3.5"/><path d="M8.5 21.5h7"/></svg></button>
-    <button aria-label="بحث"><svg class="i"><use href="#i-search"/></svg></button>
+    <button type="submit" aria-label="بحث"><svg class="i"><use href="#i-search"/></svg></button>
   </form>
   <div class="res glass" id="res" hidden></div>
   <div class="pick" id="pickHint" hidden><svg class="i"><use href="#i-flag"/></svg>اضغط على مكان الوجهة في الخريطة</div>
@@ -440,7 +440,7 @@ details summary{cursor:pointer;color:var(--mut);font-weight:700;min-height:40px;
 .modal{position:fixed;inset:0;z-index:4000;background:rgba(10,12,16,.55);display:grid;place-items:center;padding:20px}
 .mcard{width:min(420px,100%);border-radius:26px;padding:16px;display:grid;gap:12px}
 </style>
-<section class="card glass" id="card" aria-label="لوحة الرحلة">
+<section class="card glass" id="card" aria-label="لوحة المشوار">
   <button class="grab" id="grab" aria-label="تكبير أو تصغير اللوحة"><span></span></button>
   <div id="cv"></div>
   <div class="cmore" id="cMore" hidden><button type="button" id="cMoreB"><span>المزيد</span><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button></div>
@@ -451,11 +451,11 @@ details summary{cursor:pointer;color:var(--mut);font-weight:700;min-height:40px;
   <div id="instBody"></div>
   <div class="instb"><button class="btn pri" id="instGo" hidden></button><button class="btn ghost" id="instX">لاحقاً</button></div>
 </div></div>
-<div class="modal" id="joinModal" hidden><form class="mcard glass" id="joinForm">
+<div class="modal" id="joinModal" hidden role="dialog" aria-modal="true" aria-labelledby="jBy" aria-describedby="jTitle"><form class="mcard glass" id="joinForm">
   <div class="lv-hero"><h3 id="jBy">وصلتك دعوة لرحلة</h3><p id="jTitle">جاري تحميل تفاصيل الرحلة…</p></div>
   <p class="sub">بيوصل طلبك لصاحب الرحلة. إذا وافق، يظهر موقعك للربع على الخريطة مباشرة، وتشوف مواقعهم والوجهة.</p>
-  <input class="in lg" id="jName" maxlength="24" placeholder="اكتب اسمك" autocomplete="nickname">
-  <button class="btn pri big"><svg class="i"><use href="#i-check"/></svg>اطلب الانضمام</button>
+  <label for="jName">اسمك في الرحلة</label><input class="in lg" id="jName" maxlength="24" placeholder="اكتب اسمك" autocomplete="nickname" required>
+  <button class="btn pri big" id="jSubmit" type="submit"><svg class="i"><use href="#i-check"/></svg>اطلب الانضمام</button>
   <button class="btn ghost" type="button" id="jNo">لا، مو الحين</button>
   <p class="fine" style="text-align:center">بعد الموافقة بيطلب منك الجوال السماح بالموقع، اختر «سماح».</p>
 </form></div>
@@ -506,23 +506,30 @@ details summary{cursor:pointer;color:var(--mut);font-weight:700;min-height:40px;
 <div id="toast" class="glass" role="status"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script src="js/01-core.js?v=d683cd54"></script>
-<script src="js/02-location.js?v=3f190746"></script>
-<script src="js/03-fuel-route.js?v=2067625c"></script>
-<script src="js/04-weather.js?v=043679ce"></script>
-<script src="js/05-drive.js?v=2f4394df"></script>
-<script src="js/06-search-ai.js?v=4bc22422"></script>
-<script src="js/07-voice.js?v=93e65b17"></script>
-<script src="js/08-saved-barr.js?v=95a22e94"></script>
-<script src="js/09-trip.js?v=2389ad17"></script>
-<script src="js/10-compass-places.js?v=76f507d0"></script>
-<script src="js/11-group.js?v=3cfb917b"></script>
-<script src="js/12-walkie.js?v=98cd33bb"></script>
-<script src="js/13-views.js?v=205b70e0"></script>
-<script src="js/14-offline-gpx.js?v=db043139"></script>
-<script src="js/15-settings-prayer.js?v=491b983c"></script>
-<script src="js/16-overlays.js?v=b15cf0af"></script>
-<script src="js/17-start.js?v=e955dd35"></script>
+<script src="js/00-config.js?v=11928893"></script>
+<script src="js/00-data-input.js?v=fbf62af4"></script>
+<script src="js/00-ingest.js?v=5423e0d8"></script>
+<script src="js/00-navigation.js?v=83576831"></script>
+<script src="js/00-offline-plan.js?v=c059148c"></script>
+<script src="js/00-pwa.js?v=7887face"></script>
+<script src="js/00-runtime.js?v=a702a302"></script>
+<script src="js/01-core.js?v=267cd363"></script>
+<script src="js/02-location.js?v=f34d7340"></script>
+<script src="js/03-fuel-route.js?v=ee4b9899"></script>
+<script src="js/04-weather.js?v=442e644c"></script>
+<script src="js/05-drive.js?v=1310e86d"></script>
+<script src="js/06-search-ai.js?v=0f62c07d"></script>
+<script src="js/07-voice.js?v=82a69ad5"></script>
+<script src="js/08-saved-barr.js?v=a24e1968"></script>
+<script src="js/09-trip.js?v=3cac861b"></script>
+<script src="js/10-compass-places.js?v=a16d19c2"></script>
+<script src="js/11-group.js?v=a7495ba2"></script>
+<script src="js/12-walkie.js?v=109130e8"></script>
+<script src="js/13-views.js?v=91198c7b"></script>
+<script src="js/14-offline-gpx.js?v=29597de0"></script>
+<script src="js/15-settings-prayer.js?v=a65ecc5e"></script>
+<script src="js/16-overlays.js?v=be017458"></script>
+<script src="js/17-start.js?v=74a4d892"></script>
 
 <style>
 /* ======== هوية رفيق المشوار 2.0: رمل الظهيرة وليل البر وجمرة النار ======== */
@@ -1092,7 +1099,7 @@ body:has(#qkInfo:not([hidden])) #crBtn{display:none}.mppin{font-size:28px;line-h
 </style>
 
 <script src="js/18-minimize.js?v=5e80df86"></script>
-<script src="js/19-drag.js?v=574bc2bf"></script>
+<script src="js/19-drag.js?v=128de7d9"></script>
 <style>body[data-view="home"]:not(.driving) #card:not(.open){touch-action:none}#card.dragging{box-shadow:0 12px 32px rgba(0,0,0,.35)!important;opacity:.96}#dvVoice.dragging,#minDock.dragging .mzpill{transform:scale(1.08)!important;box-shadow:0 8px 24px rgba(0,0,0,.35)!important;cursor:grabbing}</style>
 <style>
 /* ===== ساعة رفيق: عقارب فخمة + بوصلة + اتجاه القبلة ===== */
@@ -1132,8 +1139,8 @@ body.hmOn.hmOpen[data-view="home"] #card .minb.hm,body.hmOn.hmOpen[data-view="ho
 @keyframes hmIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){body.hmOn.hmOpen #card{animation:none!important}}
 </style>
-<script src="js/20-menu.js?v=7224879c"></script>
-<script src="js/21-watch.js?v=a6f3dfd7"></script>
+<script src="js/20-menu.js?v=f2f28abf"></script>
+<script src="js/21-watch.js?v=4a751e12"></script>
 
 <style>
 .minb,.res .minb{flex:none;width:42px!important;height:42px!important;min-height:0!important;padding:0!important;display:grid!important;place-items:center;border:0!important;border-radius:13px!important;background:#F1F3F4!important;color:#3C4043!important;box-shadow:none!important;cursor:pointer}
@@ -1576,13 +1583,13 @@ body.redm::after{content:"";position:fixed;left:0;right:0;top:0;bottom:calc(-1 *
 </style>
 <script src="js/23-card-drag.js?v=ac272024"></script>
 <script src="js/24-quakes.js?v=02048053"></script>
-<script src="js/25-shops-map.js?v=b45e1df2"></script>
+<script src="js/25-shops-map.js?v=4dadf9df"></script>
 <script src="js/26-walkie-video.js?v=92675417"></script>
-<script src="js/27-tour.js?v=ed1282f9"></script>
+<script src="js/27-tour.js?v=90385bf9"></script>
 <script src="js/28-clear-routes.js?v=3d7d6802"></script>
 <script src="js/29-near-marks.js?v=4e03413e"></script>
 <script src="js/30-map-pick.js?v=36072ac7"></script>
-<script src="js/31-keep.js?v=28d40fe0"></script>
+<script src="js/31-keep.js?v=dffded11"></script>
 <style>@media(min-width:900px){body:not([data-view="home"]) #card .grab,body:not([data-view="home"]) #card .thead{cursor:move}#card.cdrag{transition:none!important;user-select:none;box-shadow:0 24px 60px rgba(8,12,30,.5)!important}}</style>
 </body>
 </html>

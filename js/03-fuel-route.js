@@ -107,11 +107,11 @@ let mname='',mnote=LS.get('rafiq.mnote','');
 
 
 // ---- الزحمة الحية من TomTom (Routing API Orbis v2). المفتاح مقيّد على نطاقات fadaa4.com وrafiqalmishwar.com ----
-const TT_KEY='soSzASnO2cc9i8UYPShfzxIztyjCafRX';let trfLayer=null;
+const TT_KEY=RafiqConfig.tomtomKey;let trfLayer=null;
 function ttParse(rt){const geo=[];(rt.legs||[]).forEach(l=>(l.points||[]).forEach(q=>geo.push([q.latitude,q.longitude])));if(geo.length<2)return null;
   const sm=rt.summary||{},delay=sm.trafficDelayInSeconds||0,tt=sm.travelTimeInSeconds||0;
   return{dist:sm.lengthInMeters,dur:tt,delay,free:Math.max(0,tt-delay),geo,secs:(rt.sections||[]).filter(x=>String(x.sectionType).toUpperCase()==='TRAFFIC'),live:true}}
-async function ttRoutes(p){const loc=p.map(x=>x[0].toFixed(6)+','+x[1].toFixed(6)).join(':'),alt=p.length===2?'&maxAlternatives=3':'';
+async function ttRoutes(p){if(!TT_KEY)return null;const loc=p.map(x=>x[0].toFixed(6)+','+x[1].toFixed(6)).join(':'),alt=p.length===2?'&maxAlternatives=3':'';
   const urls=[`https://api.tomtom.com/maps/orbis/routing/calculateRoute/${loc}/json?apiVersion=2&key=${TT_KEY}&traffic=live&sectionType=traffic&travelMode=car${alt}`,
     `https://api.tomtom.com/maps/orbis/routing/calculateRoute/${loc}/json?apiVersion=2&key=${TT_KEY}&traffic=live&sectionType=traffic&travelMode=car`,
     `https://api.tomtom.com/routing/1/calculateRoute/${loc}/json?key=${TT_KEY}&traffic=true&travelMode=car&sectionType=traffic${alt}`];
@@ -122,7 +122,7 @@ async function osrmCar(p){try{const c=p.map(x=>x[1].toFixed(6)+','+x[0].toFixed(
   if(j.code!=='Ok')return null;return(j.routes||[]).map(r=>({dist:r.distance,dur:r.duration,geo:r.geometry.coordinates.map(x=>[x[1],x[0]]),secs:[],live:false}))}catch(e){return null}}
 // أسماء المدن التي يمر بها كل مسار (عبر …)
 const viaCache={};
-async function townAt(ll){const k=ll[0].toFixed(2)+','+ll[1].toFixed(2);if(k in viaCache)return viaCache[k];
+async function townAt(ll){if(!TT_KEY)return "";const k=ll[0].toFixed(2)+','+ll[1].toFixed(2);if(k in viaCache)return viaCache[k];
   let n='';try{const j=await(await fetch(`https://api.tomtom.com/search/2/reverseGeocode/${ll[0].toFixed(5)},${ll[1].toFixed(5)}.json?key=${TT_KEY}&language=ar&entityType=Municipality`)).json();
     const a=(j.addresses&&j.addresses[0]&&j.addresses[0].address)||{};n=a.municipality||a.municipalitySubdivision||''}catch(e){}
   return viaCache[k]=n}
@@ -146,16 +146,17 @@ const jc={dep:0,fuel:LS.get('rafiq.fuel','91'),cons:+LS.get('rafiq.cons','10')||
 const clock=t=>new Date(t).toLocaleTimeString('ar-SA-u-nu-latn',{hour:'numeric',minute:'2-digit'});
 const dayOf=t=>{const a=new Date(),b=new Date(t);a.setHours(0,0,0,0);b.setHours(0,0,0,0);const d=Math.round((b-a)/864e5);return d===0?'':d===1?' (بكرة)':' (بعد '+d+' أيام)'};
 // ---- الطقس والأمطار (Open-Meteo: مجاني وبدون مفتاح) وأوقات الصلاة (أم القرى، تحسب على الجهاز) ----
-const WXC={},WXV='wind_direction_10m,temperature_2m,apparent_temperature,precipitation_probability,precipitation,weather_code,wind_speed_10m,wind_gusts_10m,visibility,uv_index,is_day';
+const WXV='wind_direction_10m,temperature_2m,apparent_temperature,precipitation_probability,precipitation,weather_code,wind_speed_10m,wind_gusts_10m,visibility,uv_index,is_day';
 const wxKey=p=>(+p[0]).toFixed(2)+','+(+p[1]).toFixed(2);
-async function wxGet(lls){const keys=lls.map(wxKey),need=[...new Set(keys.filter(k=>!WXC[k]||Date.now()-WXC[k].at>1800000))];
-  if(need.length){const la=need.map(k=>k.split(',')[0]).join(','),lo=need.map(k=>k.split(',')[1]).join(',');
-    const j=u=>fetch(u).then(r=>r.ok?r.json():null).catch(()=>null);
-    const[f,a]=await Promise.all([j(`https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&hourly=${WXV}&timeformat=unixtime&timezone=auto&forecast_days=4`),
-      j(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${la}&longitude=${lo}&hourly=dust,pm10&timeformat=unixtime&timezone=auto&forecast_days=4`)]);
-    const F=f?(Array.isArray(f)?f:[f]):[],A=a?(Array.isArray(a)?a:[a]):[];
-    need.forEach((k,i)=>{if(F[i]&&F[i].hourly&&F[i].hourly.time)WXC[k]={at:Date.now(),h:F[i].hourly,dust:A[i]&&A[i].hourly&&A[i].hourly.dust?A[i].hourly.dust:null,pm:A[i]&&A[i].hourly&&A[i].hourly.pm10?A[i].hourly.pm10:null}})}
-  return keys.map(k=>WXC[k]||null)}
+const wxJSON=async u=>(await RafiqRuntime.fetchJSON(u)).data;
+const WXC=RafiqRuntime.createBatchCache({maxEntries:96,batchSize:32,maxConcurrent:2,load:async need=>{
+  const la=need.map(k=>k.split(',')[0]).join(','),lo=need.map(k=>k.split(',')[1]).join(',');
+  const[f,a]=await Promise.all([wxJSON(`https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&hourly=${WXV}&timeformat=unixtime&timezone=auto&forecast_days=4`),
+    wxJSON(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${la}&longitude=${lo}&hourly=dust,pm10&timeformat=unixtime&timezone=auto&forecast_days=4`)]);
+  const aligned=v=>{const x=v?(Array.isArray(v)?v:[v]):[];return x.length===need.length?x:[]},F=aligned(f),A=aligned(a);
+  return need.map((k,i)=>F[i]&&F[i].hourly&&F[i].hourly.time?.length?{at:Date.now(),h:F[i].hourly,dust:A[i]?.hourly?.dust||null,pm:A[i]?.hourly?.pm10||null}:null)
+}});
+const wxGet=lls=>WXC.get(lls.map(wxKey));
 function wxAt(w,t){if(!w)return null;const T=w.h.time,s=t/1000;if(s<T[0]-1800||s>T[T.length-1]+1800)return null;
   const i=Math.max(0,Math.min(T.length-1,Math.round((s-T[0])/3600))),g=k=>w.h[k]?w.h[k][i]:null;
   return{t:T[i]*1000,tmp:g('temperature_2m'),feel:g('apparent_temperature'),pp:g('precipitation_probability')||0,pr:g('precipitation')||0,code:g('weather_code'),
@@ -184,7 +185,7 @@ function isDark(ll,t){const p=prayers(ll[0],ll[1],t);return t>=p.maghrib||t<p.su
 const fmtLeft=ms=>{const m=Math.round(ms/60000);if(m<60)return m+' دقيقة';const h=Math.floor(m/60),r=m%60;return(h===1?'ساعة':h===2?'ساعتين':h+' ساعات')+(r?' و'+r+' د':'')};
 const hr=t=>new Date(t).toLocaleTimeString('ar-SA-u-nu-latn',{hour:'numeric'});
 // ---- بطاقة الطقس في الرئيسية وقياس المسافة ----
-let wxLast='',wxMini='',wxTok=0,wxWhere='';
+let wxLast='',wxMini='',wxTok=0;
 function wxSpot(){if(view==='wx'&&WXP)return[WXP.ll,'في '+WXP.n];if(view==='measure'&&pts.length)return[pts[0],pts.length>1?'عند نقطة البداية':'عند النقطة'];if(myPos)return[myPos,'عند موقعك'];const c=map.getCenter();return[[c.lat,c.lng],'وسط الخريطة']}
 function wxBest(w){// أنسب ساعتين للمشي خلال الـ 24 ساعة الجاية
   const now=Date.now();let best=null;
@@ -208,7 +209,17 @@ function wxHtml(w,where,ll){const now=Date.now(),x=wxAt(w,now);if(!x)return'';
     <div class="wxr"><span class="${rain>=40?'hot':''}">💧 مطر ${rain}%<small>خلال 3 ساعات</small></span><span>💨 ${Math.round(x.wind)} كم/س<small>هبات ${Math.round(x.gust)}</small></span><span>🔆 ${x.day?Math.round(x.uv):'—'}<small>${x.day?'أشعة '+uvTx(x.uv):'ليل'}</small></span><span>🕌 ${PRN[nx[0]]}<small>${clock(nx[1])}</small></span></div>
     <div class="wxh" aria-label="الساعات الجاية">${hs.map(y=>`<div><small>${hr(y.t)}</small><i>${wxIc(y)}</i><b>${Math.round(y.tmp)}°</b><em class="${y.pp>=40?'hot':''}">${y.pp?y.pp+'%':''}</em></div>`).join('')}</div>
     ${tips.length?`<ul class="wxt">${tips.map(t=>'<li>'+t+'</li>').join('')}</ul>`:''}`}
-async function paintWx(){const el=$('wxBox');if(!el)return;const[ll,where]=wxSpot(),my=++wxTok,[w]=await wxGet([ll]);if(my!==wxTok)return;
-  wxLast=w?wxHtml(w,where,ll):'';const x=w&&wxAt(w,Date.now());wxMini=x?`<i>${wxIc(x)}</i><b class="num">${Math.round(x.tmp)}°</b>${x.pp>=30?`<small>💧${x.pp}%</small>`:''}`:'';
-  const e=$('wxBox');if(e){e.innerHTML=wxLast;e.hidden=!wxLast}const c=$('hWx');if(c&&wxMini){c.outerHTML=`<button class="wxchip" id="hWx" aria-label="الطقس">${wxMini}</button>`;$('hWx').onclick=wxOpen}{const m=$('mWx');if(m){m.innerHTML=wxMini||'';m.hidden=!wxMini}}}
+let wxPaintKey='',wxPaintAt=0,wxPaintPending=null,wxLastKey='';
+function wxDisplay(){const[ll,where]=wxSpot();return wxLastKey===wxKey(ll)+'|'+where&&WXC.peek(wxKey(ll))?wxLast:''}
+function wxApply(){const e=$('wxBox'),html=wxDisplay();if(e){if(e.innerHTML!==html)e.innerHTML=html;e.hidden=!html}
+  const status=$('wxStatus');if(status){status.hidden=!!html;status.textContent=html?'':'تعذّر تحميل الطقس؛ جرّب التحديث ↻'}
+  const m=$('mWx');if(m){if(m.innerHTML!==wxMini)m.innerHTML=wxMini;m.hidden=!wxMini}}
+function wxInvalidate(){WXC.clear();wxTok++;wxPaintKey='';wxPaintAt=0;wxPaintPending=null;wxLastKey='';wxLast='';wxMini=''}
+async function paintWx(){if(document.hidden)return;const el=$('wxBox');if(!el&&view!=='home')return;const[ll,where]=wxSpot(),key=wxKey(ll)+'|'+where;
+  if(wxPaintPending===key)return;if(wxPaintKey===key&&Date.now()-wxPaintAt<60000&&wxLastKey===key){wxApply();return}
+  const my=++wxTok;wxPaintPending=key;wxPaintKey=key;wxPaintAt=Date.now();if(wxLastKey!==key){wxMini='';wxApply()}
+  const[w]=await wxGet([ll]);if(my!==wxTok)return;wxPaintPending=null;const[spot,label]=wxSpot();if(key!==wxKey(spot)+'|'+label)return;
+  wxLast=w?wxHtml(w,where,ll):'';wxLastKey=key;const x=w&&wxAt(w,Date.now());wxMini=x?`<i>${wxIc(x)}</i><b class="num">${Math.round(x.tmp)}°</b>${x.pp>=30?`<small>💧${x.pp}%</small>`:''}`:'';
+  if(!document.hidden)wxApply()}
+
 

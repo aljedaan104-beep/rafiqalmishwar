@@ -82,7 +82,7 @@ async function askTraffic(q,drop){const p=askPlace(q,drop);let g=p?await geo1(p)
   const bb=[c[1]-r,c[0]-r*.9,c[1]+r,c[0]+r*.9].map(v=>v.toFixed(4)).join(',');
   if(!OV.traffic){OV.traffic=true;ovSave();ovApply()}map.setView(c,11);askLayer.clearLayers();
   const f=encodeURIComponent('{incidents{type,geometry{type,coordinates},properties{iconCategory,magnitudeOfDelay,events{description},from,to,length,delay,roadNumbers}}}');
-  let inc=null;try{const r2=await fetch(`https://api.tomtom.com/traffic/services/5/incidentDetails?key=${TT_KEY}&bbox=${bb}&fields=${f}&language=ar&timeValidityFilter=present`);if(r2.ok)inc=(await r2.json()).incidents}catch(e){}
+  let inc=null;if(TT_KEY)try{const r2=await fetch(`https://api.tomtom.com/traffic/services/5/incidentDetails?key=${TT_KEY}&bbox=${bb}&fields=${f}&language=ar&timeValidityFilter=present`);if(r2.ok)inc=(await r2.json()).incidents}catch(e){}
   const where=g?g.n:'المنطقة الظاهرة';
   if(!inc){ansShow('🚦 الزحمة في '+esc(where),'شغّلت لك طبقة الزحمة على الخريطة: الأحمر زحمة شديدة، والأصفر متوسطة، والأخضر سالك. ما قدرت أجيب قائمة الطرق الحين.');return}
   const jams=inc.filter(x=>x.properties&&(x.properties.iconCategory===6||x.properties.delay>0)).sort((a,b)=>(b.properties.delay||0)-(a.properties.delay||0)||(b.properties.length||0)-(a.properties.length||0)).slice(0,6);
@@ -132,7 +132,7 @@ async function askLayerAt(q,key,drop,label,z){const p=askPlace(q,drop),g=p?await
 // أمثلة تظهر لما تضغط على خانة البحث
 const ASK_EX=['أزحم طريق بالرياض الحين','حدود حي النرجس','طقس أبها','أقرب محطة بنزين','متى أذان المغرب','من الرياض إلى القصيم','كاميرات ساهر في جدة','رمال للتطعيس قرب الرياض'];
 // ================= «رفيق» المساعد الذكي (Claude عبر وسيط Cloudflare) =================
-const AI_URL='https://rafiq.aljedaan104.workers.dev';
+// AI_URL is defined once in 00-ingest.js.
 const ai={conv:[],busy:false,thread:[]};
 const here=()=>myPos?{lat:myPos[0],lng:myPos[1],src:'موقع المستخدم'}:{lat:map.getCenter().lat,lng:map.getCenter().lng,src:'وسط الخريطة'};
 // يجيب موقع الجوال الحين إذا ما كان محدد (بدل ما نرجع لوسط الخريطة)
@@ -158,7 +158,7 @@ const AI_TOOLS=[
  {name:'show_on_map',description:'يحط علامة على الخريطة ويروح لها.',input_schema:{type:'object',properties:{lat:{type:'number'},lng:{type:'number'},label:{type:'string'},zoom:{type:'number'}},required:['lat','lng']},
   run:async a=>{ai.place={lat:+a.lat,lng:+a.lng,n:a.label||'المكان'};L.marker([a.lat,a.lng],{icon:L.divIcon({className:'',html:'<div class="nearmk">★</div>',iconSize:[26,26],iconAnchor:[13,13]})}).on('click',()=>placeSheet(+a.lat,+a.lng,a.label||'المكان')).bindTooltip(esc(a.label||''),{permanent:!!a.label,direction:'top'}).addTo(askLayer);map.setView([a.lat,a.lng],a.zoom||14);return{ok:true}}},
  {name:'traffic_now',description:'الزحمة المباشرة الحين حول مكان (نصف قطر تقريباً 25 كم): أزحم المقاطع مرتبة بالتأخير، وترسمها على الخريطة وتشغّل طبقة الزحمة.',input_schema:{type:'object',properties:{place:{type:'string'},lat:{type:'number'},lng:{type:'number'}}},
-  run:async a=>{const c=await placeLL(a),r=.22,bb=[c.lng-r,c.lat-r*.9,c.lng+r,c.lat+r*.9].map(v=>v.toFixed(4)).join(',');if(!OV.traffic){OV.traffic=true;ovSave();ovApply()}
+  run:async a=>{if(!TT_KEY)return{error:"traffic_unavailable"};const c=await placeLL(a),r=.22,bb=[c.lng-r,c.lat-r*.9,c.lng+r,c.lat+r*.9].map(v=>v.toFixed(4)).join(',');if(!OV.traffic){OV.traffic=true;ovSave();ovApply()}
     const f=encodeURIComponent('{incidents{type,geometry{type,coordinates},properties{iconCategory,magnitudeOfDelay,events{description},from,to,length,delay,roadNumbers}}}');
     const j=await(await fetch(`https://api.tomtom.com/traffic/services/5/incidentDetails?key=${TT_KEY}&bbox=${bb}&fields=${f}&language=ar&timeValidityFilter=present`)).json();
     const jams=(j.incidents||[]).filter(x=>x.properties&&(x.properties.iconCategory===6||x.properties.delay>0)).sort((x,y)=>(y.properties.delay||0)-(x.properties.delay||0)).slice(0,8);
@@ -264,12 +264,12 @@ function rqGet(){const o=LSj('rafiq.rq',{});return o.d===rqDay()?o:{d:rqDay(),n:
 function rqLeft(){return Math.max(0,RQ.max-rqGet().n)}
 function rqUse(){const o=rqGet();o.n++;LS.set('rafiq.rq',JSON.stringify(o));return o.n}
 const RQ_DONE='خلصت أسئلتك لرفيق اليوم ('+RQ.max+' سؤال). ترجع بكرة إن شاء الله. باقي التطبيق كله شغّال: الخرائط، والطلعة مع الربع، واللاسلكي، والبوصلة.';
-async function aiAsk(q){if(ai.busy)return;
+async function aiAsk(q){if(!AI_URL)return toast("رفيق الذكي غير متاح في هذه البيئة");if(ai.busy)return;
   if(!rqLeft()){window.unMin&&unMin($('res'));ai.thread.push({r:'u',t:q},{r:'a',t:RQ_DONE});$('q').value='';aiPaint();use('ai_limit');return}
   rqUse();use('ai');if(rqLeft()===5)setTimeout(()=>toast('باقي لك 5 أسئلة لرفيق اليوم'),1500);window.unMin&&unMin($('res'));ai.busy=true;ai.place=null;dirTok++;askLayer.clearLayers();ai.thread.push({r:'u',t:q});
   const base=ai.conv.length;ai.conv.push({role:'user',content:q});$('q').value='';$('q').placeholder='اسأل رفيق سؤال ثاني…';aiPaint();let fresh=false,tries=0;
   // طلب واحد مع إعادة محاولة تلقائية للأعطال المؤقتة (الشبكة، الخادم مشغول)
-  const call=async()=>{for(;;){let r;try{r=await fetch(AI_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:ai.conv,tools:aiDefs(),dev:RQ.dev})})}catch(e){if(tries++<2){await new Promise(z=>setTimeout(z,1500*tries));continue}throw new Error('net')}
+  const call=async()=>{for(;;){let r;try{r=await RafiqConfig.workerFetch('',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:ai.conv,tools:aiDefs(),dev:RQ.dev})})}catch(e){if(tries++<2){await new Promise(z=>setTimeout(z,1500*tries));continue}throw new Error('net')}
       if(r.status===429){try{const j=await r.clone().json();if(j&&j.error==='daily')throw new Error('daily')}catch(e){if(e.message==='daily')throw e}}
       if((r.status===429||r.status===529||r.status>=500)&&tries++<2){await new Promise(z=>setTimeout(z,2000*tries));continue}return r}};
   try{for(let step=0;step<8;step++){const r=await call();

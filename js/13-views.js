@@ -1,60 +1,131 @@
 // رفيق المشوار: الواجهات (كل الشاشات)
 // ================= الواجهات =================
 let tripEdit=false,tripSure='',rmSure='';
-let view='home',prevView='home',menuOpen=false,lastRefresh=0,refreshT=null;
+let view='home',menuOpen=false,lastRefresh=0,refreshT=null;
+const navTrail=RafiqNav.createTrail();
 const wiz={title:'',dest:null};
-// «مع الربع»: ضغطة وحدة تبدأ المشاركة. بدون اسم للرحلة وبدون وجهة (تقدر تحددها بعدين إذا تبي)
+let homeConfirm=null;
+function clearHomeConfirm(){homeConfirm=null}
+function menuConfirm(key,action){
+  if(homeConfirm?.key===key&&homeConfirm.until>Date.now()){clearHomeConfirm();return action()}
+  homeConfirm={key,until:Date.now()+5000};render();toast('اضغط تأكيد الحذف خلال خمس ثوانٍ');
+  setTimeout(()=>{if(homeConfirm?.key===key&&homeConfirm.until<=Date.now()){clearHomeConfirm();if(view==='home')render()}},5100)
+}
+function menuArmed(key){return homeConfirm?.key===key&&homeConfirm.until>Date.now()}
 let shareBusy=false;
-async function startShare(){if(live.joined&&live.owner)return setView('w3',true);if(shareBusy)return;
+function tripNavState(){return {joined:live.joined,room:!!live.room,state:live.state,saved:!!LSj('rafiq.trip',null),busy:shareBusy,points:pts.length}}
+async function openTripEntry(){
+  const intent=RafiqNav.tripIntent(tripNavState());
+  if(intent==='busy')return toast('جاري تجهيز الرحلة، لحظة…');
+  if(intent==='active')return setView('trip',true);
+  if(intent==='pending')return setView('wait',true);
+  if(intent==='joining'||intent==='reconnecting'){
+    if(intent==='joining'&&!$('joinModal').hidden){updateJoinModal();return}
+    return toast('جاري الاتصال بالرحلة. حاول بعد لحظات.');
+  }
+  if(intent==='resume'){
+    shareBusy=true;try{tabPaint();if(!await resumeSaved(LSj('rafiq.trip',null)))toast('تعذّر استئناف الرحلة. جرّب مرة ثانية.')}
+    catch(_){toast('تعذّر استئناف الرحلة. تحقق من الاتصال.')}
+    finally{shareBusy=false;tabPaint()}return;
+  }
+  // Starting a new location-sharing session always requires a deliberate confirmation.
+  setView('w0',true);
+}
+async function startShare(){
+  if(shareBusy)return;
+  if(live.room||live.joined||LSj('rafiq.trip',null))return openTripEntry();
   if(!myName())return setView('w0',true);
   shareBusy=true;wiz.title='رحلة '+myName();wiz.dest=null;
-  try{if(await createTrip())setView('w3',true);else toast('ما قدرت أبدأ المشاركة، جرّب مرة ثانية')}finally{shareBusy=false}}
-function setView(v,open){if(v==='sos')v='home';if(v==='home'&&view!=='home')document.body.classList.remove('hmOpen');if(v!==view)use('v_'+v);if(view==='measure'&&v==='home'&&!drv.on&&pts.length)clearRoute();if(document.body.classList.contains('asking')){$('res').hidden=true;askMode(false)}if(v!==view&&(v==='back'||v==='measure'||v==='saved'))prevView=(view==='back'||view==='measure'||view==='saved')?prevView:view;
-  if(view==='measure'&&v!=='measure'){/* نخلي القياس ظاهر على الخريطة */}
-  view=v;menuOpen=false;tripEdit=false;tripSure='';render();if(open!==undefined)card.classList.toggle('open',!!open);if(v==='home'&&isMob())card.classList.remove('open')}
-function goBack(){setView(live.joined?'trip':prevView==='trip'&&!live.joined?'home':prevView)}
-function refresh(soon){if(typing())return;if(!['home','trip','back'].includes(view))return;
-  const now=Date.now();if(now-lastRefresh>1500){lastRefresh=now;render()}else{clearTimeout(refreshT);refreshT=setTimeout(()=>{lastRefresh=Date.now();if(!typing())render()},soon?300:1500)}}
+  const b=$('w0Go');if(b){b.disabled=true;b.textContent='جاري تجهيز الرحلة…'}
+  try{if(await createTrip())setView('w3',true);else toast('ما قدرت أبدأ المشاركة، جرّب مرة ثانية')}
+  catch(_){toast('تعذّر بدء المشاركة. تأكد من الاتصال وحاول مرة ثانية.');if(live.room&&!live.joined)try{closeRoom(true)}catch(_){}}
+  finally{shareBusy=false;if(view==='w0')render();tabPaint()}
+}
+function openOfflineFromHome(){off.est=null;off.layer=null;off.from=null;setView('offline',true)}
+function setView(v,open){
+  if(v==='sos')v='home';
+  if(!Object.hasOwn(VIEWS,v))return;
+  if(v!==view){
+    clearTimeout(refreshT);refreshT=null;
+    if(view==='offline'){off.est=null;off.from=null}
+    if(window.hmOpen)hmOpen(false);else document.body.classList.remove('hmOpen');
+    navTrail.visit(v);use('v_'+v);
+  }
+  if(document.body.classList.contains('asking')){$('res').hidden=true;askMode(false)}
+  // Changing screens must not erase route points. Clearing remains an explicit action.
+  view=v;menuOpen=false;tripEdit=false;tripSure='';
+  if(open!==undefined)card.classList.toggle('open',!!open);
+  if(v==='home'&&isMob())card.classList.remove('open');
+  render();
+}
+function goBack(){
+  let v=navTrail.previous();
+  if(!Object.hasOwn(VIEWS,v)||(['trip','w3'].includes(v)&&!live.joined)||(v==='wait'&&!live.room))v='home';
+  setView(v,v==='home'||v==='measure'?false:true)
+}
+function refresh(soon){if(document.hidden||typing()||!['home','trip','back'].includes(view))return;
+  if(view==='home'&&!document.body.classList.contains('hmOpen')){tabPaint();paintWx();return}
+  const now=Date.now(),target=view,run=()=>{refreshT=null;if(document.hidden||view!==target||typing())return;lastRefresh=Date.now();render()};
+  if(now-lastRefresh>1500){clearTimeout(refreshT);run()}else if(refreshT===null)refreshT=setTimeout(run,soon?300:1500)
+}
 const steps=n=>`<div class="steps">${[1,2,3].map(i=>`<i class="${i<=n?'on':''}"></i>`).join('')}<span>الخطوة ${['١','٢','٣'][n-1]} من ٣</span></div>`;
 const ico=n=>`<svg class="i"><use href="#i-${n}"/></svg>`;
 
+const environmentNotice=()=>RafiqConfig.profile==='production'?'':'<p class="sub" role="status">'+(RafiqConfig.profile==='staging'?'بيئة اختبار — استخدم بيانات تجريبية':RafiqConfig.profile==='pilot'?'نسخة اختبار على الموقع — الخدمات المشتركة معطّلة مؤقتًا':'نسخة معاينة — الخدمات المشتركة معطّلة')+'</p>';
 const VIEWS={
-home:{html(){const saved=LSj('rafiq.trip',null);
-  const hh=new Date().getHours(),greet=hh>=4&&hh<12?'صباح الخير':'مساء الخير',nSaved=loadR().length;
-  return`<div class="v home">
-    <div class="hhead"><div><small class="hgreet">${greet}${myName()?' يا '+esc(myName()):''} 👋</small><h2 class="ttl">وين الطلعة اليوم؟</h2></div><div class="hright"><button class="shb" id="hShare" aria-label="شارك رابط التطبيق">${ico('share')}<span>شارك</span></button>${wxMini?`<button class="wxchip" id="hWx" aria-label="الطقس">${wxMini}</button>`:'<span id="hWx" hidden></span>'}</div></div>
-    ${!isStandalone()&&(isIOS||isAndroid||bip)&&!LS.get('rafiq.instx','')?`<div class="hinst"><button id="hInst">📲 <b>أضف التطبيق لشاشتك</b><small>يفتح بضغطة مثل أي تطبيق</small></button><button class="ib sm" id="hInstX" aria-label="إخفاء">${ico('x')}</button></div>`:''}
-    ${saved&&!live.joined?`<div class="hres"><button class="btn grn big" id="hResume">${ico('users')}ارجع لرحلة «${esc(saved.title||'الرحلة')}»</button><button class="ib" id="hForget" aria-label="احذف الطلعة من جهازي">${ico('trash')}</button></div>`:''}
-    <button class="cta" id="hNew"><span class="ctai">${ico('users')}</span><span class="ctat"><b>ابدأ رحلة مع الربع</b><small>ادعُ ربعك برابط وشوفوا مواقع بعض مباشرة</small></span><span class="ctaa" aria-hidden="true">‹</span></button>
-    <div class="qgrid q4">
-      <button class="qa t-red qpeek" id="hNewP"><span class="qi">${ico('users')}</span><b>مع الربع</b><small>رحلة جماعية</small></button>
-      <button class="qa t-amber qpeek" id="hShareP"><span class="qi">${ico('share')}</span><b>شارك التطبيق</b><small>للقروبات</small></button>
-      <button class="qa t-teal" id="hMeasure"><span class="qi">${ico('ruler')}</span><b>طريق ومسافة</b><small>الوقت والزحمة وساهر</small></button>
-      <button class="qa t-blue qpeek" id="hSet"><span class="qi">⚙️</span><b>الإعدادات</b><small>المظهر والنسخة والأذونات</small></button><button class="qa t-blue qpeek" id="hTour"><span class="qi">🎬</span><b>جولة بالصوت</b><small>شوف التطبيق يشتغل قدامك</small></button>
-      <button class="qa t-teal" id="hGrp"><span class="qi">${ico('users')}</span><b>مجموعتي</b><small>${crew.filter(x=>x.s).length?crew.filter(x=>x.s).length+' يوصلهم إشعار':'دعوات بإشعار فوري'}</small></button>
+home:{html(){
+  const saved=LSj('rafiq.trip',null),nSaved=loadR().length,nav=RafiqNav.quickState(tripNavState());
+  const btn=(id,icon,label,detail='')=>`<button class="rf-tool" id="${id}" type="button"><span class="rf-tool-icon" aria-hidden="true">${ico(icon)}</span><span><b>${label}</b>${detail?`<small>${detail}</small>`:''}</span></button>`;
+  return `<div class="v rf-menu">
+    <header class="rf-menu-head"><img src="logo.svg?v=3" alt="" width="36" height="36"><div><h2>رفيق المشوار</h2>${myName()?'<p>أهلاً '+esc(myName())+'</p>':''}</div><button class="ib" id="hMenuClose" aria-label="إغلاق القائمة">${ico('x')}</button></header>
+    ${environmentNotice()}
+    ${!isStandalone()&&(isIOS||isAndroid||bip)&&!LS.get('rafiq.instx','')?`<div class="hinst"><button id="hInst">📲 <b>أضف التطبيق لشاشتك</b><small>يفتح مثل أي تطبيق</small></button><button class="ib sm" id="hInstX" aria-label="إخفاء">${ico('x')}</button></div>`:''}
+    ${saved&&!live.joined&&!live.room?`<div class="rf-resume"><button class="btn" id="hResume">${ico('users')}استئناف «${esc(saved.title||'الرحلة')}»</button><button id="hForget" class="ib${menuArmed('saved')?' rf-confirm':''}" aria-label="${menuArmed('saved')?'تأكيد حذف سجل الرحلة':'احذف سجل الرحلة من جهازي'}">${ico('trash')}</button></div>`:''}
+    <div class="rf-main-actions">
+      <button class="rf-primary" id="hMeasure" type="button"><span aria-hidden="true">${ico('nav')}</span><span><b>${nav.route}</b><small>الطريق والمسافة والوقت</small></span></button>
+      <button class="rf-primary rf-primary-alt" id="hNew" type="button"><span aria-hidden="true">${ico('users')}</span><span><b>${nav.trip}</b><small>${live.joined?'عرض أعضاء الرحلة':'مشاركة الموقع مع الربع'}</small></span></button>
     </div>
-    ${track.pts.length>1?`<button class="strip back" id="hBack"><span class="ic">${ico('home')}</span><span class="tx"><small>${track.on?'<i class="recdot"></i>يتسجّل · ':''}الرجوع الآمن · مشيت ${esc(fmtD(trackLen()))}</small><b>${myPos?fmtDh(hav(myPos,track.pts[0])):'—'}</b><small>${myPos?'للبداية · '+bearing(myPos,track.pts[0]):'لنقطة البداية'}</small></span><span class="go">افتح</span></button>`:''}
+    <section class="rf-group" aria-label="أدوات المشوار">
+      <h3>أدوات المشوار</h3><div class="rf-tools">
+        ${btn('hOff','layers','خرائط دون نت','احفظ منطقة قبل الطلعة')}
+        ${btn('hBack','shield','الرجوع الآمن',track.on?'مسارك قيد التسجيل':track.pts.length>1?'لديك مسار مسجّل':'تسجيل المسار والرجوع')}
+        ${btn('hSaved','save','محفوظاتي',nSaved?nSaved+' مسار محفوظ':'المسارات المحفوظة')}
+        ${btn('hGrp','users','مجموعتي','الأصدقاء والدعوات')}
+        ${btn('hPrayer','compass','أوقات الصلاة','الصلاة والقبلة')}
+        ${btn('hShare','share','شارك التطبيق')}
+      </div>
+    </section>
     ${shownTrack?`<button class="btn ghost" id="hHideTrack">${ico('x')}إخفاء المسار المعروض</button>`:''}
-    ${pts.length>1?`<div class="lastr"><span>🛣️</span><div><small>آخر طريق</small><b>${esc((endName('a')||'نقطة البداية')+' ← '+(endName('b')||'الوجهة'))}</b></div><button class="ib sm" id="hRtOpen" aria-label="افتح الطريق">${ico('ruler')}</button><button class="ib sm danger" id="hRtClr" aria-label="امسح الطريق">${ico('x')}</button></div>`:''}
-    <div class="more"><div class="wxb" id="wxBox"${wxLast?'':' hidden'}>${wxLast}</div></div>
-    <a class="cpy" href="https://fadaa4.com/" target="_blank" rel="noopener"><img src="fadaa4-mark.png" alt="شعار شركة الفضاء الرابع"><span>© ${new Date().getFullYear()} الحقوق محفوظة<b>لشركة الفضاء الرابع</b></span></a>
+    ${pts.length>1?`<div class="rf-current-route"><div><small>طريقك الحالي</small><b>${esc((endName('a')||'البداية')+' ← '+(endName('b')||'الوجهة'))}</b></div><button class="ib" id="hRtOpen" aria-label="افتح الطريق">${ico('nav')}</button><button class="ib${menuArmed('route')?' rf-confirm':''}" id="hRtClr" aria-label="${menuArmed('route')?'تأكيد مسح الطريق':'امسح الطريق'}">${ico('trash')}</button></div>`:''}
+    <section class="rf-group" aria-label="التطبيق"><h3>التطبيق</h3><div class="rf-tools">
+      ${btn('hSet','dots','الإعدادات')}${btn('hTour','flag','جولة تعريفية')}
+      ${btn('hSugg','chat','أرسل ملاحظة')}
+    </div></section>
+    <a class="rf-credit" href="https://fadaa4.com/" target="_blank" rel="noopener"><img src="fadaa4-mark.png" alt="" width="24" height="24"><span>من تطوير شركة الفضاء الرابع</span></a>
   </div>`},
  bind(){
+  $('hMenuClose').onclick=()=>{if(window.hmOpen)hmOpen(false,true)};
   $('hShare').onclick=shareApp;
-  if($('hNewP'))$('hNewP').onclick=()=>$('hNew').click();
-  if($('hShareP'))$('hShareP').onclick=shareApp;
-  if($('hInst'))$('hInst').onclick=openInstall;if($('hInstX'))$('hInstX').onclick=()=>{LS.set('rafiq.instx','1');render()};
-  if($('hForget'))$('hForget').onclick=e=>{const b=e.currentTarget;if(!b.dataset.sure){b.dataset.sure=1;b.classList.add('sure');toast('اضغط 🗑 مرة ثانية عشان تحذف الطلعة من جهازك');setTimeout(()=>{delete b.dataset.sure;b.classList.remove('sure')},5000);return}LS.del('rafiq.trip');render();toast('حذفت الطلعة من جهازك')};
-  if($('hResume'))$('hResume').onclick=async()=>{const s=LSj('rafiq.trip',null);if(!s)return;if(!await resumeSaved(s)){LS.del('rafiq.trip');render();toast('ما قدرت أرجع للرحلة')}};
-  $('hNew').onclick=()=>startShare();
-  if($('hTrack'))$('hTrack').onclick=()=>{if(track.on){stopTrack();render()}else{startTrack();render()}};
   $('hMeasure').onclick=()=>setView('measure',false);
-  if($('hSet'))$('hSet').onclick=()=>setView('set',true);if($('hTour'))$('hTour').onclick=()=>{try{hmOpen(false)}catch(e){}window.trOffer&&trOffer()};if($('hSugg'))$('hSugg').onclick=()=>setView('sugg',true);if($('hGrp'))$('hGrp').onclick=()=>setView('grp',true);if($('hBsl'))$('hBsl').onclick=()=>setView('bsl',true);if($('hPlc'))$('hPlc').onclick=()=>setView('plc',true);if($('hClean'))$('hClean').onclick=()=>{cleanOpen=true;setView('saved',true)};if($('hSaved'))$('hSaved').onclick=()=>setView('saved',true);
-  if($('hBack'))$('hBack').onclick=()=>setView('back',true);
+  $('hNew').onclick=openTripEntry;
+  $('hOff').onclick=openOfflineFromHome;
+  $('hBack').onclick=()=>setView('back',true);
+  $('hSaved').onclick=()=>{cleanOpen=false;setView('saved',true)};
+  $('hPrayer').onclick=()=>setView('pray',true);
+  $('hSet').onclick=()=>setView('set',true);
+  $('hGrp').onclick=()=>setView('grp',true);
+  $('hSugg').onclick=()=>setView('sugg',true);
+  $('hTour').onclick=()=>{try{hmOpen(false)}catch(_){}window.trOffer&&trOffer()};
+  if($('hInst'))$('hInst').onclick=openInstall;
+  if($('hInstX'))$('hInstX').onclick=()=>{LS.set('rafiq.instx','1');render()};
+  if($('hResume'))$('hResume').onclick=openTripEntry;
+  if($('hForget'))$('hForget').onclick=()=>menuConfirm('saved',()=>{LS.del('rafiq.trip');render();toast('حذفت سجل الرحلة من جهازك')});
   if($('hHideTrack'))$('hHideTrack').onclick=()=>{map.removeLayer(shownTrack);shownTrack=null;render()};
-  if($('hWx'))$('hWx').onclick=wxOpen;
   if($('hRtOpen'))$('hRtOpen').onclick=()=>{setView('measure',false);map.fitBounds(L.latLngBounds(pts).pad(.2))};
-  if($('hRtClr'))$('hRtClr').onclick=()=>{clearRoute();render();toast('مسحت آخر طريق من الخريطة')};paintWx()}},
+  if($('hRtClr'))$('hRtClr').onclick=()=>menuConfirm('route',()=>{clearRoute();render();toast('مسحت الطريق من الخريطة')});
+  paintWx()
+ }},
+
 
 w1:{html(){return`<div class="v">${steps(1)}
     <h2 class="ttl">وش اسم الرحلة؟</h2>
@@ -77,27 +148,27 @@ w2:{html(){const D=wiz.dest;return`<div class="v">${steps(2)}
  bind(){$('wPrev').onclick=()=>setView('w1',true);
   if($('wDestName'))$('wDestName').oninput=e=>{wiz.dest.n=e.target.value.trim()||'الوجهة';placeDest(wiz.dest)};
   $('wNext2').onclick=next;if($('wSkip'))$('wSkip').onclick=next;
-  async function next(){const b=$('wNext2');b.disabled=true;b.textContent='لحظة…';if(await createTrip())setView('w3',true);else setView('w2')}}},
+  async function next(){if(shareBusy)return;shareBusy=true;const b=$('wNext2'),skip=$('wSkip');if(b){b.disabled=true;b.textContent='لحظة…'}if(skip)skip.disabled=true;try{if(await createTrip())setView('w3',true);else if(view==='w2')toast('تعذّر تجهيز الرحلة؛ جرّب مجدداً')}catch(_){if(live.room&&!live.joined)closeRoom(true,true);toast('تعذّر تجهيز الرحلة')}finally{shareBusy=false;if(view==='w2')render();tabPaint()}}}},
 
-wx:{html(){const[ll]=wxSpot(),P=WXX.d,T=WXT;
+wx:{html(){const[ll,where]=wxSpot(),P=ajCurrent(),T=WXT,w=WXC.peek(wxKey(ll)),html=w?wxHtml(w,where,ll):'';
   const tb=[['now','الحين'],['days','الأيام'],['wind','الرياح'],['rain','المطر']];
   return`<div class="v ajw">
     <div class="thead"><div class="ttl2">الأجواء</div><button class="ib" id="wxRef" aria-label="تحديث">↻</button><button class="ib" id="wxClose" aria-label="إغلاق">${ico('x')}</button></div>
     <div class="wxplace"><span>📍 ${esc(wxSpot()[1].replace(/^(عند|في) /,''))}</span>${WXP?'<button class="btn sm" id="wxMe">◎ موقعي</button>':''}<button class="btn sm" id="wxOther">🗺️ مكان ثاني</button></div>
     <div class="seg sset" id="wxTabs">${tb.map(([k,n])=>`<button type="button" data-v="${k}" class="${T===k?'on':''}" aria-pressed="${T===k}">${n}</button>`).join('')}</div>
-    ${T==='now'?`<div class="wxb" id="wxBox"${wxLast?'':' hidden'}>${wxLast}</div>${wxLast?'':'<div class="empty">جاري تحميل الطقس…</div>'}
+    ${T==='now'?`<div class="wxb" id="wxBox"${html?'':' hidden'}>${html}</div><div id="wxStatus" class="empty"${html?' hidden':''}>${WXX.failed===ajIdentity()?'تعذّر تحميل الطقس؛ جرّب التحديث ↻':'جاري تحميل الطقس…'}</div>
       ${ajDust()}${ajPray(ll)}<button class="btn" id="wxAsk">${ico('chat')}المستشار: اسأل رفيق عن الجو لطلعتك</button>`
-     :!P?`<div class="empty">${WXX.err?'ما قدرت أجيب التوقعات، تأكد من النت واضغط ↻':'جاري تحميل التوقعات…'}</div>`
-     :T==='days'?ajDays(P):T==='wind'?ajWind():ajRain(P)}
+     :T==='wind'?ajWind():!P?`<div class="empty">${WXX.failed===ajIdentity()?'ما قدرت أجيب التوقعات، تأكد من النت واضغط ↻':'جاري تحميل التوقعات…'}</div>`
+     :T==='days'?ajDays(P):ajRain(P)}
     <p class="src">المصدر: Open-Meteo (نماذج ECMWF و GFS و ICON) وجودة الهواء من Copernicus CAMS. توقعات وليست رصد مباشر.</p>
   </div>`},
- bind(){$('wxClose').onclick=()=>setView('home');$('wxRef').onclick=()=>{for(const k in WXC)delete WXC[k];WXX.at=0;WXX.d=null;paintWx();ajLoad(true);render()};
+ bind(){$('wxClose').onclick=()=>setView('home');$('wxRef').onclick=()=>{wxInvalidate();ajInvalidate();render()};
   $('wxTabs').onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;WXT=b.dataset.v;LS.set('rafiq.wxt',WXT);use('wx_'+WXT);render()};
-  $('wxOther').onclick=()=>{const c=map.getCenter(),ll=[c.lat,c.lng];WXP={ll,n:nearName(ll)||'وسط الخريطة'};WXX.at=0;WXX.d=null;toast('🗺️ هذا طقس وسط الخريطة. حرّك الخريطة واضغط «مكان ثاني» لمكان غيره');paintWx();ajLoad(true);render()};
-  if($('wxMe'))$('wxMe').onclick=()=>{WXP=null;WXX.at=0;WXX.d=null;paintWx();ajLoad(true);render()};
+  $('wxOther').onclick=()=>{const c=map.getCenter(),ll=[c.lat,c.lng];WXP={ll,n:nearName(ll)||'وسط الخريطة'};toast('🗺️ هذا طقس وسط الخريطة. حرّك الخريطة واضغط «مكان ثاني» لمكان غيره');render()};
+  if($('wxMe'))$('wxMe').onclick=()=>{WXP=null;render()};
   if($('wxAsk'))$('wxAsk').onclick=()=>aiAsk('وش رأيك بالأجواء اليوم وبكرة عند '+(WXP?WXP.n:'موقعي')+' للطلعة البرية؟ اذكر المطر والغبار والرياح والبرد');
-  {const[l0]=wxSpot(),k0=wxKey(l0);if(!WXC[k0]&&!(WXX.wk===k0&&Date.now()-WXX.wt<60000)){WXX.wk=k0;WXX.wt=Date.now();wxGet([l0]).then(r=>{if(view==='wx'&&r[0]){if(WXT==='now')paintWx();else render()}})}}
-  if(WXT==='now'&&!wxLast)paintWx();ajLoad()}},
+  ajLoad()}},
+
 
 pray:{html(){const[ll,where]=prSpot(),now=Date.now(),p=prayers(ll[0],ll[1],now),nx=prNext(ll,now),A=prCfg(),K=[21.422487,39.826206],qb=Math.round(brg(ll,K)),qd=hav(ll,K);
   const rows=[['fajr','الفجر'],['sun','الشروق'],['dhuhr','الظهر'],['asr','العصر'],['maghrib','المغرب'],['isha','العشاء']];
@@ -155,6 +226,7 @@ pray:{html(){const[ll,where]=prSpot(),now=Date.now(),p=prayers(ll[0],ll[1],now),
 set:{html(){const t=themeGet(),bk=+LS.get('rafiq.bkAt','0'),seg=(id,cur,opts)=>`<div class="seg sset" id="${id}">${opts.map(([v,n])=>`<button type="button" data-v="${v}" class="${cur===v?'on':''}" aria-pressed="${cur===v}">${n}</button>`).join('')}</div>`;
   return`<div class="v sett">
     <div class="thead"><div class="ttl2">الإعدادات</div><button class="ib" id="stClose" aria-label="إغلاق">${ico('x')}</button></div>
+    ${environmentNotice()}
     <h3 class="sh">🎨 المظهر</h3>
     ${seg('stTheme',t,[['auto','تلقائي'],['day','نهاري'],['night','ليلي'],['red','أحمر']])}
     <p class="sub">${{auto:'يتبع الشمس في موقعك: فاتح من الشروق للمغرب، وداكن بعده.',day:'فاتح دائماً.',night:'داكن دائماً.',red:'كل الشاشة بالأحمر: ما يبهر عيونك بالليل في البر، وتبقى تشوف النجوم والطريق.'}[t]}</p>
@@ -163,11 +235,12 @@ set:{html(){const t=themeGet(),bk=+LS.get('rafiq.bkAt','0'),seg=(id,cur,opts)=>`
     <h3 class="sh">🎙️ الصوت</h3>
     <label class="tgl"><input type="checkbox" id="stVm"${VM.on?' checked':''}> الوضع الصوتي الدائم (قل «يا رفيق» وأمرك)</label>
     <h3 class="sh">💾 النسخة الاحتياطية</h3>
-    <p class="sub">ملف واحد فيه أماكنك وسيارتك ومخيمك ومساراتك ومجموعتك وإعداداتك. ترجّعه على نفس الجوال أو جوال ثاني.${isIOS&&!isStandalone()?' <b>مهم في الآيفون:</b> إذا التطبيق مو مضاف للشاشة الرئيسية، ممكن الجوال يمسح بياناته لو ما فتحته أسبوع.':''}</p>
-    <div class="grid2"><button class="btn pri" id="stBk">📤 احفظ نسخة كاملة</button><button class="btn" id="stRs">📥 رجّع نسخة</button></div>
+    <p class="sub">احفظ أماكنك ومساراتك وجهات الاتصال والإعدادات في ملف خاص. لا يشمل مفاتيح الرحلات والإشعارات أو الخرائط المنزّلة. احتفظ بالملف في مكان آمن، وأعد ربط الإشعارات بعد النقل.${isIOS&&!isStandalone()?' <b>مهم في الآيفون:</b> إذا التطبيق مو مضاف للشاشة الرئيسية، ممكن الجوال يمسح بياناته لو ما فتحته أسبوع.':''}</p>
+    <div class="grid2"><button class="btn pri" id="stBk">📤 احفظ نسخة احتياطية</button><button class="btn" id="stRs">📥 رجّع نسخة</button></div>
+    ${['pilot','production'].includes(RafiqConfig.profile)?'<button class="btn" id="stKeep">استعادة بيانات المجموعة المفقودة من هذا الجهاز</button><p class="sub">نسخة محلية مساعدة؛ لا تستبدل الموجود ولا تغني عن حفظ ملف احتياطي خاص بك.</p>':''}
     <p class="sub ${bk?'':'warnt'}">${bk?'آخر نسخة: '+new Date(bk).toLocaleDateString('ar-SA-u-nu-latn',{day:'numeric',month:'long'}):'ما حفظت نسخة للحين.'}</p>
     <h3 class="sh">🗺️ الخرائط والملفات</h3>
-    <div class="grid2"><button class="btn" id="stOff">${ico('layers')}خرائط بدون نت</button><button class="btn" id="stImp">📥 استيراد GPX أو KML</button></div>
+    <div class="grid2"><button class="btn" id="stOff">${ico('layers')}خرائط بدون نت</button><button class="btn" id="stImp">📥 استيراد GPX / KML / GeoJSON</button></div>
     <div class="grid2"><button class="btn" id="stPos">↺ رجّع الأزرار مكانها</button><button class="btn ghost danger" id="stClean">${ico('trash')}مسح المحفوظات</button></div>
     <h3 class="sh">🔐 الأذونات</h3>
     <div class="plist">
@@ -187,13 +260,13 @@ set:{html(){const t=themeGet(),bk=+LS.get('rafiq.bkAt','0'),seg=(id,cur,opts)=>`
   $('stTheme').onclick=e=>{const b=e.target.closest('[data-v]');if(b)themeSet(b.dataset.v)};
   $('stHup').onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;drv.hup=b.dataset.v==='1';LS.set('rafiq.hup',drv.hup?'1':'0');hupApply();render()};
   $('stVm').onchange=e=>vmSet(e.target.checked);
-  $('stBk').onclick=bkSave;$('stRs').onclick=bkRestore;$('stImp').onclick=geoImport;$('stOff').onclick=()=>setView('offline',true);
+  $('stBk').onclick=bkSave;$('stRs').onclick=bkRestore;if($('stKeep'))$('stKeep').onclick=restoreKeep;$('stImp').onclick=geoImport;$('stOff').onclick=()=>setView('offline',true);
   $('stClean').onclick=()=>{cleanOpen=true;setView('saved',true)};
   $('stPos').onclick=()=>{if(window.resetPos)resetPos();toast('رجّعت الأزرار لمكانها')};
   $('stSugg').onclick=()=>setView('sugg',true);$('stShare').onclick=shareApp;
   $('stQs').onclick=()=>{let u=0;try{u=(JSON.parse(localStorage.getItem('rafiq.rq')||'{}').n)||0}catch(e){}toast(RQ.max>1000?'ما عليك حد يومي':'باقي لك اليوم '+Math.max(0,RQ.max-u)+' سؤال من '+RQ.max)};
   document.querySelectorAll('[data-pm]').forEach(b=>b.onclick=async()=>{const k=b.dataset.pm;
-    if(k==='loc'){startGeo();toast('اسمح للموقع إذا طلب')}
+    if(k==='loc'){startGeo(true);toast('اسمح للموقع إذا طلب')}
     else if(k==='cmp'){try{await cmpSensor()}catch(e){}}
     else if(k==='mic'){try{const st=await navigator.mediaDevices.getUserMedia({audio:true});st.getTracks().forEach(t=>t.stop())}catch(e){toast('المايك مقفل من إعدادات الجوال')}}
     else if(k==='not'){try{if(typeof pushEnable==='function')await pushEnable();else await Notification.requestPermission()}catch(e){}}
@@ -231,12 +304,19 @@ barr:{html(){const T=BR.tab,tb=[['now','حالة الربيع'],['fy','الفي�
   document.querySelectorAll('[data-fy]').forEach(x=>x.onclick=()=>{const f=(BR.d.fy||[])[+x.dataset.fy];if(!f)return;if(!OV.ndvi){OV.ndvi=true;ovSave();ovApply()}brMark(f.ll,f.n);map.setView(f.ll,11);card.classList.remove('open')});
   document.querySelectorAll('[data-fq]').forEach(x=>x.onclick=()=>{const r=FQ[+x.dataset.fq];if(!r)return;if(!OV.ndvi){OV.ndvi=true;ovSave();ovApply()}brMark(r.ll,r.n);map.setView(r.ll,8);card.classList.remove('open')});
   brLoad()}},
-w0:{html(){return`<div class="v">
-    <h2 class="ttl">وش اسمك؟</h2><p class="sub">عشان يعرفك الربع على الخريطة.</p>
-    <input class="in lg" id="w0Name" maxlength="24" placeholder="اكتب اسمك" autocomplete="nickname" value="${esc(myName())}">
-    <button class="btn pri big" id="w0Go">${ico('users')}ابدأ المشاركة</button><button class="btn ghost" id="w0X">رجوع</button></div>`},
- bind(){setTimeout(()=>$('w0Name')&&$('w0Name').focus(),80);const go=()=>{const v=$('w0Name').value.trim();if(!v)return toast('اكتب اسمك');if(!nameOk(v))return nameBad();LS.set('rafiq.name',v.slice(0,24));startShare()};
-  $('w0Go').onclick=go;$('w0Name').onkeydown=e=>{if(e.key==='Enter')go()};$('w0X').onclick=()=>setView('home')}},
+w0:{html(){return`<form class="v" id="tripStartForm">
+    <h2 class="ttl">ابدأ رحلة جماعية</h2>
+    <p class="sub">بعد بدء المشاركة، يمكن لأعضاء الرحلة الذين توافق عليهم رؤية موقعك المباشر عند توفره. تستطيع إيقاف إرسال الموقع أو إنهاء الرحلة من لوحة الرحلة.</p>
+    <label class="lb" for="w0Name">اسمك الذي يظهر للأعضاء</label>
+    <input class="in lg" id="w0Name" maxlength="24" placeholder="مثلاً: أبو فهد" autocomplete="nickname" value="${esc(myName())}" required>
+    <button class="btn pri big" id="w0Go" type="submit"${shareBusy?' disabled':''}>${ico('users')}${shareBusy?'جاري تجهيز الرحلة…':'ابدأ مشاركة موقعي'}</button>
+    <button class="btn ghost" type="button" id="w0X"${shareBusy?' disabled':''}>رجوع</button></form>`},
+ bind(){
+  const name=$('w0Name');if(!name.value)setTimeout(()=>{if(view==='w0'&&name.isConnected)name.focus()},80);
+  $('tripStartForm').onsubmit=e=>{e.preventDefault();const v=name.value.trim();if(!v)return toast('اكتب اسمك');if(!nameOk(v))return nameBad();if(!LS.set('rafiq.name',v.slice(0,24)))return toast('تعذّر حفظ اسمك في الجهاز');$('w0X').disabled=true;startShare()};
+  $('w0X').onclick=goBack
+ }},
+
 bsl:{html(){const T=BS.t,C=BS.camp,ck=C&&C.chk,m=BS.menu;
   const campBox=C?`<div class="bsCamp ${ck?ck.lv:''}"><div class="t">⛺ ${C.busy?'نفحص مخيمك…':ck?esc(ck.msg):'مخيمك محفوظ'}</div>
       ${ck&&!C.busy?`<div class="fine">حسب مجاري الأودية في OpenStreetMap وتوقعات Open-Meteo · آخر فحص ${new Date(ck.at).toLocaleTimeString('ar-SA',{hour:'numeric',minute:'2-digit'})}. ما يغني عن نظرك للمكان.</div>`:''}
@@ -266,7 +346,7 @@ bsl:{html(){const T=BS.t,C=BS.camp,ck=C&&C.chk,m=BS.menu;
    if(x==='camp'){if(!BS.camp)campSave();else campCheck(true)}
    else if(x==='campchk')campCheck(true);else if(x==='campgo')bsTarget(BS.camp.ll,'المخيم','camp');
    else if(x==='campend'){BS.camp=null;if(BS.t&&BS.t.k==='camp')BS.t=null;bsSave();bsMarks();toast('أنهينا متابعة المخيم');render()}
-   else if(x==='room'){if(live.joined||live.room)setView('trip',true);else if(myName())startShare();else setView('w0',true)}
+   else if(x==='room')openTripEntry()
    else if(x==='car'){BS.menu=BS.menu==='car'?'':'car';render()}
    else if(x==='carsave'){BS.menu='';await carSave()}else if(x==='cargo'){BS.menu='';bsTarget(BS.car.ll,'السيارة','car')}
    else if(x==='cardel'){BS.car=null;if(BS.t&&BS.t.k==='car')BS.t=null;BS.menu='';bsSave();bsMarks();render()}
@@ -345,19 +425,20 @@ sugg:{html(){const d=LSj('rafiq.suggd',{});return`<div class="v">
       <button type="button" data-k="other" aria-pressed="${d.k==='other'}">💬 غير كذا</button></div>
     <textarea class="in" id="sgTxt" rows="6" maxlength="2000" placeholder="اكتب اقتراحك أو المشكلة بالتفصيل…">${esc(d.t||'')}</textarea>
     <input class="in" id="sgCt" maxlength="80" placeholder="وسيلة تواصل إذا تبي نرد عليك (اختياري)" value="${esc(d.c||'')}">
+    <button class="btn" type="button" id="sgDiag">إضافة موجز التشخيص إلى النص</button>
     <button class="btn pri big" id="sgSend">أرسل</button>
-    <p class="fine">ما نرسل معها اسمك ولا موقعك. إذا اخترت «مشكلة» نرفق معها آخر أعطال التطبيق المسجّلة عشان نعرف وش صار.</p></div>`},
+    <p class="fine">راجع النص قبل الإرسال. بإمكانك إضافة موجز الأعطال اختيارياً، ووسيلة التواصل إذا رغبت.</p></div>`},
  bind(){$('sgClose').onclick=goBack;let k=(LSj('rafiq.suggd',{}).k)||'idea';
   const save=()=>LS.set('rafiq.suggd',JSON.stringify({k,t:$('sgTxt').value,c:$('sgCt').value}));
   $('sgKind').querySelectorAll('button').forEach(b=>b.onclick=()=>{k=b.dataset.k;$('sgKind').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));save()});
   $('sgTxt').oninput=save;$('sgCt').oninput=save;
+  $('sgDiag').onclick=()=>{const lines=(window.errList?errList().slice(-3):[]).map(x=>String(x.k||'')+': '+String(x.m||'').slice(0,160));const lux=LSj('rafiq.luxdiag',null);if(lux)lines.push('تشخيص الساعة: '+JSON.stringify(lux).slice(0,400));if(!lines.length){toast('ما فيه تشخيص محفوظ حالياً');return}const t=$('sgTxt');t.value=(t.value+'\n\n[موجز فني]\n'+lines.join('\n')).trim().slice(0,2000);save();t.focus()};
   $('sgSend').onclick=async()=>{const t=$('sgTxt').value.trim();if(t.length<3){toast('اكتب اقتراحك أول');$('sgTxt').focus();return}
-    let txt=t;if(k==='bug'){try{const e=JSON.parse(localStorage.getItem('rafiq.errs')||'[]').slice(-3).map(x=>(x.k||'')+': '+(x.m||'')).join(' | ');if(e)txt=(t+'\n\n[أعطال: '+e+']').slice(0,2000)}catch(_){}}
+    const txt=t;
     const b=$('sgSend');b.disabled=true;b.textContent='جاري الإرسال…';
-    try{const r=await fetch(SBU+'rafiq_feedback',{method:'POST',headers:{apikey:SBK,Authorization:'Bearer '+SBK,'Content-Type':'application/json',Prefer:'return=minimal'},
-        body:JSON.stringify({txt,kind:k,contact:$('sgCt').value.trim().slice(0,80)||null,dev:RQ.dev,v:'web-1'})});if(!r.ok)throw 0;
+    try{const r=await RafiqIngest.sendFeedback({txt,kind:k,contact:$('sgCt').value.trim().slice(0,80)||null,dev:RQ.dev});if(!r.ok){if(r.status===429)throw new Error('rate');throw new Error('send')}
       LS.del?LS.del('rafiq.suggd'):localStorage.removeItem('rafiq.suggd');use('feedback_'+k);toast('✅ وصلت، شكراً لك. كل اقتراح نقراه',5000);speak('وصل اقتراحك، شكراً لك');setView('home')}
-    catch(e){b.disabled=false;b.textContent='أرسل';toast('ما وصلت، تأكد من النت وجرّب مرة ثانية. كلامك محفوظ')}}}},
+    catch(e){b.disabled=false;b.textContent='أرسل';toast(e&&e.message==='rate'?'عدد المحاولات كبير، جرّب لاحقاً. كلامك محفوظ':'ما وصلت، تأكد من النت وجرّب مرة ثانية. كلامك محفوظ')}}}},
 grp:{html(){const L0=crew,sel=L0.filter(x=>x.sel!==false),selP=sel.filter(x=>x.s),selN=sel.filter(x=>!x.s);
   return`<div class="v gpv">
     <div class="thead"><div class="ttl2">مجموعتي</div><button class="ib" id="gpClose" aria-label="إغلاق">${ico('x')}</button></div>
@@ -377,7 +458,7 @@ grp:{html(){const L0=crew,sel=L0.filter(x=>x.sel!==false),selP=sel.filter(x=>x.s
     <p class="fine">${selP.length?'يوصل إشعار على طول لـ '+selP.length+' ('+selP.map(x=>esc(x.n)).join('، ')+').':''}${selN.length?' والباقين ('+selN.length+') تنفتح لك محادثة واتساب كل واحد والرسالة جاهزة، لأن كل واحد له رابط خاص فيه.':''}</p>
     ${selN.length?`<div class="grid2"><button class="btn" id="gpSms">💬 رابط المجموعة برسالة وحدة</button><button class="btn" id="gpWa">🟢 رابط المجموعة بالواتساب</button></div>
     <p class="fine">رابط المجموعة يروح لـ ${selN.length} اللي ما انضموا. «رسالة وحدة» تفتح الرسائل وفيها أرقامهم كلهم، تضغط إرسال مرة وحدة${isIOS?' (في الآيفون تطلع رسالة جماعية)':''}. بعد ما يفتحه الواحد ويوافق، يصير يوصله إشعار.</p>`:''}`
-    :'<p class="fine">ما فيه أحد بعد في هذا الجهاز. اكتب الاسم والرقم واضغط «أضف».</p><div class="ajbox">📱 أضفت ربعك من جهاز ثاني؟ المجموعة تنحفظ في الجهاز اللي أضفتها فيه. تقدر تنقلها: في الجهاز الأول افتح «الإعدادات» واضغط «📤 احفظ نسخة كاملة»، ووصّل الملف لهذا الجهاز (واتساب أو إيميل)، وبعدها هنا في «الإعدادات» اضغط «📥 رجّع نسخة». <button class="btn sm" id="gpBk" style="width:auto;display:inline-flex">افتح الإعدادات</button></div>'}
+    :'<p class="fine">ما فيه أحد بعد في هذا الجهاز. اكتب الاسم والرقم واضغط «أضف».</p><div class="ajbox">📱 أضفت ربعك من جهاز ثاني؟ المجموعة تنحفظ في الجهاز اللي أضفتها فيه. تقدر تنقلها: في الجهاز الأول افتح «الإعدادات» واضغط «📤 احفظ نسخة احتياطية»، ووصّل الملف لهذا الجهاز (واتساب أو إيميل)، وبعدها هنا في «الإعدادات» اضغط «📥 رجّع نسخة». <button class="btn sm" id="gpBk" style="width:auto;display:inline-flex">افتح الإعدادات</button></div>'}
     <p class="fine">الأرقام تنحفظ في جوالك بس. في الآيفون: اللي ينضم لازم يكون مضيف التطبيق لشاشته الرئيسية ويفتحه من هناك عشان توصله الإشعارات.</p></div>`},
  bind(){$('gpClose').onclick=()=>setView(live.joined?'trip':'home');if($('gpBk'))$('gpBk').onclick=()=>setView('set',true);if($('gpLink'))$('gpLink').onclick=()=>{use('trip_link');shareText('رفيق المشوار',inviteMsg())};$('gpMe').oninput=e=>{const v=e.target.value.trim().slice(0,24);LS.set('rafiq.name',v);e.target.classList.toggle('need',!!v&&!nameOk(v))};$('gpMe').onchange=e=>{const v=e.target.value.trim();if(v&&!nameOk(v))nameBad()};
   const add=()=>{const n=$('gpN').value.trim().slice(0,24),raw=$('gpP').value.trim(),ph=raw?normPh(raw):'';if(!n){$('gpN').focus();return toast('اكتب الاسم')}if(raw&&!ph){$('gpP').focus();return toast('الرقم مو صحيح، اكتبه مثل 0555123456')}
@@ -418,8 +499,8 @@ invq:{html(){const L0=invq.list;return`<div class="v">
   $('cv').querySelectorAll('[data-iq]').forEach(b=>b.onclick=()=>invSend(+b.dataset.iq));
   $('cv').querySelectorAll('[data-iqp]').forEach(inp=>inp.onchange=()=>{const it=invq.list[+inp.dataset.iqp],ph=normPh(inp.value);if(!ph)return toast('الرقم مو صحيح');it.p=ph;crewSave(it.n,ph);toast('📇 حفظت رقم '+it.n);setTimeout(render,0)})}},
 w3:{html(){return`<div class="v">
-    <h2 class="ttl">موقعك صار مباشر ✅</h2>
-    <p class="sub">أرسل رابط لكل شخص لحاله: <b>كل رابط يدخّل شخص واحد بس</b>، ولو انتقل لغيره ينرفض تلقائياً. وأنت تقبل أو ترفض كل طلب.</p>
+    <h2 class="ttl">رحلتك جاهزة للدعوات</h2>
+    <p class="sub">يُرسل موقعك عند توفر إذن الموقع والاتصال. أرسل رابط لكل شخص لحاله: <b>كل رابط يدخّل شخص واحد بس</b>، ولو انتقل لغيره ينرفض تلقائياً. وأنت تقبل أو ترفض كل طلب.</p>
     <button class="btn pri big" id="wShare">${ico('share')}أرسل الدعوة</button>
     <div class="grid2"><button class="btn" id="wWa">${ico('chat')}واتساب</button><button class="btn" id="wCopy">${ico('copy')}نسخ الرابط</button></div>
     <button class="btn grn big" id="wGo">${ico('check')}ابدأ الرحلة</button></div>`},
@@ -550,14 +631,14 @@ measure:{html(){const d=cur.dist||cur.line,has=pts.length>1;return`<div class="v
     <div class="modes" role="group" aria-label="طريقة التنقل"><button id="mCar" aria-pressed="${mode==='car'}">${ico('car')}سيارة</button><button id="mBar" aria-pressed="${mode==='bar'}">${ico('dune')}بري</button><button id="mWalk" aria-pressed="${mode==='walk'}">${ico('walk')}مشي</button><button id="mLine" aria-pressed="${mode==='line'}">${ico('ruler')}مستقيم</button></div>
     <p class="fine barh" id="barHint"${mode==='bar'?'':' hidden'}>🏜️ يفضّل الطرق الترابية والبرية المرسومة في الخريطة، ويكمل بالمعبّد إذا ما فيه. تحتاج غالباً دفع رباعي، والوقت تقريبي.</p>
     <div class="ft rbox">
-      <div class="ftr"><i class="pa">أ</i><input class="in" id="fromIn" placeholder="من وين؟ مثلاً حي المونسية" value="${esc(endName('a'))}" autocomplete="off" enterkeyhint="search"><button class="ib sm" id="fromMe" aria-label="من موقعي" title="من موقعي">${ico('loc')}</button></div>
+      <div class="ftr"><label class="rf-end-label pa" for="fromIn">من</label><input class="in" id="fromIn" placeholder="مثلاً حي المونسية" value="${esc(endName('a'))}" autocomplete="off" enterkeyhint="search"><button class="ib sm" id="fromMe" aria-label="من موقعي" title="من موقعي">${ico('loc')}</button></div>
       <div class="acr res glass" id="fromRes" hidden></div>
-      <div class="ftr"><i class="pb">ب</i><input class="in" id="toIn" placeholder="إلى وين؟ مثلاً حي الملز" value="${esc(endName('b'))}" autocomplete="off" enterkeyhint="search"><button class="ib sm" id="ftSwap" aria-label="بدّل" title="بدّل البداية والنهاية">${ico('swap')}</button></div>
+      <div class="ftr"><label class="rf-end-label pb" for="toIn">إلى</label><input class="in" id="toIn" placeholder="مثلاً حي الملز" value="${esc(endName('b'))}" autocomplete="off" enterkeyhint="search"><button class="ib sm" id="ftSwap" aria-label="بدّل" title="بدّل البداية والنهاية">${ico('swap')}</button></div>
       <div class="acr res glass" id="toRes" hidden></div>
     </div>
-    <div class="rnote"><label for="rNote">📝 وصف المسار</label>
+    <details class="rnote rf-route-advanced"${mnote?' open':''}><summary>ارسم المسار بالوصف أو الصوت</summary><label for="rNote">وصف المسار</label>
       <div class="rnw"><textarea class="in" id="rNote" rows="2" maxlength="600" placeholder="اكتب أو اضغط المايك وقل الطريق اللي تبي تسلكه، مثلاً: من ذعبلوتن شمال لين شيبة، بعدين غرب مع طريق شيبة لين يبرين">${esc(mnote)}</textarea><button class="rmic" id="rMic" type="button" aria-label="قل وصف المسار بصوتك" title="قل وصف المسار بصوتك">${ico('mic')}</button></div>
-      <button class="btn" id="rDraw" type="button">✨ خلّ رفيق يرسم المسار من الوصف</button></div>
+      <button class="btn" id="rDraw" type="button">✨ خلّ رفيق يرسم المسار من الوصف</button></details>
     <div class="mhero${has?'':' empty0'}">
       <div class="mh1"><div class="n num" id="dist">${has?fmtDh(d):'—'}</div><div class="mtime"><b class="num" id="sWalk">${has?(mode==='car'?fmtT(cur.dur||d/13.9):mode==='bar'?(cur.dur?fmtT(cur.dur):'—'):fmtT(d/WALK)):'—'}</b><span id="sWalkL">${mode==='car'?'الوقت الحين':mode==='bar'?'وقت تقريبي':'وقت المشي'}</span></div></div>
       <div class="sub" id="hint"></div>
@@ -576,7 +657,7 @@ measure:{html(){const d=cur.dist||cur.line,has=pts.length>1;return`<div class="v
       <div class="grid2"><button class="btn" id="bGpx">⬇ ملف GPX</button><button class="btn" id="bOffR">${ico('layers')}احفظه بدون نت</button></div>
       <details><summary>فتح مسار وصلك برمز</summary><textarea class="in" id="code" placeholder="الصق الرسالة أو الرمز (RM1:…)"></textarea><button class="btn grn" id="bImp" style="margin-top:8px;width:100%">افتح المسار</button></details>
     </div>
-    <div class="more"><div class="wxb" id="wxBox"${wxLast?'':' hidden'}>${wxLast}</div></div>
+    <div class="more"><div class="wxb" id="wxBox"${wxDisplay()?'':' hidden'}>${wxDisplay()}</div></div>
   </div>`},
  bind(){S('hint',pts.length===0?'اضغط على الخريطة لنقطة البداية':pts.length===1?'الحين اضغط نقطة الوصول':'اسحب النقطة أو اضغطها لحذفها');
   $('msClose').onclick=goBack;fuPaint();{const rn=$('rNote');if(rn){rn.oninput=()=>{mnote=rn.value;LS.set('rafiq.mnote',mnote)};
@@ -607,31 +688,32 @@ measure:{html(){const d=cur.dist||cur.line,has=pts.length>1;return`<div class="v
     a.unshift({id:String(Date.now()),name:mname,note:mnote||'',pts:pts.map(p=>[+p[0].toFixed(5),+p[1].toFixed(5)]),mode,dist:cur.dist||cur.line,date:d.toLocaleDateString('ar-SA-u-nu-latn')});if(storeR(a))toast('تم حفظ «'+mname+'»')};
   $('bShare').onclick=()=>pts.length<2?toast('حدد نقطتين على الأقل'):shareText('رفيق المشوار',routeMsg());
   $('bWa').onclick=()=>pts.length<2?toast('حدد نقطتين على الأقل'):openWhatsApp(routeMsg());
-  $('bImp').onclick=()=>{importCode($('code').value)?toast('فتحت المسار'):toast('الرمز غير صحيح')};
+  $('bImp').onclick=()=>importCode($('code').value);
   $('bGpx').onclick=()=>pts.length<2?toast('حدد نقطتين على الأقل'):saveGpx(mname||((endName('a')||'')+' - '+(endName('b')||'')),curGeo(),ptsWpts());
   $('bOffR').onclick=()=>{if(pts.length<2)return toast('حدد الطريق أول');off.layer=null;off.est=offPlan('route');off.from='measure';setView('offline',true)}}},
 
-offline:{html(){const p=off.est||(off.est=offPlan('area')),mb=offMB(p),L0={gen:'عادية',topo:'تضاريس',sat:'قمر صناعي'};
+offline:{html(){const p=off.est||(!offLocked()?(off.est=offPlan('area')):null),mb=offMB(p),L0={gen:'عادية',topo:'تضاريس',sat:'قمر صناعي'};
   return`<div class="v">
     <div class="thead"><div class="ttl2">خرائط بدون إنترنت</div><button class="ib" id="ofClose" aria-label="إغلاق">${ico('x')}</button></div>
-    <p class="sub">احفظ الخريطة وأنت متصل، وتظهر لك في البر حتى لو انقطعت الشبكة. موقعك والتسجيل والرجوع الآمن تشتغل بدون نت من الـGPS.</p>
-    ${off.busy?`<div class="ofp"><div class="ofbar"><i id="ofBar" style="width:${off.total?off.done/off.total*100:0}%"></i></div><small id="ofTxt">${off.done} من ${off.total}</small></div><button class="btn danger" id="ofStop">${ico('x')}وقّف الحفظ</button>`:`
+    <p class="sub">احفظ الخريطة وأنت متصل، وتظهر لك في البر حتى لو انقطعت الشبكة. تأكد من اكتمال الحفظ وجرب الخريطة قبل مغادرة الشبكة. تحديد الموقع يعتمد على توفر GPS.</p>
+    ${off.mutating?`<p class="fine" role="status">جارٍ تحديث الخرائط المحفوظة…</p>`:off.busy?`<div class="ofp"><div class="ofbar"><i id="ofBar" style="width:${off.total?off.done/off.total*100:0}%"></i></div><small id="ofTxt">حُفظت ${off.saved||0} من ${off.total} · تعذّر ${off.fail}</small></div><button class="btn danger" id="ofStop">${ico('x')}وقّف الحفظ</button>`:`
     <div class="galr"><span>نوع الخريطة</span><div class="seg">${['gen','topo','sat'].map(k=>`<button data-ol="${k}" aria-pressed="${(off.layer||curBase())===k}">${L0[k]}</button>`).join('')}</div></div>
     ${p&&p.keys?`<button class="btn pri big" id="ofGo">${ico('save')}${p.kind==='route'?'احفظ الطريق':'احفظ المنطقة الظاهرة'}<small class="ofs">${p.keys.size*OFF_URL[p.layer].length} صورة · حوالي ${mb} ميجا · تفاصيل حتى تقريب ${p.z1}</small></button>`
       :`<div class="empty">${p&&p.kind==='route'?'الطريق طويل مرة، قسّمه لجزئين واحفظ كل جزء.':'المنطقة الظاهرة كبيرة، قرّب الخريطة على المكان اللي بتروحه وارجع هنا.'}</div>`}
     ${p&&p.kind==='route'?`<button class="btn ghost" id="ofArea">بدلها احفظ المنطقة الظاهرة</button>`:jRoute()||pts.length>1?`<button class="btn ghost" id="ofRoute">احفظ على طول طريق المشوار</button>`:''}
     <p class="fine">نصيحة: كبّر الخريطة على منطقة الطلعة قبل الحفظ. كل ما صغرت المنطقة زادت التفاصيل.</p>`}
-    ${offAreas.length?`<div class="ttl3">المحفوظ على جوالك</div>${offAreas.map(a=>`<div class="item"><div><b>${esc(a.name)}</b><div class="fine">${L0[a.layer]||''} · ${a.n} صورة · ${esc(a.d)}</div></div><div class="grid2"><button class="btn" data-ov="${esc(a.id)}">وريني</button><button class="btn danger" data-od="${esc(a.id)}">حذف</button></div></div>`).join('')}`:''}
+    ${offAreas.length?`<div class="ttl3">المحفوظ على جوالك</div>${offAreas.map(a=>`<div class="item"><div><b>${esc(a.name)}</b><div class="fine">${L0[a.layer]||''} · ${a.n} صورة · ${esc(a.d)} · ${a.state==='complete'?'مكتملة':a.state==='partial'?'غير مكتملة ('+(a.saved||0)+' من '+a.n+')':'بحاجة للتحقق'}</div></div><div class="grid2"><button class="btn" data-ov="${esc(a.id)}">وريني</button><button class="btn danger" data-od="${esc(a.id)}"${offLocked()?' disabled':''}>حذف</button>${a.format===2&&a.state!=='complete'?'<button class="btn" data-or="'+esc(a.id)+'"'+(offLocked()?' disabled':'')+'>أكمل الحفظ</button>':''}</div></div>`).join('')}`:''}
   </div>`},
  bind(){$('ofClose').onclick=()=>{off.est=null;if(off.from){const v=off.from;off.from=null;setView(v,false)}else goBack()};
-  if($('ofStop'))$('ofStop').onclick=()=>{off.stop=true};
+  if($('ofStop'))$('ofStop').onclick=offStop;
   if($('ofGo'))$('ofGo').onclick=()=>{const p=off.est;off.est=null;offSave(p)};
   if($('ofArea'))$('ofArea').onclick=()=>{off.est=offPlan('area');render()};
   if($('ofRoute'))$('ofRoute').onclick=()=>{off.est=offPlan('route');render()};
   $('cv').querySelectorAll('[data-ol]').forEach(b=>b.onclick=()=>{off.layer=b.dataset.ol;const k=off.est&&off.est.kind||'area';off.est=offPlan(k);showBase(off.layer);render()});
   $('cv').querySelectorAll('[data-ov]').forEach(b=>b.onclick=()=>{const a=offAreas.find(x=>x.id===b.dataset.ov);if(!a)return;showBase(a.layer);if(a.box)map.fitBounds([[a.box[0],a.box[1]],[a.box[2],a.box[3]]]);else if(a.geo)map.fitBounds(L.latLngBounds(a.geo));card.classList.remove('open')});
+  $('cv').querySelectorAll('[data-or]').forEach(b=>b.onclick=()=>{const a=offAreas.find(x=>x.id===b.dataset.or);if(a)offRetry(a)});
   $('cv').querySelectorAll('[data-od]').forEach(b=>b.onclick=()=>{const a=offAreas.find(x=>x.id===b.dataset.od);if(!a)return;if(!b.dataset.sure){b.dataset.sure=1;b.textContent='متأكد؟';return}offDelete(a)});
-  if(!off.busy&&!off.est)off.est=offPlan('area')}},
+  if(!offLocked()&&!off.est)off.est=offPlan('area')}},
 
 poi:{html(){return`<div class="v">
     <div class="thead"><div class="ttl2">نقطة للربع</div><button class="ib" id="poClose" aria-label="إغلاق">${ico('x')}</button></div>
@@ -664,7 +746,7 @@ saved:{html(){const a=loadR();return`<div class="v">
       <button class="btn danger" data-c="all" style="width:100%;margin-top:8px">⚠️ امسح كل شي من هذا الجوال</button>
     </details>
     <details class="clean errs"${errList().length?' open':''}><summary>🔧 تقرير الأعطال${errList().length?' ('+errList().length+')':''}</summary>
-      ${errList().length?`<p class="fine">صار ${errList().length} خطأ على جوالك. أرسل التقرير عشان نصلحها. ما فيه أي معلومات شخصية: لا مواقع ولا أسماء ولا رسائل، بس نوع الخطأ ونوع الجوال.</p>
+      ${errList().length?`<p class="fine">صار ${errList().length} خطأ على جوالك. أرسل التقرير عشان نصلحها. يتضمن نوع الخطأ والجهاز وقد تحتوي رسائل الأخطاء على تفاصيل إضافية. راجع التقرير قبل مشاركته.</p>
       <div class="errl">${errList().slice(-5).reverse().map(x=>`<div><b>${esc(new Date(x.t).toLocaleString('ar-SA-u-nu-latn',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'}))}</b> · ${esc(x.m.slice(0,80))}${x.n>1?' ×'+x.n:''}</div>`).join('')}</div>
       <div class="grid2"><button class="btn pri" id="errSend">📤 أرسل التقرير</button><button class="btn" id="errClr">امسح السجل</button></div>`:'<p class="fine">ما صار أي خطأ على جوالك. 👍</p>'}
     </details>
@@ -676,23 +758,32 @@ saved:{html(){const a=loadR();return`<div class="v">
   $('cv').querySelectorAll('[data-c]').forEach(b=>b.onclick=async()=>{if(!b.dataset.sure){b.dataset.sure=1;b.dataset.t=b.textContent;b.textContent='متأكد؟ اضغط مرة ثانية';b.classList.add('danger');setTimeout(()=>{if(b.isConnected&&b.dataset.sure){delete b.dataset.sure;b.textContent=b.dataset.t;b.classList.remove('danger')}},4000);return}
     const c=b.dataset.c;
     if(c==='route'){clearRoute();toast('مسحت آخر بحث وطريق')}
-    else if(c==='saved'){storeR([]);if(shownTrack){map.removeLayer(shownTrack);shownTrack=null}toast('حذفت كل المحفوظات')}
+    else if(c==='saved'){if(!storeR([]))return;if(shownTrack){map.removeLayer(shownTrack);shownTrack=null}toast('حذفت كل المحفوظات')}
     else if(c==='track'){track={on:false,pts:[]};saveTrack(true);drawTrack();toast('حذفت مسارك المسجّل')}
     else if(c==='cams'){LS.del('rafiq.mycams');if(drv.cams)drv.cams=drv.cams.filter(x=>!x.mine);ovNote.ptsk=null;paintPts();toast('حذفت الكاميرات اللي أضفتها')}
-    else if(c==='off'){try{await caches.delete(TILES)}catch(e){}offAreas=[];LS.del('rafiq.offAreas');toast('حذفت الخرائط المحفوظة بدون نت')}
+    else if(c==='off'){toast(await offClearAll()?'حذفت الخرائط المحفوظة بدون نت':'تعذّر حذف الخرائط أو يوجد حفظ جارٍ')}
     else if(c==='qhist'){qhClear();toast('مسحت سجل البحث')}
     else if(c==='names'){LS.del('rafiq.names');toast('مسحت أسماء الأماكن المخزنة، وبتنزل من جديد')}
-    else if(c==='all'){if(live.room)closeRoom();try{const ks=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith('rafiq.'))ks.push(k)}ks.forEach(k=>localStorage.removeItem(k));for(const k of await caches.keys())await caches.delete(k)}catch(e){}track={on:false,pts:[]};
+    else if(c==='all'){if(offLocked())return toast('أنهِ حفظ الخرائط أو أوقفه قبل مسح البيانات');if(live.room)closeRoom();try{const ks=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith('rafiq.'))ks.push(k)}ks.forEach(k=>localStorage.removeItem(k));for(const k of await caches.keys())await caches.delete(k)}catch(e){}track={on:false,pts:[]};
       toast('مسحت كل شي، وبتنفتح الصفحة من جديد');setTimeout(()=>location.replace(location.pathname),1200);return}
     render()});
   $('cv').querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{const a=loadR(),r=a.find(x=>x.id===b.dataset.id);if(!r)return;
-    if(b.dataset.a==='del'){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='متأكد؟';return}storeR(a.filter(x=>x!==r));render();toast('حذفته');return}
+    if(b.dataset.a==='del'){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='متأكد؟';return}if(storeR(a.filter(x=>x!==r))){render();toast('حذفته')};return}
     const p=r.pts.map(x=>[+x[0],+x[1]]).filter(x=>isFinite(x[0])&&isFinite(x[1]));if(p.length<2)return;
     if(b.dataset.a==='gpx')return saveGpx(r.name,r.kind==='track'?r.pts:p,r.kind==='track'?[]:[[p[0][0],p[0][1],'البداية'],[p[p.length-1][0],p[p.length-1][1],'الوجهة']]);
     if(r.kind==='track'){showSavedTrack({...r,pts:p});setView(live.joined?'trip':'home',false)}
     else{pts=p;mname=r.name;mode=r.mode==='line'?'line':r.mode==='car'?'car':r.mode==='bar'?'bar':'walk';mnote=String(r.note||'');LS.set('rafiq.mnote',mnote);setView('measure',false);update();map.fitBounds(L.latLngBounds(pts).pad(.3))}})}}
 };
-function render(){const V=VIEWS[view];document.body.dataset.view=view;{const w=$('mWx');if(w){w.innerHTML=wxMini||'';w.hidden=!wxMini}}$('cv').innerHTML=V.html();V.bind&&V.bind();try{tabPaint();ruSync()}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(view==='wx')render();else refresh(true)}});
+function render(){
+  const V=VIEWS[view],cv=$('cv'),menuRefresh=view==='home'&&document.body.classList.contains('hmOpen');
+  const focused=menuRefresh&&cv.contains(document.activeElement)?document.activeElement.id:null,scroll=menuRefresh?card.scrollTop:0;
+  document.body.dataset.view=view;card.setAttribute('aria-label',view==='home'?'قائمة أدوات المشوار':'لوحة المشوار');
+  const w=$('mWx');if(w){if(w.innerHTML!==wxMini)w.innerHTML=wxMini;w.hidden=!wxMini}
+  cv.innerHTML=V.html();V.bind&&V.bind();
+  if(menuRefresh){card.scrollTop=scroll;const b=focused&&$(focused);if(b?.isConnected)b.focus({preventScroll:true})}
+  try{tabPaint();ruSync()}catch(_){}
+}
 
 // نقرات الخريطة حسب الخطوة
 map.on('contextmenu',e=>{const ll=[e.latlng.lat,e.latlng.lng];const box=document.createElement('div');box.className='pop';box.innerHTML='<b>'+esc(nearName(ll)||'نقطة على الخريطة')+'</b><br>'+(myPos?esc(fmtD(hav(myPos,ll))):'');

@@ -1,22 +1,24 @@
 // رفيق المشوار: الطبقات فوق الخريطة وطبقة الربيع
 // ================= طبقات فوق الخريطة: مطر، سحب، زحمة، تضاريس، رمال =================
 const OV=Object.assign({quake:false,volc:false,qp:'week',qm:'2.5',ndvi:false,rain:false,cloud:false,traffic:false,relief:false,sand:false,cams:false,chk:false,h:0},LSj('rafiq.ovl',{}));
+if(!TT_KEY)OV.traffic=false;
 const ovSave=()=>LS.set('rafiq.ovl',JSON.stringify(OV));
 for(const[n,z]of[['relief',260],['sandp',380],['wxp',390]]){const p=map.createPane(n);p.style.zIndex=z;if(n!=='sandp')p.style.pointerEvents='none';p.classList.add('pn-'+n)}
 const wxGrid=L.layerGroup().addTo(map),sandL=L.layerGroup().addTo(map);
 const reliefL=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Elevation/World_Hillshade/MapServer/tile/{z}/{y}/{x}',{pane:'relief',maxNativeZoom:15,maxZoom:19,opacity:.6,attribution:'Hillshade &copy; Esri'});
 const trafficL=L.tileLayer(`https://api.tomtom.com/traffic/map/4/tile/flow/relative0/{z}/{x}/{y}.png?key=${TT_KEY}`,{pane:'overlayPane',maxZoom:22,minZoom:6,opacity:.9,zIndex:450,attribution:'Traffic &copy; TomTom'});
-const GC={};let ovTok=0,ovTimer=null,ovNote={};
-async function gridGet(pts){const keys=pts.map(wxKey),need=[...new Set(keys.filter(k=>!GC[k]||Date.now()-GC[k].at>1800000))];
-  for(let i=0;i<need.length;i+=100){const part=need.slice(i,i+100),la=part.map(k=>k.split(',')[0]).join(','),lo=part.map(k=>k.split(',')[1]).join(',');
-    try{const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&hourly=precipitation,precipitation_probability,cloud_cover&timeformat=unixtime&forecast_days=2`);if(!r.ok)continue;
-      let j=await r.json();j=Array.isArray(j)?j:[j];part.forEach((k,q)=>{if(j[q]&&j[q].hourly)GC[k]={at:Date.now(),h:j[q].hourly}})}catch(e){}}
-  return keys.map(k=>GC[k]||null)}
+let ovTok=0,ovTimer=null,ovNote={};
+const GC=RafiqRuntime.createBatchCache({maxEntries:512,maxPending:512,batchSize:80,maxConcurrent:2,load:async part=>{
+  const la=part.map(k=>k.split(',')[0]).join(','),lo=part.map(k=>k.split(',')[1]).join(',');
+  const j0=await wxJSON(`https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&hourly=precipitation,precipitation_probability,cloud_cover&timeformat=unixtime&forecast_days=2`),j=Array.isArray(j0)?j0:[j0];
+  return part.map((k,i)=>j.length===part.length&&j[i]?.hourly?.time?.length?{h:j[i].hourly}:null)
+}});
+const gridGet=pts=>GC.get(pts.map(wxKey));
 function gridAt(g,t){if(!g)return null;const T=g.h.time,i=Math.round((t/1000-T[0])/3600);if(i<0||i>=T.length)return null;const v=k=>(g.h[k]||[])[i]||0;return{pr:v('precipitation'),pp:v('precipitation_probability'),cc:v('cloud_cover')}}
-async function paintGrid(){wxGrid.clearLayers();if(!OV.rain&&!OV.cloud)return;const my=++ovTok,b=map.getBounds(),S0=b.getSouth(),N0=b.getNorth(),W0=b.getWest(),E0=b.getEast();
+async function paintGrid(){const my=++ovTok;if(document.hidden||!OV.rain&&!OV.cloud){wxGrid.clearLayers();ovBusy(false);return}wxGrid.clearLayers();const b=map.getBounds(),S0=b.getSouth(),N0=b.getNorth(),W0=b.getWest(),E0=b.getEast();
   const sz=map.getSize(),nx=Math.max(6,Math.min(13,Math.round(sz.x/80))),ny=Math.max(5,Math.min(13,Math.round(sz.y/80))),dla=(N0-S0)/ny,dln=(E0-W0)/nx,cells=[];
   for(let y=0;y<ny;y++)for(let x=0;x<nx;x++)cells.push([S0+dla*(y+.5),W0+dln*(x+.5)]);
-  ovBusy(true);const gs=await gridGet(cells);if(my!==ovTok)return;ovBusy(false);wxGrid.clearLayers();
+  ovBusy(true);const gs=await gridGet(cells);if(my!==ovTok)return;ovBusy(false);if(document.hidden)return;wxGrid.clearLayers();
   const t=Date.now()+OV.h*3600000,dark=matchMedia('(prefers-color-scheme:dark)').matches;let wet=0,cl=0,ok=0;
   cells.forEach((c,i)=>{const v=gridAt(gs[i],t);if(!v)return;ok++;const bb=[[c[0]-dla*.62,c[1]-dln*.62],[c[0]+dla*.62,c[1]+dln*.62]];
     if(OV.cloud&&v.cc>=15){cl++;L.rectangle(bb,{pane:'wxp',stroke:false,fillColor:dark?'#c9d2df':'#ffffff',fillOpacity:Math.min(.75,v.cc/100*.8),interactive:false}).addTo(wxGrid)}
@@ -24,7 +26,7 @@ async function paintGrid(){wxGrid.clearLayers();if(!OV.rain&&!OV.cloud)return;co
       L.rectangle(bb,{pane:'wxp',stroke:false,fillColor:col,fillOpacity:Math.min(.7,.18+v.pp/100*.5+Math.min(v.pr,5)/20),interactive:false}).addTo(wxGrid)}});
   const when=OV.h?'بعد '+OV.h+' ساعات':'الحين',k=OV.rain+'|'+OV.cloud+'|'+OV.h;
   if(!ok)toast('ما قدرت أجيب بيانات الطقس للمنطقة، تأكد من الإنترنت');
-  else if(ovNote.k!==k){ovNote.k=k;if(OV.rain&&!wet)toast('🌤️ ما فيه أمطار متوقعة في المنطقة الظاهرة '+when);else if(OV.rain)toast('🌧️ فيه احتمال أمطار في '+Math.round(wet/ok*100)+'% من المنطقة الظاهرة '+when)}}
+  else if(ovNote.k!==k||ok<cells.length){ovNote.k=k;if(ok<cells.length){toast('⚠️ بيانات الطقس غير مكتملة في المنطقة الظاهرة')}else if(OV.rain&&!wet)toast('🌤️ ما فيه أمطار متوقعة في المنطقة الظاهرة '+when);else if(OV.rain)toast('🌧️ فيه احتمال أمطار في '+Math.round(wet/ok*100)+'% من المنطقة الظاهرة '+when)}}
 async function paintSand(){sandL.clearLayers();if(!OV.sand)return;if(map.getZoom()<9){if(ovNote.sand!==1){ovNote.sand=1;toast('🏜️ قرّب الخريطة شوي عشان تظهر مناطق الرمال')}return}ovNote.sand=0;
   const b=map.getBounds().pad(.1),box=[b.getSouth(),b.getWest(),b.getNorth(),b.getEast()].map(x=>x.toFixed(3)).join(','),my=++paintSand.t;
   // الشكل يُقص على حدود الشاشة (out geom(bbox)) عشان النفود الكبيرة ما تنزل كاملة
@@ -63,7 +65,7 @@ function confirmDel(c){if(confirmDel.id!==c.id){confirmDel.id=c.id;toast('اضغ
   const end=()=>{st=null};b.addEventListener('pointerup',end);b.addEventListener('pointercancel',end);
   b.addEventListener('click',e=>{if(moved){e.preventDefault();e.stopPropagation();moved=false}},true)})();
 function ovBusy(on){const b=$('ovBar');if(b)b.classList.toggle('busy',on)}
-function ovApply(){ndviApply();if(window.qkApply)qkApply();if(window.shApply)shApply();reliefL[OV.relief?'addTo':'remove'](map);if(!OV.relief)map.removeLayer(reliefL);
+function ovApply(){if(!TT_KEY)OV.traffic=false;ndviApply();if(window.qkApply)qkApply();if(window.shApply)shApply();reliefL[OV.relief?'addTo':'remove'](map);if(!OV.relief)map.removeLayer(reliefL);
   if(OV.traffic){if(!map.hasLayer(trafficL))trafficL.addTo(map)}else map.removeLayer(trafficL);
   paintGrid();paintSand();paintPts();ovPaint()}
 
@@ -85,11 +87,12 @@ function ovPaint(){const b=$('ovBar');if(!b)return;const any=OV.rain||OV.cloud,b
     +(OV.cams?`<button class="ovc add" id="ovCamAdd">＋ كاميرا</button>`:'')
     +(OV.rain?'<span class="ovlg" aria-label="شدة المطر"><i style="background:#7cc0ff"></i><i style="background:#3d9bff"></i><i style="background:#1662d8"></i><i style="background:#7a2fe0"></i><small>خفيف ← غزير</small></span>':'')
     +(OV.ndvi?`<span class="ovlg" aria-label="الغطاء النباتي"><i style="background:#c8a46e"></i><i style="background:#d9d98a"></i><i style="background:#8fc35a"></i><i style="background:#2f8a3a"></i><small>ناشف ← مخضر · صورة ${ndviLabel()}</small></span>`:'')+(window.qkBarHtml?qkBarHtml():'')+(OV.traffic?'<span class="ovlg"><i style="background:#1fae5b"></i><i style="background:#f5aa28"></i><i style="background:#e5253a"></i><small>سالك ← زحمة</small></span>':'');
-  document.querySelectorAll('#ovBar [data-ov],#layOv [data-ov]').forEach(x=>x.onclick=()=>{const k=x.dataset.ov;OV[k]=!OV[k];ovSave();ovNote.k=null;
+  document.querySelectorAll('#ovBar [data-ov],#layOv [data-ov]').forEach(x=>x.onclick=()=>{const k=x.dataset.ov;if(k==='traffic'&&!TT_KEY)return toast('الزحمة الحية غير متاحة في هذه البيئة');OV[k]=!OV[k];ovSave();ovNote.k=null;
     if(k==='traffic'&&OV.traffic&&map.getZoom()<7)toast('🚦 قرّب على مدينة عشان تشوف الزحمة');if(k==='relief'&&OV.relief&&LS.get('rafiq.base','topo')==='topo')toast('⛰️ أوضح شي على الخريطة العامة أو الفضائية');ovApply()});
   if($('ovCamAdd'))$('ovCamAdd').onclick=()=>{live.pickCam=true;pickHintTx('📷 اضغط على مكان الكاميرا في الخريطة');$('pickHint').hidden=false;if(!wide())card.classList.remove('open')};
   if(window.qkBarBind)qkBarBind();
   if($('ovH'))$('ovH').onclick=()=>{OV.h=OV.h===0?3:OV.h===3?6:OV.h===6?12:0;ovSave();ovNote.k=null;paintGrid();ovPaint()}}
-map.on('moveend',()=>{clearTimeout(ovTimer);ovTimer=setTimeout(()=>{paintGrid();paintSand();paintPts()},700)});
+map.on('moveend',()=>{clearTimeout(ovTimer);if(document.hidden)return;ovTimer=setTimeout(()=>{if(!document.hidden){paintGrid();paintSand();paintPts()}},700)});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(OV.rain||OV.cloud))paintGrid()});
 ovApply();
 

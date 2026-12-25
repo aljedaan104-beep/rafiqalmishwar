@@ -17,7 +17,7 @@ function cmpClose(){cmp.on=false;$('cmp').hidden=true;document.body.classList.re
 function cmpOnOri(e){let h=null;if(typeof e.webkitCompassHeading==='number'&&!isNaN(e.webkitCompassHeading)){h=e.webkitCompassHeading;cmp.src='mag'}
   else if(e.absolute&&typeof e.alpha==='number'){h=(360-e.alpha)%360;cmp.src='mag'}
   if(h==null)return;const so=(screen.orientation&&screen.orientation.angle)||window.orientation||0;cmp.head=(h+so+360)%360;
-  if(!cmp.raf)cmp.raf=requestAnimationFrame(()=>{cmp.raf=0;cmpPaint()})}
+  if(cmp.on&&!document.hidden&&!cmp.raf)cmp.raf=requestAnimationFrame(()=>{cmp.raf=0;cmpPaint()})}
 let cmpSens=false,cmpL=false;
 // نسمع للبوصلة على طول (أندرويد يعطيها بدون إذن). الآيفون يحتاج إذن من لمسة المستخدم
 function cmpListen(){if(cmpL)return;cmpL=true;if('ondeviceorientationabsolute' in window)addEventListener('deviceorientationabsolute',cmpOnOri);addEventListener('deviceorientation',cmpOnOri)}
@@ -66,22 +66,30 @@ function onPos(p){window.mySpd=p.coords.speed>0?p.coords.speed:0;window.__alt=p.
   if(firstFix){firstFix=false;if(!live.dest&&!pts.length)map.setView(myPos,Math.max(map.getZoom(),14))}
   autoTrackCheck();recordTrack();if(bt.on)btPos();offWatch();maybeSend();refresh()}
 // تحديد الموقع: نراقب إن الإشارة توصل، وإذا وقفت (يصير في الآيفون بعد ما يروح التطبيق للخلفية) نعيد تشغيلها لحالنا
-const GEO={last:0,err:0,start:0,restarts:0};
-function geoOk(p){GEO.last=Date.now();GEO.err=0;onPos(p);try{const e=$('dvRoad');if(drv.on&&e&&/جاري تحديد|الإشارة|مقفل/.test(e.textContent))e.textContent=drv.road||''}catch(_){}}
-function geoErr(e){GEO.err=e&&e.code||2;if(e&&e.code===1){toast(isIOS?'📍 سفاري مانع الموقع عن رفيق: الإعدادات ← التطبيقات ← Safari ← الموقع ← «اسأل» أو «سماح»، بعدها سكّر رفيق وافتحه':'📍 الموقع مقفل لهذا الموقع: اضغط القفل جنب العنوان ← الأذونات ← الموقع ← سماح',9000)}try{if(view==='home'||drv.on)drvPaintGeo&&drvPaintGeo()}catch(_){}}
-function startGeo(force){if(!navigator.geolocation)return toast('المتصفح لا يدعم تحديد الموقع');if(geoWatch!==null&&!force)return;
-  if(geoWatch!==null){try{navigator.geolocation.clearWatch(geoWatch)}catch(e){}geoWatch=null}
-  GEO.start=Date.now();geoWatch=navigator.geolocation.watchPosition(geoOk,geoErr,{enableHighAccuracy:true,maximumAge:3000,timeout:30000});
-  // نطلب موقع سريع (أقل دقة) مع الدقيق، عشان ما تنتظر لين يلقط الـ GPS
-  try{navigator.geolocation.getCurrentPosition(p=>{if(!myPos||Date.now()-GEO.last>15000)geoOk(p)},()=>{},{enableHighAccuracy:false,maximumAge:120000,timeout:15000})}catch(e){}}
-function geoNeeded(){return geoWatch!==null&&(drv.on||track.on||live.joined||!myPos)}
-setInterval(()=>{if(document.hidden||!geoNeeded()||GEO.err===1)return;const since=Date.now()-Math.max(GEO.last,GEO.start);if(since>20000&&GEO.restarts<60){GEO.restarts++;startGeo(true)}},5000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&geoWatch!==null)setTimeout(()=>startGeo(true),300)});
-function stopGeoIfIdle(){if(geoWatch!==null&&!live.joined&&!track.on){navigator.geolocation.clearWatch(geoWatch);geoWatch=null}}
+const GEO={last:0,err:0,start:0,restarts:0,wanted:false,generation:0,stamp:-Infinity,focusUntil:0};
+function geoOk(p){const c=p&&p.coords,t=Number(p&&p.timestamp);if(!c||!Number.isFinite(c.latitude)||!Number.isFinite(c.longitude)||!Number.isFinite(c.accuracy)||c.accuracy<0||!Number.isFinite(t)||t<=GEO.stamp)return;
+  GEO.stamp=t;GEO.last=Date.now();GEO.err=0;GEO.restarts=0;onPos(p);if(GEO.focusUntil>=Date.now()){GEO.focusUntil=0;map.setView(myPos,Math.max(map.getZoom(),16))}try{const e=$('dvRoad');if(drv.on&&e&&/جاري تحديد|الإشارة|مقفل/.test(e.textContent))e.textContent=drv.road||''}catch(_){}}
+function geoStop(){GEO.generation++;if(geoWatch!==null){try{navigator.geolocation.clearWatch(geoWatch)}catch(e){}geoWatch=null}}
+function geoErr(e){GEO.err=e&&e.code||2;if(GEO.err===1){GEO.focusUntil=0;geoStop();toast(isIOS?'📍 سفاري مانع الموقع عن رفيق: الإعدادات ← التطبيقات ← Safari ← الموقع ← «اسأل» أو «سماح»':'📍 الموقع مقفل لهذا الموقع: اضغط القفل جنب العنوان ← الأذونات ← الموقع ← سماح',9000)}try{if(view==='home'||drv.on)drvPaintGeo()}catch(_){}}
+function geoActive(){return drv.on||track.on||live.joined||cmp.on||bt.on||(typeof mv!=='undefined'&&mv.on)}
+function geoBegin(){GEO.start=Date.now();const g=++GEO.generation;
+  try{geoWatch=navigator.geolocation.watchPosition(p=>{if(g===GEO.generation)geoOk(p)},e=>{if(g===GEO.generation)geoErr(e)},{enableHighAccuracy:true,maximumAge:3000,timeout:30000})}catch(_){geoErr({code:2})}}
+function startGeo(explicit=false){if(!navigator.geolocation)return toast('المتصفح لا يدعم تحديد الموقع');GEO.wanted=true;
+  if(GEO.err===1){if(!explicit)return;GEO.err=0;GEO.restarts=0}
+  if(geoWatch!==null||document.hidden&&!geoActive())return;geoBegin()}
+function geoTick(){if(document.hidden){if(geoWatch!==null&&!geoActive())geoStop();return}if(!GEO.wanted||GEO.err===1)return;
+  if(geoWatch===null){if(Date.now()-GEO.start>=45000)geoBegin();return}
+  // لا نعيد تشغيل GPS لمجرد ثبات المستخدم أو عودة الشاشة؛ ننتظر ضعف الإشارة في نشاط يحتاج الموقع.
+  if(!geoActive()&&myPos)return;const wait=Math.min(300000,45000*2**Math.min(GEO.restarts,3));
+  if(Date.now()-Math.max(GEO.last,GEO.start)>wait){geoStop();GEO.restarts++;geoBegin()}}
+setInterval(geoTick,10000);
+document.addEventListener('visibilitychange',()=>{if(document.hidden){if(!geoActive())geoStop()}else if(GEO.wanted||geoActive()){startGeo();geoTick()}});
+function stopGeoIfIdle(){if(!geoActive()){GEO.wanted=false;geoStop()}}
 function stopLoc(){if(locWatch!==null)navigator.geolocation.clearWatch(locWatch);locWatch=null;clearTimeout(locStop);$('fLoc').classList.remove('busy');if(myPos)$('fLoc').classList.add('on')}
 function locate(){
   if(!navigator.geolocation)return toast('المتصفح لا يدعم تحديد الموقع');
-  if(myPos&&geoWatch!==null){map.setView(myPos,Math.max(map.getZoom(),16));return}
+  if(GEO.err===1)startGeo(true);
+  if(geoWatch!==null){if(myPos&&Date.now()-GEO.last<15000){map.setView(myPos,Math.max(map.getZoom(),16));return}GEO.focusUntil=Date.now()+25000;return toast('جاري تحديد موقعك بدقة…')}
   stopLoc();bestAcc=Infinity;$('fLoc').classList.add('busy');toast('جاري تحديد موقعك بدقة…');let first=true;
   locWatch=navigator.geolocation.watchPosition(p=>{const acc=p.coords.accuracy;if(!first&&acc>bestAcc)return;bestAcc=acc;
     setMyDot([p.coords.latitude,p.coords.longitude],acc);if(first){map.setView(myPos,Math.max(map.getZoom(),16));first=false}else map.panTo(myPos);

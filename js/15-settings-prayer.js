@@ -26,51 +26,49 @@ function themeSet(t){LS.set('rafiq.theme',t);applyTheme(true);if(view==='set')re
 setInterval(()=>applyTheme(),120000);setTimeout(()=>applyTheme(true),1500);
 
 // ===== النسخة الاحتياطية: ملف واحد فيه أماكنك وسيارتك ومخيمك ومساراتك ومجموعتك وإعداداتك =====
-const BK_SKIP=/^rafiq\.(owner|anon|uid|gkey|gsess|vapid|rq|use|usef|errs|pos\.|trk0|welcome|instx|offAreas|vmok|moved|d\d|hudhud|esri|gis|trip|bkAt|suggd|draft|qhist)/;
-function bkCollect(){const d={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith('rafiq.')&&!BK_SKIP.test(k))d[k]=localStorage.getItem(k)}return d}
-async function bkSave(){const d=bkCollect(),n=Object.keys(d).length;if(!n)return toast('ما فيه بيانات أحفظها للحين');
-  const day=new Date().toISOString().slice(0,10),fn='Rafiq backup '+day+'.json',type='application/json',blob=new Blob([JSON.stringify({app:'rafiq-almishwar',v:1,at:Date.now(),data:d})],{type});
-  LS.set('rafiq.bkAt',String(Date.now()));use('backup');
-  try{const fl=new File([blob],fn,{type});if(isPhone&&navigator.canShare&&navigator.canShare({files:[fl]})){await navigator.share({files:[fl],title:fn});toast('💾 احفظ الملف في «الملفات» أو أرسله لنفسك');if(view==='set')render();return}}catch(e){if(e&&e.name==='AbortError')return}
-  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=fn;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},5000);toast('💾 نزّلت النسخة: '+fn);if(view==='set')render()}
-function pickFile(accept,cb){const i=document.createElement('input');i.type='file';i.accept=accept;i.onchange=()=>{const f=i.files&&i.files[0];if(!f)return;if(f.size>15e6)return toast('الملف كبير مرة');const r=new FileReader();r.onload=()=>cb(String(r.result||''),f.name);r.readAsText(f)};i.click()}
-function bkRestore(){pickFile('.json,application/json',txt=>{let o;try{o=JSON.parse(txt)}catch(e){return toast('هذا مو ملف نسخة من رفيق')}
-  if(!o||o.app!=='rafiq-almishwar'||!o.data||typeof o.data!=='object')return toast('هذا مو ملف نسخة من رفيق');
-  let n=0;for(const[k,v]of Object.entries(o.data)){if(typeof k==='string'&&k.startsWith('rafiq.')&&!BK_SKIP.test(k)&&typeof v==='string'&&v.length<5e6){try{localStorage.setItem(k,v);n++}catch(e){}}}
-  use('restore');toast('✅ رجّعت '+n+' من بياناتك، بيعاد فتح التطبيق…',3000);setTimeout(()=>location.reload(),1600)})}
+const fileError=e=>({size:'الملف أكبر من الحد المسموح',limit:'الملف يتجاوز حد النقاط أو المسارات. قسّمه ثم استورده',coordinate:'في الملف إحداثيات غير صالحة. لم نغيّر بياناتك',format:'صيغة الملف غير صالحة',empty:'ما لقيت بيانات قابلة للاستيراد',value:'النسخة تحتوي بيانات غير صالحة. لم نغيّر بياناتك',storage:'تعذّر الوصول إلى التخزين المحلي'}[e]||'تعذّر قراءة الملف');
+async function bkSave(){const r=RafiqData.backupCollect(localStorage);if(!r.ok)return toast(fileError(r.error));if(!Object.keys(r.data).length)return toast('ما فيه بيانات قابلة للحفظ للحين');
+  if(r.invalid&&!confirm('توجد '+r.invalid+' خانات قديمة أو غير صالحة لن تُدرج في النسخة. هل تريد حفظ بقية البيانات؟'))return;
+  const day=new Date().toISOString().slice(0,10),fn='Rafiq backup '+day+'.json',type='application/json',blob=new Blob([JSON.stringify({app:'rafiq-almishwar',v:1,at:Date.now(),data:r.data})],{type});
+  if(blob.size>RafiqData.LIMIT.backup)return toast('النسخة كبيرة؛ قلّل المحفوظات ثم أعد المحاولة');
+  const done=()=>{LS.set('rafiq.bkAt',String(Date.now()));use('backup');if(view==='set')render()};
+  try{const fl=new File([blob],fn,{type});if(isPhone&&navigator.canShare&&navigator.canShare({files:[fl]})){await navigator.share({files:[fl],title:fn});done();toast('💾 تم تسليم النسخة للمشاركة. احتفظ بها في مكان آمن');return}}catch(e){if(e&&e.name==='AbortError')return}
+  try{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=fn;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},5000);done();toast('💾 بدأ تنزيل النسخة؛ تحقق من ملف التنزيل')}catch(_){toast('ما قدرت أنزّل النسخة، حاول مرة ثانية')}}
+function pickFile(accept,cb,max=RafiqData.LIMIT.text){const i=document.createElement('input');i.type='file';i.accept=accept;i.onchange=()=>{const f=i.files&&i.files[0];if(!f)return;if(f.size>max)return toast(fileError('size'));const r=new FileReader();
+  r.onerror=()=>toast('تعذّرت قراءة الملف. جرّب مرة ثانية');r.onabort=()=>toast('أُلغي فتح الملف');r.onload=()=>{try{cb(String(r.result||''),f.name)}catch(_){toast('تعذّر فتح الملف؛ تحقق من صيغته')}};try{r.readAsText(f)}catch(_){toast('تعذّرت قراءة الملف')}};i.click()}
+function restoreBlocked(){return live.room||drv.on||track.on||offLocked()}
+function bkRestore(){if(restoreBlocked())return toast('أنهِ الرحلة والقيادة والتسجيل وتنزيل الخرائط قبل الاسترجاع');pickFile('.json,application/json',txt=>{
+  const p=RafiqData.backupPlan(txt);if(!p.ok)return toast(fileError(p.error)+(p.key?' ('+p.key+')':''));
+  if(restoreBlocked())return toast('أنهِ النشاط الحالي قبل الاسترجاع');
+  if(!confirm('سيتم استبدال '+p.entries.length+' خانات من بياناتك المحلية وإعادة فتح التطبيق. '+(p.skipped?'تجاهلنا '+p.skipped+' خانة غير قابلة للنقل. ':'')+'هل تريد المتابعة؟'))return;
+  const r=RafiqData.writeAtomic(localStorage,p.entries);if(!r.ok)return toast(r.rollbackFailed?'فشل الاسترجاع والتراجع الكامل؛ لا تغلق التطبيق واحتفظ بنسختك':'ما قدرنا نحفظ النسخة (قد تكون مساحة التخزين ممتلئة). أرجعنا البيانات السابقة',7000);
+  // pagehide persists track; synchronize it with the restored value before reloading.
+  const values=new Map(p.entries);if(values.has('rafiq.track'))track=JSON.parse(values.get('rafiq.track'));
+  try{sessionStorage.setItem('rafiq.restoreNotice',String(r.count))}catch(_){}use('restore');location.reload()
+},RafiqData.LIMIT.backup)}
 
-// ===== استيراد ملف GPX أو KML أو GeoJSON: النقاط تروح لأماكنك، والمسارات لمحفوظاتك =====
-function geoParse(txt,fname){const W=[],T=[],ok=(a,b)=>isFinite(a)&&isFinite(b)&&Math.abs(a)<=90&&Math.abs(b)<=180;
-  const t=txt.trim();
-  if(t[0]==='{'){let g;try{g=JSON.parse(t)}catch(e){return null}const fs=g.type==='FeatureCollection'?g.features||[]:g.type==='Feature'?[g]:[{geometry:g,properties:{}}];
-    for(const f of fs){const G=f&&f.geometry,nm=(f.properties&&(f.properties.name||f.properties.title))||'';if(!G)continue;
-      if(G.type==='Point'&&ok(G.coordinates[1],G.coordinates[0]))W.push({n:nm,ll:[G.coordinates[1],G.coordinates[0]]});
-      else if(G.type==='LineString')T.push({n:nm,pts:G.coordinates.map(c=>[c[1],c[0]])});
-      else if(G.type==='MultiLineString')G.coordinates.forEach(l=>T.push({n:nm,pts:l.map(c=>[c[1],c[0]])}))}}
-  else{let x;try{x=new DOMParser().parseFromString(t,'application/xml')}catch(e){return null}if(!x||x.getElementsByTagName('parsererror').length)return null;
-    const tx=(e,n)=>{const c=e.getElementsByTagName(n)[0];return c?c.textContent.trim():''},all=n=>Array.from(x.getElementsByTagName(n));
-    all('wpt').forEach(e=>{const a=+e.getAttribute('lat'),b=+e.getAttribute('lon');if(ok(a,b))W.push({n:tx(e,'name'),ll:[a,b]})});
-    all('trk').forEach(e=>{const p=Array.from(e.getElementsByTagName('trkpt')).map(q=>[+q.getAttribute('lat'),+q.getAttribute('lon')]).filter(q=>ok(q[0],q[1]));T.push({n:tx(e,'name'),pts:p})});
-    all('rte').forEach(e=>{const p=Array.from(e.getElementsByTagName('rtept')).map(q=>[+q.getAttribute('lat'),+q.getAttribute('lon')]).filter(q=>ok(q[0],q[1]));T.push({n:tx(e,'name'),pts:p})});
-    all('Placemark').forEach(e=>{const nm=tx(e,'name');const pt=e.getElementsByTagName('Point')[0],ls=e.getElementsByTagName('LineString')[0];
-      const cs=el=>tx(el,'coordinates').split(/\s+/).map(c=>c.split(',').map(Number)).filter(c=>c.length>=2&&ok(c[1],c[0])).map(c=>[c[1],c[0]]);
-      if(pt){const c=cs(pt)[0];if(c)W.push({n:nm,ll:c})}else if(ls)T.push({n:nm,pts:cs(ls)})})}
-  return{W,T:T.filter(t=>t.pts.length>1),base:String(fname||'').replace(/\.[^.]+$/,'')}}
-function geoImport(){pickFile('.gpx,.kml,.geojson,.json,application/gpx+xml,application/vnd.google-earth.kml+xml',(txt,fn)=>{const r=geoParse(txt,fn);
-  if(!r||(!r.W.length&&!r.T.length))return toast('ما لقيت نقاط أو مسارات في هذا الملف (نقبل GPX و KML و GeoJSON)');
-  let nw=0;r.W.slice(0,300).forEach((w,i)=>{if(BS.pts.some(p=>hav(p.ll,w.ll)<5))return;BS.pts.unshift({id:rnd(8),n:(w.n||r.base+' '+(i+1)).slice(0,40),ll:w.ll,c:'pin',t:Date.now()});nw++});
-  if(nw){BS.pts=BS.pts.slice(0,300);bsSave();ptMarks()}
-  const a=loadR(),d=new Date();let last=null;r.T.slice(0,20).forEach((t,i)=>{last={id:String(Date.now()+i),kind:'track',name:(t.n||r.base||'مسار مستورد').slice(0,50),pts:thin(t.pts,800),dist:lineLen(t.pts),date:d.toLocaleDateString('ar-SA-u-nu-latn')};a.unshift(last)});
-  if(last)storeR(a);use('import');
-  if(last)showSavedTrack(last);else if(nw)map.fitBounds(L.latLngBounds(r.W.map(w=>w.ll)).pad(.2));
-  toast('📥 استوردت '+(nw?nw+' نقطة لأماكنك':'')+(nw&&r.T.length?' و':'')+(r.T.length?Math.min(20,r.T.length)+' مسار لمحفوظاتك':''),5000)})}
+// ===== استيراد GPX/KML/GeoJSON: تحقق كامل ثم حفظ محلي =====
+function geoParse(txt,fn){return RafiqData.geoFile(txt,fn)}
+function geoImport(){pickFile('.gpx,.kml,.geojson,.json,application/gpx+xml,application/vnd.google-earth.kml+xml',(txt,fn)=>{
+  const r=geoParse(txt,fn);if(!r.ok)return toast(fileError(r.error),5000);
+  let rawRoutes;try{rawRoutes=JSON.parse(LS.get(KEY,'[]'))}catch(_){return toast('سجل المحفوظات غير سليم؛ لم نغيّر بياناتك')}const routes=loadR();if(!Array.isArray(rawRoutes)||rawRoutes.length!==routes.length||!Array.isArray(BS.pts))return toast('سجل المحفوظات غير سليم. لم نغيّر بياناتك',6000);const places=BS.pts.slice(),added=[];let nw=0;
+  for(const w of r.W){if(places.some(p=>hav(p.ll,w.ll)<5))continue;places.unshift({id:rnd(8),n:(w.n||r.base+' '+(nw+1)).slice(0,40),ll:w.ll,c:'pin',t:Date.now()});nw++}
+  if(places.length>RafiqData.LIMIT.waypoints||routes.length+r.T.length>RafiqData.LIMIT.saved)return toast('المحفوظات ممتلئة. احذف ما لا تحتاجه قبل الاستيراد؛ لم نحذف شيئاً',6000);
+  const d=new Date();for(const t of r.T){const item={id:rnd(12),kind:'track',name:(t.n||r.base||'مسار مستورد').slice(0,50),pts:RafiqData.sample(t.pts,800),dist:lineLen(t.pts),date:d.toLocaleDateString('ar-SA-u-nu-latn')};added.push(item);routes.unshift(item)}
+  if(!nw&&!added.length)return toast('كل النقاط موجودة في أماكنك بالفعل');
+  if(!confirm('إضافة '+nw+' نقطة و'+added.length+' مسار إلى محفوظاتك؟'+(r.skipped?' تجاهلنا '+r.skipped+' عنصر غير مدعوم.':'')+(r.T.some(t=>t.pts.length>800)?' المسارات الطويلة ستُعرض بعد تبسيطها إلى 800 نقطة مع الاحتفاظ بالبداية والنهاية.':'')))return;
+  const entries=[];if(nw)entries.push(['rafiq.pts',JSON.stringify(places)]);if(added.length)entries.push([KEY,JSON.stringify(routes)]);
+  const save=RafiqData.writeAtomic(localStorage,entries);if(!save.ok)return toast(save.rollbackFailed?'فشل الحفظ والتراجع الكامل؛ احتفظ بملفك الأصلي':'تعذّر الحفظ، ولم نعتمد أي تغيير في المحفوظات',6000);
+  if(nw){BS.pts=places;ptMarks()}use('import');if(added.length)showSavedTrack(added[added.length-1]);else if(nw)map.fitBounds(L.latLngBounds(r.W.map(w=>w.ll)).pad(.2));
+  toast('📥 استوردت '+nw+' نقطة و'+added.length+' مسار بنجاح',5000)
+})}
 
 // ===== الأذونات: نعرض حالتها عشان تعرف وين المشكلة =====
 async function permState(n){try{const r=await navigator.permissions.query({name:n});return r.state}catch(e){return''}}
 async function permPaint(){const S={granted:['✅','مفعّل','ok'],denied:['⛔','مقفل','bad'],prompt:['❔','ما انسأل للحين','']};
   const set=(id,st)=>{const e=$(id);if(!e)return;const v=S[st]||['❔','غير معروف',''];e.innerHTML=v[0]+' '+v[1];e.className='pst '+v[2]};
   set('pmLoc',myPos?'granted':await permState('geolocation'));
-  const c=window.__cmp&&window.__cmp.get&&window.__cmp.get();set('pmCmp',c!=null&&isFinite(c)?'granted':(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'?'prompt':''));
+  const c=window.__cmp&&window.__cmp.get&&window.__cmp.get();set('pmCmp',c!=null&&Number.isFinite(c.head)?'granted':(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'?'prompt':''));
   set('pmMic',await permState('microphone'));
   set('pmNot',typeof Notification==='undefined'?'':Notification.permission==='default'?'prompt':Notification.permission)}
 
@@ -160,15 +158,43 @@ function prPlace(){const b=$('mPr'),w=$('mWx');if(!b||b.hidden)return;['left','r
 $('mPr').onclick=()=>{use('pr_pill');setView('pray',true)};
 try{const mo=new MutationObserver(()=>setTimeout(prPlace,60));mo.observe($('mWx'),{attributes:true,childList:true,subtree:true});setTimeout(()=>{const h=$('hamb');if(h)mo.observe(h,{attributes:true,attributeFilter:['style']})},1500)}catch(e){}
 setInterval(prPill,30000);setTimeout(prPill,1200);setTimeout(prPill,3500);addEventListener('resize',()=>setTimeout(prPlace,150));
-// ===== شريط التنقل تحت =====
-const TABS=[['bsl','🧭','البوصلة'],['plc','📍','الأماكن'],['home','🗺️','الخريطة'],['wx','⛅','الأجواء'],['barr','🌱','البر']];
-(function(){const n=document.createElement('nav');n.id='tabs';n.setAttribute('aria-label','التنقل');
-  n.innerHTML=TABS.map(([k,e,t])=>`<button type="button" data-tab="${k}"><span aria-hidden="true">${e}</span><b>${t}</b></button>`).join('');
-  document.body.appendChild(n);document.body.classList.add('tabsOn');try{new ResizeObserver(()=>map.invalidateSize({pan:false})).observe(document.getElementById('map'))}catch(e){}
-  n.addEventListener('click',ev=>{const b=ev.target.closest('[data-tab]');if(!b)return;const k=b.dataset.tab,cur=tabOf(view);use('tab_'+k);
-    try{window.hmOpen&&hmOpen(false)}catch(e){}
-    if(k==='home'||k===cur){setView('home');card.classList.remove('open');return}
-    if(k==='wx')return wxOpen();setView(k,true)})})();
-function tabOf(v){return{bsl:'bsl',plc:'plc',wx:'wx',barr:'barr',set:'set'}[v]||'home'}
-function tabPaint(){const c=tabOf(view);document.querySelectorAll('#tabs [data-tab]').forEach(b=>{const on=b.dataset.tab===c;b.classList.toggle('on',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')})}
-
+// ===== شريط التنقل: وظائف المشوار الأساسية + الأقسام المعتادة =====
+const TABS=[['bsl','compass','البوصلة'],['plc','loc','الأماكن'],['home','layers','الخريطة'],['wx','cloud','الأجواء'],['barr','leaf','البر']];
+(function(){
+  const n=document.createElement('nav');n.id='tabs';n.setAttribute('aria-label','التنقل في رفيق المشوار');
+  n.innerHTML=`<div class="rf-quick" role="group" aria-label="وظائف المشوار الأساسية">
+    <button type="button" data-quick="route" aria-controls="card"><span aria-hidden="true">${ico('nav')}</span><b>خطط طريق</b></button>
+    <button type="button" data-quick="trip" aria-controls="card"><span aria-hidden="true">${ico('users')}</span><b>رحلة جماعية</b></button>
+    <button type="button" data-quick="offline" aria-controls="card"><span aria-hidden="true">${ico('save')}</span><b>دون اتصال</b></button>
+  </div><div class="rf-tabs">${TABS.map(([k,ic,t])=>`<button type="button" data-tab="${k}" aria-controls="card"><span aria-hidden="true">${ico(ic)}</span><b>${t}</b></button>`).join('')}</div>`;
+  document.body.appendChild(n);document.body.classList.add('tabsOn');
+  try{new ResizeObserver(()=>map.invalidateSize({pan:false})).observe(document.getElementById('map'))}catch(_){}
+  n.addEventListener('click',ev=>{
+    const q=ev.target.closest('[data-quick]');
+    if(q){
+      if(view!=='home')return;
+      if(q.dataset.quick==='route')return setView('measure',false);
+      if(q.dataset.quick==='trip')return openTripEntry();
+      if(q.dataset.quick==='offline')return openOfflineFromHome();
+      return
+    }
+    const b=ev.target.closest('[data-tab]');if(!b)return;const k=b.dataset.tab,cur=tabOf(view);use('tab_'+k);
+    try{window.hmOpen&&hmOpen(false)}catch(_){}
+    if(k==='home'){setView('home',false);return}
+    // Reselecting the current section restores its panel instead of jumping to the map.
+    if(k===cur){if(window.unMin)unMin(card);card.classList.add('open');return}
+    if(k==='wx')return wxOpen();
+    setView(k,true)
+  })
+})();
+function tabOf(v){return TABS.some(([k])=>k===v)?v:null}
+function tabPaint(){
+  const c=tabOf(view),state=RafiqNav.quickState(tripNavState());
+  document.querySelectorAll('#tabs [data-tab]').forEach(b=>{
+    const on=b.dataset.tab===c;b.classList.toggle('on',on);
+    if(on){if(b.getAttribute('aria-current')!=='page')b.setAttribute('aria-current','page')}else if(b.hasAttribute('aria-current'))b.removeAttribute('aria-current')
+  });
+  const route=document.querySelector('#tabs [data-quick="route"] b'),trip=document.querySelector('#tabs [data-quick="trip"] b');
+  if(route&&route.textContent!==state.route)route.textContent=state.route;
+  if(trip){if(trip.textContent!==state.trip)trip.textContent=state.trip;trip.parentElement.disabled=state.intent==='busy'}
+}
