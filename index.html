@@ -93,7 +93,7 @@ button,input,textarea{font:inherit;color:inherit}
 .dvfoot{display:flex;align-items:center;gap:10px;margin-top:10px}
 .dvfoot span{font-size:11px;color:#8d9ab0;line-height:1.5}
 .dvfoot .dvb{flex:none}
-body.driving #card,body.driving .top,body.driving #res,body.driving .ovbar{display:none!important}
+body.driving.dvcard #card{display:block!important}@media(max-width:700px){body.driving.dvcard #card{top:auto!important;bottom:calc(env(safe-area-inset-bottom) + 8px)!important;max-height:36vh!important;overflow-y:auto!important}}#dvCard[aria-pressed=true]{background:#D4A64A;color:#0F1B3D}body.driving:not(.dvcard) #card,body.driving .top,body.driving #res,body.driving .ovbar{display:none!important}
 body.driving #res:not([hidden]):not(.mzd){display:block!important;position:fixed!important;left:12px!important;right:12px!important;top:auto!important;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 96px)!important;max-height:42vh!important;overflow:auto!important;z-index:1200!important;width:auto!important}
 
 /* من / إلى */
@@ -487,7 +487,7 @@ details summary{cursor:pointer;color:var(--mut);font-weight:700;min-height:40px;
 </style>
 <div id="jc" hidden><div class="jcard" role="dialog" aria-label="بطاقة المشوار"><button class="jx" id="jcX" aria-label="إغلاق">✕</button><div id="jcIn"></div></div></div>
 <div id="drive" hidden>
-  <div class="dvtop"><button id="dvEnd" class="dvb">✕ إنهاء</button><button id="dvMute" class="dvb">🔊 الصوت</button><button id="dvNight" class="dvb">🌙 ليلي</button><button id="dvMe" class="dvb">◎ موقعي</button><button id="dvHup" class="dvb" aria-label="اتجاه الخريطة: مع السير أو الشمال فوق">🧭 السير</button></div>
+  <div class="dvtop"><button id="dvEnd" class="dvb">✕ إنهاء</button><button id="dvMute" class="dvb">🔊 الصوت</button><button id="dvCard" class="dvb" hidden aria-label="إظهار أو إخفاء بطاقة المسار">🗺️ المسار</button><button id="dvNight" class="dvb">🌙 ليلي</button><button id="dvMe" class="dvb">◎ موقعي</button><button id="dvHup" class="dvb" aria-label="اتجاه الخريطة: مع السير أو الشمال فوق">🧭 السير</button></div>
   <div class="dvmain">
     <div class="dvspd"><b id="dvSpd">0</b><small>كم/س</small></div>
     <div class="dvlim"><div class="sign" id="dvLim"><b class="q">؟</b></div><small id="dvLimL">حد السرعة</small></div>
@@ -510,7 +510,7 @@ details summary{cursor:pointer;color:var(--mut);font-weight:700;min-height:40px;
 <script src="js/02-location.js?v=3f190746"></script>
 <script src="js/03-fuel-route.js?v=2067625c"></script>
 <script src="js/04-weather.js?v=043679ce"></script>
-<script src="js/05-drive.js?v=99685017"></script>
+<script src="js/05-drive.js?v=2f4394df"></script>
 <script src="js/06-search-ai.js?v=4bc22422"></script>
 <script src="js/07-voice.js?v=93e65b17"></script>
 <script src="js/08-saved-barr.js?v=95a22e94"></script>

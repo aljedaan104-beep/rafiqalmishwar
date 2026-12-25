@@ -148,6 +148,13 @@ $('dvEnd').onclick=stopDrive;$('cmpX').onclick=cmpClose;$('dvVoice').onclick=()=
   const setMini=m=>{drv.mini=m;D.classList.toggle('dvmini',m);LS.set('rafiq.dvmini',m?'1':'0')};
   $('dvMin').onclick=e=>{e.stopPropagation();setMini(true)};
   D.addEventListener('click',e=>{if(drv.mini){e.preventDefault();e.stopPropagation();setMini(false)}},true)}$('dvHup').onclick=()=>{drv.hup=!drv.hup;LS.set('rafiq.hup',drv.hup?'1':'0');hupApply();toast(drv.hup?'🧭 الخريطة تدور مع اتجاه سيرك':'⬆ الشمال فوق دائماً')};$('fDrive').onclick=()=>drv.on?stopDrive():startDrive();
+// خيار: بطاقة المسار تظهر أثناء القيادة (يتذكّره)
+drv.card=LS.get('rafiq.dvcard','1')==='1';
+function dvCardSync(){const has=typeof pts!=='undefined'&&pts.length>1,b=$('dvCard');if(b){b.hidden=!has;b.textContent='🗺️ مسار';b.setAttribute('aria-pressed',drv.card?'true':'false')}const on=drv.on&&has&&drv.card&&view==='measure',was=document.body.classList.contains('dvcard');document.body.classList.toggle('dvcard',on);
+  // في الجوال: نبيّن المسافة والوقت أول ما تظهر البطاقة
+  if(on&&!was&&innerWidth<=700)setTimeout(()=>{try{const c=$('card'),h=$('hint');if(c&&h)c.scrollTop+=h.getBoundingClientRect().top-c.getBoundingClientRect().top-90}catch(e){}},250)}
+$('dvCard').onclick=e=>{e.stopPropagation();drv.card=!drv.card;LS.set('rafiq.dvcard',drv.card?'1':'0');if(drv.card&&view!=='measure'&&pts.length>1)setView('measure',false);dvCardSync()};
+setInterval(dvCardSync,1000);
 $('dvMute').onclick=()=>{drv.mute=!drv.mute;LS.set('rafiq.mute',drv.mute?'1':'0');if(drv.mute)try{speechSynthesis.cancel()}catch(e){};paint()};
 $('dvMe').onclick=()=>{drv.follow=0;if(myPos)map.setView(myPos,16)};
 $('dvNight').onclick=()=>themeSet(drv.night?'day':'night');
