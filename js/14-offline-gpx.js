@@ -137,8 +137,7 @@ async function offClearAll(){
   finally{off.mutating=false}
 }
 function offPaint(){const b=$('ofBar');if(b){b.style.width=(off.total?off.done/off.total*100:0)+'%';S('ofTxt','حُفظت '+(off.saved||0)+' من '+off.total+' · تعذّر '+off.fail)}}
-function useEsri(){const swap=(old,url)=>{const on=map.hasLayer(old),l=L.tileLayer(url,{maxZoom:19,attribution:'&copy; Esri'});if(on){map.removeLayer(old);l.addTo(map).bringToBack()}return l};
-  generic=swap(generic,OFF_URL.gen[0]);topo=swap(topo,OFF_URL.topo[0])}
+function useEsri(){if(generic.rafiqProvider!=='esri')replaceRaster('gen','esri');if(topo.rafiqProvider!=='esri')replaceRaster('topo','esri')}
 if(LS.get('rafiq.esri','')==='1')useEsri();
 // ===== الخرائط بدون نت: نبدّل للخريطة المحفوظة تلقائياً، وننبه إذا طلعت من المنطقة المحفوظة =====
 function offHas(a,ll){

@@ -126,3 +126,20 @@ body .rbox,body .ft.rbox {background:var(--f4-soft)!important;border-color:var(-
 body .card::before {background:var(--f4-gold)!important}
 body .rf-menu .rf-confirm {background:#b4232d!important;color:#fff!important}
 body :is(#hamb,.dvvoice,#drive button,#wel button):focus-visible {outline-color:var(--f4-gold-light)!important}
+
+/* Map status is non-modal; it never blocks location or emergency controls. */
+#mapStatus:not([hidden]) {
+  position:fixed;z-index:450;inset-inline-start:50%;top:42%;
+  transform:translateX(50%);max-width:min(320px,76vw);
+  background:var(--f4-dark-surface);color:var(--f4-white);
+  border:1px solid var(--f4-gold);border-radius:12px;
+  padding:10px 14px;text-align:center;box-shadow:0 2px 12px #0003;
+  font-size:13px;line-height:1.6;pointer-events:none
+}
+#mapRetry:not([hidden]) {
+  display:block;margin:6px auto 0;pointer-events:auto;
+  border:1px solid var(--f4-gold);border-radius:8px;
+  background:var(--f4-gold-light);color:var(--f4-navy);
+  min-height:44px;padding:4px 14px;font:inherit;font-weight:700
+}
+body.gmode #mapStatus {display:none}

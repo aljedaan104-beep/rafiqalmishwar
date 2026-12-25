@@ -48,10 +48,42 @@ map.attributionControl.setPrefix(false);map.attributionControl.setPosition('bott
 if(wide())L.control.zoom({position:'bottomleft'}).addTo(map);
 const ESRI='https://server.arcgisonline.com/ArcGIS/rest/services/';
 const sat=L.layerGroup([L.tileLayer(ESRI+'World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'&copy; Esri'}),L.tileLayer(ESRI+'Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{maxZoom:19})]);
-let generic=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap'});
-let gErr=0;generic.on('tileerror',()=>{if(++gErr===6){const on=map.hasLayer(generic);if(on)map.removeLayer(generic);generic=L.tileLayer(ESRI+'World_Street_Map/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'&copy; Esri'});if(on)generic.addTo(map).bringToBack()}});
-let topo=L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',{subdomains:'abc',maxNativeZoom:17,maxZoom:19,attribution:'&copy; OpenStreetMap, SRTM | OpenTopoMap'});
-let tErr=0;topo.on('tileerror',()=>{if(++tErr===6){const on=map.hasLayer(topo);if(on)map.removeLayer(topo);topo=L.tileLayer(ESRI+'World_Topo_Map/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'&copy; Esri'});if(on)topo.addTo(map).bringToBack()}});
+// Only mark a map ready after an actual viewport tile has loaded.
+let activeBase='',mapStatusState='',mapStatusKind='';
+function mapStatus(kind,state){
+  mapStatusKind=kind;mapStatusState=state;
+  const el=$('mapStatus'),msg=$('mapStatusText');
+  if(!el||!msg)return;
+  el.hidden=!state;
+  msg.textContent=state==='loading'?'جاري تحميل الخريطة…':state==='error'?'تعذّر تحميل صور الخريطة. تحقق من الاتصال أو اختر نوعًا آخر.':'';
+  $('mapRetry').hidden=state!=='error';
+}
+function rasterShown(kind){return activeBase===kind||(kind==='gen'&&activeBase==='vec'&&map.hasLayer(generic))}
+function makeRaster(kind,provider){
+  const primary=provider==='primary',gen=kind==='gen';
+  const opts=primary?(gen?{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}:{subdomains:'abc',maxNativeZoom:17,maxZoom:19,attribution:'&copy; OpenStreetMap, SRTM | OpenTopoMap'}):{maxZoom:19,attribution:'&copy; Esri'};
+  const url=primary?(gen?'https://tile.openstreetmap.org/{z}/{x}/{y}.png':'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png'):ESRI+(gen?'World_Street_Map':'World_Topo_Map')+'/MapServer/tile/{z}/{y}/{x}';
+  const l=L.tileLayer(url,opts);
+  l.rafiqProvider=provider;
+  return RafiqMapRuntime.watchRaster(l,{
+    active:()=>map.hasLayer(l)&&rasterShown(kind),
+    loading:()=>{if(mapStatusState==='error'||mapStatusKind!==kind||!l.rafiqReady)mapStatus(kind,'loading')},
+    success:()=>{l.rafiqReady=true;if(mapStatusKind===kind)mapStatus(kind,'')},
+    failure:()=>{l.rafiqReady=false;
+      if(primary){replaceRaster(kind,'esri');return}
+      mapStatus(kind,'error')
+    }
+  });
+}
+let generic=makeRaster('gen',LS.get('rafiq.esri','')==='1'?'esri':'primary');
+let topo=makeRaster('topo',LS.get('rafiq.esri','')==='1'?'esri':'primary');
+function replaceRaster(kind,provider){
+  const old=kind==='gen'?generic:topo;
+  const l=makeRaster(kind,provider),on=map.hasLayer(old);
+  if(kind==='gen')generic=l;else topo=l;
+  if(on){mapStatus(kind,'loading');l.addTo(map).bringToBack();map.removeLayer(old)}
+  return l;
+}
 // تضاريس مجانية: تضاريس Esri مع الطرق والأسماء فوقها
 const ter=L.layerGroup([L.tileLayer(ESRI+'World_Terrain_Base/MapServer/tile/{z}/{y}/{x}',{maxNativeZoom:13,maxZoom:19,attribution:'&copy; Esri, USGS'}),
   L.tileLayer(ESRI+'Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,opacity:.85}),L.tileLayer(ESRI+'Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{maxZoom:19})]);
@@ -77,34 +109,97 @@ async function gAttr(){if(!gSess||!map.hasLayer(gLayer))return;const b=map.getBo
     if(r.ok){const j=await r.json();map.attributionControl.removeAttribution(gAttr.last||'');gAttr.last=esc(j.copyright||'Google');map.attributionControl.addAttribution(gAttr.last)}}catch(e){}}
 map.on('moveend',()=>{clearTimeout(gAttrT);gAttrT=setTimeout(gAttr,800)});
 // خريطة «حديثة»: خريطة متجهية من OpenFreeMap (مجانية بدون مفتاح) بأسماء عربية وكتابة حادة بأي تقريب
-async function glLibs(){if(!window.maplibregl){loadCSS('https://cdn.jsdelivr.net/npm/maplibre-gl@5.23.0/dist/maplibre-gl.css');await loadJS('https://cdn.jsdelivr.net/npm/maplibre-gl@5.23.0/dist/maplibre-gl.js')}
-  // تشكيل الحروف العربية في الخرائط المتجهية
-  // نحمّل أداة تشكيل الحروف قبل ما تنرسم الخريطة (التحميل المتأخر كان يخلي بعض الأسماء حروف مقطعة)
-  if(!glLibs.rtl){glLibs.rtl=1;try{await Promise.race([Promise.resolve(maplibregl.setRTLTextPlugin('https://cdn.jsdelivr.net/npm/@mapbox/mapbox-gl-rtl-text@0.3.0/dist/mapbox-gl-rtl-text.js',false)),new Promise(z=>setTimeout(z,6000))])}catch(e){}}
-  if(!L.maplibreGL)await loadJS('https://cdn.jsdelivr.net/npm/@maplibre/maplibre-gl-leaflet@0.1.3/leaflet-maplibre-gl.js')}
+// One bounded library load is shared by concurrent map selections.
+let glFlight=null;
+function mapScript(url){return new Promise((resolve,reject)=>{
+  const script=document.createElement('script');script.src=url;script.async=true;
+  const finish=err=>{clearTimeout(timer);script.onload=script.onerror=null;if(err){script.remove();reject(err)}else resolve()};
+  const timer=setTimeout(()=>finish(new Error('map-library-timeout')),7000);
+  script.onload=()=>finish();script.onerror=()=>finish(new Error('map-library-error'));
+  document.head.appendChild(script)
+})}
+function mapCSS(){if(!document.querySelector('link[data-rafiq-gl]')){const link=document.createElement('link');link.rel='stylesheet';link.href='https://cdn.jsdelivr.net/npm/maplibre-gl@5.23.0/dist/maplibre-gl.css';link.dataset.rafiqGl='1';document.head.appendChild(link)}}
+function glLibs(){
+  if(glFlight)return glFlight;
+  glFlight=(async()=>{
+    if(!window.maplibregl){mapCSS();await mapScript('https://cdn.jsdelivr.net/npm/maplibre-gl@5.23.0/dist/maplibre-gl.js')}
+    if(typeof maplibregl.supported==='function'&&!maplibregl.supported())throw new Error('webgl-unavailable');
+    if(!glLibs.rtl){glLibs.rtl=1;try{await Promise.race([Promise.resolve(maplibregl.setRTLTextPlugin('https://cdn.jsdelivr.net/npm/@mapbox/mapbox-gl-rtl-text@0.3.0/dist/mapbox-gl-rtl-text.js',false)),new Promise(z=>setTimeout(z,3000))])}catch(_){}}
+    if(!L.maplibreGL)await mapScript('https://cdn.jsdelivr.net/npm/@maplibre/maplibre-gl-leaflet@0.1.3/leaflet-maplibre-gl.js')
+  })().finally(()=>{glFlight=null});
+  return glFlight
+}
 const vec=L.layerGroup();
-vec.on('add',async()=>{try{await glLibs();if(!map.hasLayer(vec))return;
-  if(!vec.gl){vec.gl=L.maplibreGL({style:'https://tiles.openfreemap.org/styles/liberty',padding:.4,attribution:'الخريطة: <a href="https://openfreemap.org" target="_blank">OpenFreeMap</a> &copy; OpenMapTiles · بيانات &copy; OpenStreetMap'});
-    const ar=()=>{const m=vec.gl.getMaplibreMap();for(const l of m.getStyle().layers||[]){const t=l.layout&&l.layout['text-field'];if(t&&/name/.test(JSON.stringify(t))&&!/name:ar/.test(JSON.stringify(t)))try{m.setLayoutProperty(l.id,'text-field',['coalesce',['get','name:ar'],['get','name']])}catch(e){}}};
-    vec.gl.on('add',()=>{const m=vec.gl.getMaplibreMap();const go=()=>{ar();mapPal()};if(m.isStyleLoaded())go();m.once('load',go)})}
-  vec.addLayer(vec.gl)}catch(e){if(map.hasLayer(vec)){toast('تعذّر تحميل الخريطة الحديثة، شغّلت الخريطة العامة');showBase('gen')}}});
+const vector=RafiqMapRuntime.vectorController({
+  prepare:glLibs,
+  attach(job,{ready,fail}){
+    const layer=RafiqMapRuntime.guardGL(L.maplibreGL({style:'https://tiles.openfreemap.org/styles/liberty',padding:.4,attribution:'الخريطة: <a href="https://openfreemap.org" target="_blank">OpenFreeMap</a> &copy; OpenMapTiles · بيانات &copy; OpenStreetMap'}));
+    vec.gl=layer;
+    vec.addTo(map);vec.addLayer(layer);
+    const m=layer.getMaplibreMap();
+    if(!m)throw new Error('vector-init');
+    const container=m.getContainer();container.style.visibility='hidden';
+    const lost=()=>fail(new Error('webgl-context-lost'));
+    const loaded=()=>ready();
+    m.on('webglcontextlost',lost);m.on('load',loaded);
+    job.container=container;job.renderer=m;
+    if(m.loaded())queueMicrotask(loaded);
+    return ()=>{m.off('load',loaded);m.off('webglcontextlost',lost)}
+  },
+  promote(job){
+    const m=job.renderer;
+    for(const l of m.getStyle().layers||[]){const t=l.layout&&l.layout['text-field'];if(t&&/name/.test(JSON.stringify(t))&&!/name:ar/.test(JSON.stringify(t)))try{m.setLayoutProperty(l.id,'text-field',['coalesce',['get','name:ar'],['get','name']])}catch(_){}}
+    job.container.style.visibility='';publishBase('vec');
+    if(map.hasLayer(generic))map.removeLayer(generic);
+    mapStatus('','');mapPal(true)
+  },
+  dispose(){
+    // The guarded adapter cannot block removal even if WebGL construction failed.
+    if(map.hasLayer(vec))map.removeLayer(vec);
+    vec.clearLayers();vec.gl=null
+  },
+  failure(){
+    activateBase('gen');
+    toast('تعذّرت الخريطة الحديثة؛ اخترنا الخريطة العامة بدلًا منها')
+  }
+});
 const bases={vec:()=>vec,gen:()=>generic,sat:()=>sat,topo:()=>topo,ter:()=>ter,goo:()=>gLayer};
 let hudLayer=null,hudKey=RafiqConfig.manualMapKeys?LS.get('rafiq.hudhud',''):'';
 function setBase(b){for(const[k,id]of[['hud','tHud'],['gen','tGen'],['sat','tSat'],['topo','tTopo'],['ter','tTer'],['goo','tGoo'],['vec','tVec']])$(id).setAttribute('aria-pressed',b===k);if(b!=='goo'){$('gSeg').hidden=true;$('gooBox').hidden=true;if(gLogo)gLogo.hidden=true;if(gAttr.last){map.attributionControl.removeAttribution(gAttr.last);gAttr.last=''}}}
-function showBase(b){if(hudLayer){map.removeLayer(hudLayer);hudLayer=null}
-  for(const k in bases){const l=bases[k]();if(k!==b&&map.hasLayer(l))map.removeLayer(l)}
-  const l=bases[b]();if(!map.hasLayer(l))l.addTo(map);if(l.bringToBack)l.bringToBack();setBase(b);LS.set('rafiq.base',b);document.body.dataset.base=b;setTimeout(()=>{try{lastBox='';loadNames()}catch(e){}},0)
-  // ما نسمح بالتقريب أكثر من دقة الخريطة نفسها، عشان الكتابة ما تصير باهتة ومكبّرة
+function publishBase(b){activeBase=b;setBase(b);LS.set('rafiq.base',b);document.body.dataset.base=b;setTimeout(()=>{try{lastBox='';loadNames()}catch(e){}},0)
   const mz=BASE_MAXZ[b]||19;map.setMaxZoom(mz);if(map.getZoom()>mz){map.setZoom(mz);toast('هذي أقصى دقة لهالخريطة. للتفاصيل الأدق اختر «عامة» أو «فضائية»')}}
+function activateBase(b){
+  const l=bases[b](),already=map.hasLayer(l);
+  activeBase=b;
+  if(!already){
+    mapStatus(b,b==='gen'||b==='topo'?'loading':'');
+    if(b==='gen'||b==='topo')l.rafiqReady=false;
+    l.addTo(map)
+  }else if(mapStatusKind!==b&&(b==='gen'||b==='topo'))mapStatus(b,l.rafiqReady?'':'loading');
+  else if(b!=='gen'&&b!=='topo')mapStatus('','');
+  if(l.bringToBack)l.bringToBack();
+  if(hudLayer){map.removeLayer(hudLayer);hudLayer=null}
+  for(const k in bases){const other=bases[k]();if(k!==b&&map.hasLayer(other))map.removeLayer(other)}
+  publishBase(b)
+}
+function showBase(b){
+  if(!bases[b])return;
+  if(b==='vec'&&vector.active())return;
+  // Add a working raster base before a risky renderer is removed or started.
+  activateBase(b==='vec'?'gen':b);
+  vector.cancel();
+  if(b==='vec')vector.start()
+}
+$('mapRetry').onclick=()=>{const kind=mapStatusKind;if(kind!=='gen'&&kind!=='topo')return;const old=bases[kind]();replaceRaster(kind,old.rafiqProvider)};
 const BASE_MAXZ={vec:20,topo:17,ter:15,gen:19,sat:19,goo:21,hud:20};
 async function useHudhud(key){if(!RafiqConfig.manualMapKeys)return toast('هدهد غير متاح في بيئة المعاينة');toast('جاري تحميل خريطة هدهد…');
   const url=`https://b.hudhud.sa/v1/maps/styles?variant=${matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}&lang=ar&api_key=${encodeURIComponent(key)}`;
   try{const r=await fetch(url);if(!r.ok)throw new Error(r.status===401||r.status===403?'key':'net');
     await glLibs();
-    if(hudLayer)map.removeLayer(hudLayer);hudLayer=L.maplibreGL({style:url,attribution:'&copy; خرائط هدهد'}).addTo(map);
+    vector.cancel();if(hudLayer)map.removeLayer(hudLayer);hudLayer=RafiqMapRuntime.guardGL(L.maplibreGL({style:url,attribution:'&copy; خرائط هدهد'}));hudLayer.addTo(map);
     for(const k in bases){const l=bases[k]();if(map.hasLayer(l))map.removeLayer(l)}
-    LS.set('rafiq.hudhud',key);LS.set('rafiq.base','hud');hudKey=key;setBase('hud');document.body.dataset.base='hud';try{lastBox='';loadNames()}catch(e){}$('hudBox').hidden=true;toast('تم تشغيل خريطة هدهد');
-  }catch(e){if(!Object.values(bases).some(f=>map.hasLayer(f())))showBase('topo');$('hudBox').hidden=false;toast(e.message==='key'?'مفتاح هدهد غير صحيح':'تعذّر تحميل خريطة هدهد')}}
+    activeBase='hud';mapStatus('','');LS.set('rafiq.hudhud',key);LS.set('rafiq.base','hud');hudKey=key;setBase('hud');document.body.dataset.base='hud';try{lastBox='';loadNames()}catch(e){}$('hudBox').hidden=true;toast('تم تشغيل خريطة هدهد');
+  }catch(e){if(hudLayer){map.removeLayer(hudLayer);hudLayer=null}if(!Object.values(bases).some(f=>map.hasLayer(f())))showBase('topo');$('hudBox').hidden=false;toast(e.message==='key'?'مفتاح هدهد غير صحيح':'تعذّر تحميل خريطة هدهد')}}
 $('hudKey').value=hudKey;
 $('tHud').onclick=()=>{if(!RafiqConfig.manualMapKeys)return toast('هدهد غير متاح في بيئة المعاينة');if(hudKey)useHudhud(hudKey);else{$('hudBox').hidden=false;$('hudKey').focus()}};
 $('bHud').onclick=()=>{const k=$('hudKey').value.trim();if(!k)return toast('الصق المفتاح أولاً');useHudhud(k)};
