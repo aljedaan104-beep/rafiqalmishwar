@@ -6,6 +6,8 @@
 // الإصدار 4: POST /gis يضيف بلاغ كاميرا أو نقطة تفتيش من التطبيق إلى الطبقة نفسها
 // الإصدار 5: GET /vapid و POST /push لإشعارات دعوات الطلعة (مجموعتي)
 // الإصدار 6: حد يومي 60 سؤال لكل جوال (التطبيق نفسه يوقف عند 50)
+// الإصدار 7: GET /places يجيب المحلات القريبة من Google Places API (New) — مفتاحها Secret باسم GOOGLE_PLACES_KEY
+//   حد يومي عام (GP_DAY، الافتراضي 160 ≈ 5000 شهرياً = المجاني) وحد لكل جهاز 60 في اليوم. ما نخزّن نتائج قوقل (شروطهم)
 
 const ALLOWED = ['https://rafiqalmishwar.com', 'https://www.rafiqalmishwar.com'];
 const MODEL = 'claude-haiku-5-5';
@@ -186,12 +188,56 @@ async function pushSend(req, env, origin) {
   } catch (e) { return json({ error: 'push', message: String(e && e.message || e).slice(0, 120) }, 502, origin); }
 }
 
+// ===== محلات قوقل (Places API New · Nearby Search Pro) =====
+const GP_TYPES = {
+  fuel: ['gas_station'], fix: ['car_repair', 'car_wash'], mosque: ['mosque'],
+  food: ['restaurant', 'cafe', 'coffee_shop', 'fast_food_restaurant', 'bakery'],
+  pharm: ['pharmacy', 'hospital', 'doctor', 'dentist'], bank: ['bank', 'atm'],
+  shop: ['supermarket', 'grocery_store', 'convenience_store'],
+  store: ['clothing_store', 'electronics_store', 'shopping_mall', 'furniture_store', 'jewelry_store', 'cell_phone_store', 'hardware_store', 'store', 'barber_shop', 'beauty_salon', 'laundry']
+};
+const gpIp = new Map();
+async function gpCount(env, ctx) {
+  // عدّاد يومي عام في ذاكرة Cloudflare المؤقتة (تقريبي، يكفي للحماية من الفاتورة)
+  const day = new Date().toISOString().slice(0, 10), key = new Request('https://rafiq.internal/gp/' + day);
+  const c = caches.default, r = await c.match(key), n = r ? +(await r.text()) || 0 : 0;
+  const lim = +(env.GP_DAY || 160);
+  if (n >= lim) return false;
+  ctx.waitUntil(c.put(key, new Response(String(n + 1), { headers: { 'Cache-Control': 'max-age=172800' } })));
+  return true;
+}
+async function places(req, env, origin, ctx) {
+  if (!env.GOOGLE_PLACES_KEY) return json({ error: 'nokey' }, 503, origin);
+  const u = new URL(req.url), la = +u.searchParams.get('lat'), lo = +u.searchParams.get('lng'), k = u.searchParams.get('k') || '';
+  const r = Math.min(50000, Math.max(300, +u.searchParams.get('r') || 5000));
+  if (!(la > 15 && la < 33 && lo > 34 && lo < 57) || !GP_TYPES[k]) return json({ error: 'args' }, 400, origin);
+  const ip = req.headers.get('CF-Connecting-IP') || 'x', day = Math.floor(Date.now() / 864e5), h = gpIp.get(ip);
+  if (h && h.d === day) { if (++h.n > 60) return json({ error: 'device' }, 429, origin); } else gpIp.set(ip, { d: day, n: 1 });
+  if (gpIp.size > 5000) gpIp.clear();
+  if (!(await gpCount(env, ctx))) return json({ error: 'daily' }, 429, origin);
+  const g = await fetch('https://places.googleapis.com/v1/places:searchNearby', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': env.GOOGLE_PLACES_KEY,
+      'X-Goog-FieldMask': 'places.id,places.displayName,places.location,places.primaryType,places.primaryTypeDisplayName,places.businessStatus,places.shortFormattedAddress' },
+    body: JSON.stringify({ includedTypes: GP_TYPES[k], maxResultCount: 20, rankPreference: 'DISTANCE', languageCode: 'ar', regionCode: 'SA',
+      locationRestriction: { circle: { center: { latitude: la, longitude: lo }, radius: r } } })
+  });
+  if (!g.ok) return json({ error: 'google', status: g.status }, 502, origin);
+  const j = await g.json();
+  const out = (j.places || []).filter(p => p.location && p.businessStatus !== 'CLOSED_PERMANENTLY').map(p => ({
+    id: p.id, n: (p.displayName && p.displayName.text || '').slice(0, 80), la: p.location.latitude, lo: p.location.longitude,
+    t: (p.primaryTypeDisplayName && p.primaryTypeDisplayName.text || '').slice(0, 40), ty: p.primaryType || '',
+    tmp: p.businessStatus === 'CLOSED_TEMPORARILY', ad: (p.shortFormattedAddress || '').slice(0, 80) }));
+  return json({ places: out }, 200, origin);
+}
+
 export default {
   async fetch(req, env, ctx) {
     const origin = req.headers.get('Origin') || '';
     if (!ALLOWED.includes(origin)) return new Response('forbidden', { status: 403 });
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(origin) });
     if (new URL(req.url).pathname === '/gis') return req.method === 'GET' ? gis(env, origin, ctx) : gisAdd(req, env, origin);
+    if (new URL(req.url).pathname === '/places') return places(req, env, origin, ctx);
     if (new URL(req.url).pathname === '/vapid') { try { return json({ key: (await vapid(env)).pub }, 200, origin); } catch { return json({ error: 'vapid' }, 500, origin); } }
     if (req.method !== 'POST') return json({ error: 'method' }, 405, origin);
 

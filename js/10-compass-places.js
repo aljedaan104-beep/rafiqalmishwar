@@ -99,10 +99,10 @@ async function plLoadNear(force){const me=myPos||await getFix(9000);if(!me){toas
   const f=PL.f,key=f+':'+me[0].toFixed(2)+','+me[1].toFixed(2);if(!force&&PL.near&&PL.nearKey===key&&Date.now()-PL.nearAt<10*60e3)return;
   PL.busy=true;if(view==='plc')render();const cats=f==='all'?['water','fuel','fix','land']:[f],R=c=>PNEAR[c].r||50000;
   const q=`[out:json][timeout:25];(${cats.flatMap(c=>PNEAR[c].q.map(x=>`${x}(around:${R(c)},${me[0]},${me[1]});`)).join('')});out center tags 600;`;
-  const [el,ov]=await Promise.all([overpass(q),ovNear(me,f==='all'?['fuel','fix']:[f])]);PL.busy=false;if(!el&&!ov.length){toast('ما قدرت أجيب الأماكن، تأكد من النت');if(view==='plc')render();return}
+  const [el,ov,gp]=await Promise.all([overpass(q),ovNear(me,f==='all'?['fuel','fix']:[f]),gpNear(me,f)]);PL.busy=false;if(!el&&!ov.length&&!gp.length){toast('ما قدرت أجيب الأماكن، تأكد من النت');if(view==='plc')render();return}
   const seen=new Set();PL.near=(el||[]).map(e=>{const la=e.lat??(e.center&&e.center.lat),lo=e.lon??(e.center&&e.center.lon);if(la==null)return null;const t=e.tags||{},k=plKind(t),nm=t['name:ar']||t.name||t.brand||'';
       const id=(nm||k)+la.toFixed(3)+lo.toFixed(3);if(seen.has(id))return null;seen.add(id);return{ll:[la,lo],n:nm||plLabel(t,k),lab:plLabel(t,k),k,d:hav(me,[la,lo]),b:brg(me,[la,lo])}})
-    .filter(Boolean);const osm=PL.near;PL.near=osm.concat(ov.filter(o=>!osm.some(p=>ovSame(p,o)))).sort((a,b)=>a.d-b.d).slice(0,60);PL.ovN=PL.near.filter(p=>p.src==='ov').length;PL.nearAt=Date.now();PL.nearKey=key;use('places_near_'+f);if(view==='plc')render()}
+    .filter(Boolean);const osm=PL.near.filter(p=>!gp.some(g=>ovSame(g,p))),ov2=ov.filter(o=>!osm.some(p=>ovSame(p,o))&&!gp.some(g=>ovSame(g,o)));PL.near=gp.concat(osm,ov2).sort((a,b)=>a.d-b.d).slice(0,60);PL.ovN=PL.near.filter(p=>p.src==='ov').length;PL.gN=PL.near.filter(p=>p.src==='g').length;PL.nearAt=Date.now();PL.nearKey=key;use('places_near_'+f);if(view==='plc')render()}
 function ptMarks(){try{(BS.mk.pts||[]).forEach(m=>map.removeLayer(m));BS.mk.pts=BS.pts.map(p=>L.marker(p.ll,{icon:L.divIcon({className:'',html:`<div class="bsmk pt">${(PCAT[p.c]||PCAT.pin)[0]}</div>`,iconSize:[30,30],iconAnchor:[15,15]}),title:p.n,zIndexOffset:700})
     .on('click',()=>bsTarget(p.ll,p.n,'pt')).addTo(map))}catch(e){}}
 // تحويل الإحداثيات بين الصيغ الثلاث
@@ -126,3 +126,19 @@ async function ovNear(me,kinds){try{const R=kinds.length===1?(PNEAR[kinds[0]].r|
   return out}catch(e){return[]}}
 const ovNorm=s=>normAr(String(s||'').toLowerCase()).replace(/\s+/g,'');
 function ovSame(p,o){const d=hav(p.ll,o.ll);if(d<40&&p.k===o.k)return true;if(d>200)return false;const a=ovNorm(p.n),b=ovNorm(o.n);return a.length>2&&b.length>2&&(a.includes(b)||b.includes(a))}
+
+// ===== محلات قوقل (Google Places الرسمي عن طريق خادم رفيق؛ المفتاح ما يطلع للجوال) =====
+const GPK=new Set(['fuel','fix','mosque','food','pharm','bank','shop','store']),GPC=new Map();
+const GPP=new Map();
+async function gpNear(me,f){if(!GPK.has(f)||!navigator.onLine)return[];const key=f+':'+me[0].toFixed(3)+','+me[1].toFixed(3);
+  // طلب واحد بس لنفس المكان حتى لو انطلب مرتين بنفس اللحظة
+  if(GPP.has(key)){await GPP.get(key);if(GPC.has(key))return GPC.get(key).map(p=>({...p,d:hav(me,p.ll),b:brg(me,p.ll)}));return[]}
+  let rel;GPP.set(key,new Promise(r=>rel=r));try{return await gpFetch(me,f,key)}finally{rel();GPP.delete(key)}}
+async function gpFetch(me,f,key){
+  // نفس الجلسة بس (شروط قوقل ما تسمح نخزّن نتائجهم)
+  if(GPC.has(key))return GPC.get(key).map(p=>({...p,d:hav(me,p.ll),b:brg(me,p.ll)}));
+  try{const ac=new AbortController(),t=setTimeout(()=>ac.abort(),8000);
+    const r=await fetch(AI_URL+'/places?lat='+me[0].toFixed(5)+'&lng='+me[1].toFixed(5)+'&k='+f+'&r='+Math.min(50000,PNEAR[f].r||50000),{signal:ac.signal});clearTimeout(t);
+    if(!r.ok){const j=await r.json().catch(()=>({}));if(j.error==='daily'&&!gpNear.told){gpNear.told=1;toast('خلص حد قوقل لليوم، أعرض لك المصادر المفتوحة',4000)}return[]}
+    const j=await r.json(),out=(j.places||[]).map(p=>({ll:[p.la,p.lo],n:p.n||p.t,lab:(p.t||PNEAR[f].n)+(p.tmp?' · مغلق مؤقتاً':''),k:f,src:'g',gid:p.id,ad:p.ad}));
+    GPC.set(key,out);return out.map(p=>({...p,d:hav(me,p.ll),b:brg(me,p.ll)}))}catch(e){return[]}}

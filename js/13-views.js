@@ -290,15 +290,15 @@ plc:{html(){const F=PL.form;
    <div class="fine" id="plOk"></div>
    <div class="grid2"><button class="btn pri big" data-p="fsave">حفظ</button><button class="btn big" data-p="fcancel">إلغاء</button></div></div>`}
   const me=myPos,mine=BS.pts.filter(p=>!PL.q||p.n.includes(PL.q)),near=(PL.near||[]).filter(p=>!PL.q||p.n.includes(PL.q)||p.lab.includes(PL.q));
-  const row=(p,i,isMine)=>{const d=me?hav(me,p.ll):null,b=me?brg(me,p.ll):null,e=isMine?(PCAT[p.c]||PCAT.pin)[0]:PNEAR[p.k].e;
-    return`<div class="plR"><span class="plI">${e}</span><div class="plT"><b>${esc(p.n)}</b><small>${isMine?esc((PCAT[p.c]||PCAT.pin)[1]):p.n===p.lab?'بدون اسم':esc(p.lab)}${d!=null?' · '+fmtD(d)+' '+bsDir(b):''}</small></div>
+  const row=(p,i,isMine)=>{if(!isMine)i=(PL.near||[]).indexOf(p);const d=me?hav(me,p.ll):null,b=me?brg(me,p.ll):null,e=isMine?(PCAT[p.c]||PCAT.pin)[0]:PNEAR[p.k].e;
+    return`<div class="plR"><span class="plI">${e}</span><div class="plT"><b>${esc(p.n)}</b><small>${isMine?esc((PCAT[p.c]||PCAT.pin)[1]):p.n===p.lab?'بدون اسم':esc(p.lab)}${d!=null?' · '+fmtD(d)+' '+bsDir(b):''}</small>${p.src==='g'?'<span class="gpa">Google Maps</span>':''}</div>
       <button class="btn sm" data-more="${isMine?'m':'n'}${i}" aria-label="خيارات">⋯</button><button class="btn pri sm" data-go="${isMine?'m':'n'}${i}">توجّه</button></div>`};
   return`<div class="v plc">
    <div class="thead"><div class="ttl2">الأماكن</div><button class="ib" id="plClose" aria-label="إغلاق">${ico('x')}</button></div>
    <div class="plTop"><button class="btn pri sm" data-p="new">＋ مكان جديد</button><input class="in" id="plQ" placeholder="ابحث في أماكنك والمواقع البرية" value="${esc(PL.q)}"></div>
    <div class="seg" style="width:100%"><button type="button" data-tab="mine" aria-pressed="${PL.tab==='mine'}">أماكني ${BS.pts.length}</button><button type="button" data-tab="near" aria-pressed="${PL.tab==='near'}">حولي ${PL.near?PL.near.length:''}</button></div>
    ${PL.tab==='near'?`<div class="plF">${[['all','الكل'],...Object.entries(PNEAR).map(([k,v])=>[k,v.e+' '+v.n])].map(([k,t])=>`<button class="plChip" data-f="${k}" aria-pressed="${PL.f===k}">${t}</button>`).join('')}</div>
-     <p class="fine">${PL.busy?'⏳ أدوّر الأماكن حولك…':PL.near?`أقرب ${Math.min(near.length,60)} مكان${PL.f==='all'||!PNEAR[PL.f].r?' خلال 50 كم':' خلال '+(PNEAR[PL.f].r/1000)+' كم'} · من OpenStreetMap${PL.ovN?' وOverture Maps':''}`:'اختر نوع أو اسحب للتحديث'}</p>
+     <p class="fine">${PL.busy?'⏳ أدوّر الأماكن حولك…':PL.near?`أقرب ${Math.min(near.length,60)} مكان${PL.f==='all'||!PNEAR[PL.f].r?' خلال 50 كم':' خلال '+(PNEAR[PL.f].r/1000)+' كم'} · من ${PL.gN?'Google Maps و':''}OpenStreetMap${PL.ovN?' وOverture Maps':''}`:'اختر نوع أو اسحب للتحديث'}</p>
      ${near.map((p,i)=>row(p,PL.near.indexOf(p),false)).join('')||(PL.busy?'':'<div class="empty">ما لقيت شي هنا. جرّب نوع ثاني.</div>')}
      ${PL.near&&!PL.busy?'<button class="btn sm" data-p="refresh">🔄 تحديث</button>':''}`
    :`${mine.map(p=>row(p,BS.pts.indexOf(p),true)).join('')||'<div class="empty">ما عندك أماكن محفوظة. اضغط «＋ مكان جديد» أو احفظ من شاشة البوصلة.</div>'}`}
@@ -319,7 +319,9 @@ plc:{html(){const F=PL.form;
   $('cv').querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{PL.tab=b.dataset.tab;LS.set('rafiq.plTab',PL.tab);render();if(PL.tab==='near')plLoadNear()});
   $('cv').querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{PL.f=b.dataset.f;PL.near=null;render();plLoadNear()});
   const it=k=>k[0]==='m'?BS.pts[+k.slice(1)]:(PL.near||[])[+k.slice(1)];
-  $('cv').querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{const p=it(b.dataset.go);if(p)bsTarget(p.ll,p.n,'pt')});
+  $('cv').querySelectorAll('[data-go]').forEach(b=>b.onclick=async()=>{const p=it(b.dataset.go);if(!p)return;
+    // شروط قوقل: أماكنهم تنعرض على خريطة قوقل، فنحوّل الخريطة لها قبل التوجيه
+    if(p.src==='g'&&!map.hasLayer(gLayer)){if(await useGoogle('roadmap'))showBase('goo')}bsTarget(p.ll,p.n,'pt')});
   $('cv').querySelectorAll('[data-more]').forEach(b=>b.onclick=()=>{const k=b.dataset.more,p=it(k);if(!p)return;const mine=k[0]==='m';
     $('plMore').innerHTML=`<div class="bsMenu"><b>${esc(p.n)}</b><span class="fine" dir="ltr">${esc(llDDM(p.ll))}</span><div class="row">
       <button class="btn sm" data-x="map">🗺 على الخريطة</button><button class="btn sm" data-x="g">Google خرائط</button><button class="btn sm" data-x="cp">⧉ نسخ</button>
