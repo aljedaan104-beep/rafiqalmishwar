@@ -512,12 +512,12 @@ details summary{cursor:pointer;color:var(--mut);font-weight:700;min-height:40px;
 <script src="js/04-weather.js?v=043679ce"></script>
 <script src="js/05-drive.js?v=99685017"></script>
 <script src="js/06-search-ai.js?v=11453188"></script>
-<script src="js/07-voice.js?v=0a8c6c84"></script>
+<script src="js/07-voice.js?v=afb19ed8"></script>
 <script src="js/08-saved-barr.js?v=95a22e94"></script>
 <script src="js/09-trip.js?v=2389ad17"></script>
 <script src="js/10-compass-places.js?v=a62ca0ef"></script>
 <script src="js/11-group.js?v=3cfb917b"></script>
-<script src="js/12-walkie.js?v=595fad9c"></script>
+<script src="js/12-walkie.js?v=98cd33bb"></script>
 <script src="js/13-views.js?v=6f1f6b03"></script>
 <script src="js/14-offline-gpx.js?v=db043139"></script>
 <script src="js/15-settings-prayer.js?v=491b983c"></script>
@@ -1440,9 +1440,9 @@ body .ansh{background:#FFFCF7!important}
 /* الجولة التعريفية */
 #tourBar{position:fixed;z-index:3100;left:50%;transform:translateX(-50%);top:calc(max(8px,env(safe-area-inset-top)) + 6px);width:min(440px,calc(100vw - 16px));background:rgba(15,27,61,.96);color:#fff;border:1.5px solid #D4A64A;border-radius:20px;padding:10px 12px 12px;box-shadow:0 12px 34px rgba(0,0,0,.4)}
 #tourBar[hidden]{display:none}
-body.touring #shhB{display:none!important}
+body.touring #sndBar{display:none!important}
 #tourBar.low{top:auto;bottom:calc(var(--tb,0px) + 12px + env(safe-area-inset-bottom))}
-.tbh{display:flex;align-items:center;gap:8px}.tbh span{flex:1;font:700 13px Tajawal,sans-serif;color:#F2D58C}
+.tbh{display:flex;align-items:center;gap:6px}.tbh b{font:800 12px Tajawal,sans-serif;color:#F2D58C;min-width:44px;text-align:center}.tbh span{flex:1;font:700 13px Tajawal,sans-serif;color:#F2D58C}
 .tbh button{width:34px;height:34px;border-radius:10px;border:0;background:rgba(255,255,255,.12);color:#fff;font-size:16px;cursor:pointer}
 #tourT{margin:6px 2px 10px;font:600 16px/1.6 Tajawal,sans-serif;min-height:52px}
 .tbc{display:flex;gap:8px}.tbc button{flex:1;min-height:42px;border-radius:12px;border:1px solid rgba(255,255,255,.25);background:transparent;color:#fff;font:700 15px Tajawal,sans-serif;cursor:pointer}
@@ -1481,9 +1481,11 @@ body.touring #shhB{display:none!important}
 .shmk.k-fuel i{border-color:#d7263d}.shmk.k-pharm i{border-color:#2a9d8f}
 .shpBtns{display:flex;gap:8px;margin-top:8px;width:100%}.shpBtns button{flex:1 1 0;min-width:0;white-space:nowrap;border:0;border-radius:12px;padding:10px;font:700 14px Tajawal,sans-serif;background:linear-gradient(180deg,#f2dc9c,#c9a24e);color:#1b1404;cursor:pointer}.shpBtns button.g{background:#fff;border:1px solid #D4A64A;color:#1C2333}
 /* زر «أوقف الكلام»: يطلع بس ورفيق يتكلم */
-#shhB{position:fixed;z-index:1400;left:50%;transform:translateX(-50%);bottom:calc(var(--tb,0px) + 14px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:6px;border:0;border-radius:999px;padding:10px 18px;background:#0F1630;color:#fff;font:700 15px Tajawal,sans-serif;box-shadow:0 6px 18px rgba(15,22,48,.35);cursor:pointer}
-#shhB[hidden]{display:none}
-body.driving #shhB{bottom:calc(env(safe-area-inset-bottom) + 112px)}
+#sndBar{position:fixed;z-index:1400;left:50%;transform:translateX(-50%);bottom:calc(var(--tb,0px) + 14px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:4px;border-radius:999px;padding:5px;background:#0F1630;color:#fff;box-shadow:0 6px 18px rgba(15,22,48,.35)}
+#sndBar[hidden]{display:none}#sndBar button{border:0;cursor:pointer;color:#fff;font:700 15px Tajawal,sans-serif;background:rgba(255,255,255,.12);border-radius:999px;min-width:44px;height:44px;display:grid;place-items:center;font-size:19px}
+#sndBar button:disabled{opacity:.35}#volL{min-width:46px;text-align:center;font:800 14px Tajawal,sans-serif;color:#F2D58C}
+#sndBar #shhB{display:flex;gap:6px;padding:0 14px;font-size:15px;background:#d7263d}
+body.driving #sndBar{bottom:calc(env(safe-area-inset-bottom) + 112px)}
 /* تلاشي «المزيد» بلون البطاقة الكريمي بدل الكحلي */
 .cmore{background:linear-gradient(to top,rgba(255,252,247,.98) 40%,rgba(255,252,247,0))!important}
 /* أزرار التصنيف في الأماكن: على الكمبيوتر تنزل سطر ثاني بدل ما تختفي */
@@ -1568,8 +1570,8 @@ body.redm::after{content:"";position:fixed;left:0;right:0;top:0;bottom:calc(-1 *
 <script src="js/23-card-drag.js?v=ac272024"></script>
 <script src="js/24-quakes.js?v=02048053"></script>
 <script src="js/25-shops-map.js?v=b45e1df2"></script>
-<script src="js/26-walkie-video.js?v=f5d49dd9"></script>
-<script src="js/27-tour.js?v=bc2cc81c"></script>
+<script src="js/26-walkie-video.js?v=92675417"></script>
+<script src="js/27-tour.js?v=186a76df"></script>
 <style>@media(min-width:900px){body:not([data-view="home"]) #card .grab,body:not([data-view="home"]) #card .thead{cursor:move}#card.cdrag{transition:none!important;user-select:none;box-shadow:0 24px 60px rgba(8,12,30,.5)!important}}</style>
 </body>
 </html>

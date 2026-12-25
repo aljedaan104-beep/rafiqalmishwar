@@ -22,7 +22,7 @@ function wvStart(){const mt=wvMime();let r;try{r=new MediaRecorder(WV.st,{...(mt
   const ch=[];WV.rec=r;r.ondataavailable=e=>{if(e.data&&e.data.size)ch.push(e.data)};r.onstop=()=>{clearInterval(WV.iv);$('wvC').hidden=true;WV.blob=new Blob(ch,{type:r.mimeType||mt||'video/mp4'});WV.dur=Math.min(WV.MAX,Math.max(1,Math.round((Date.now()-WV.t0)/1000)));wvStopCam();wvReview()};
   r.start(1000);WV.t0=Date.now();radioTone('tx');const c=$('wvC');c.hidden=false;const tick=()=>{const left=Math.max(0,WV.MAX-Math.floor((Date.now()-WV.t0)/1000));c.textContent='● '+left;if(Date.now()-WV.t0>=WV.MAX*1000&&r.state==='recording')r.stop()};tick();WV.iv=setInterval(tick,200);
   $('wvS').textContent='أصوّر… اضغط المربع إذا خلصت';wvBtns(`<span class="wvsp"></span><button type="button" class="wvrec on" id="wvStop" aria-label="أوقف التصوير"><i></i></button><span class="wvsp"></span>`);$('wvStop').onclick=()=>{if(r.state==='recording')r.stop()}}
-function wvReview(){const v=$('wvV');v.srcObject=null;if(WV.url)URL.revokeObjectURL(WV.url);WV.url=URL.createObjectURL(WV.blob);v.src=WV.url;v.muted=false;v.controls=true;v.classList.remove('mir');v.play().catch(()=>{});
+function wvReview(){const v=$('wvV');v.srcObject=null;if(WV.url)URL.revokeObjectURL(WV.url);WV.url=URL.createObjectURL(WV.blob);v.src=WV.url;v.muted=false;v.volume=window.VOL||1;v.controls=true;v.classList.remove('mir');v.play().catch(()=>{});
   const kb=Math.round(WV.blob.size/1024),big=WV.blob.size>WV.LIM;
   $('wvS').textContent=big?`المقطع كبير (${kb} ك.ب) وما يمديني أرسله. صوّر مقطع أقصر أو أهدأ حركة`:`مقطع ${WV.dur} ثواني · ${kb} ك.ب. إذا عجبك أرسله للربع`;
   wvBtns(`<button type="button" class="btn" id="wvRe">↺ أعد التصوير</button>${big?'':'<button type="button" class="btn pri" id="wvSend">📤 أرسل للربع</button>'}`);
@@ -40,7 +40,7 @@ function wvGot(id,d){const key=id+':'+d.id;let p=WV.parts.get(key);if(!p){if(!(d
   if(p.n<p.k)return;WV.parts.delete(key);let u;try{u=b64d(p.got.join(''))}catch(e){return}
   const mt=/^video\/(mp4|webm|quicktime)$/.test(d.mt)?d.mt:'video/mp4',it={id,n:String(d.n||'رفيق').slice(0,24),t:+d.t||Date.now(),url:URL.createObjectURL(new Blob([u],{type:mt})),dur:Math.min(WV.MAX,Math.max(1,+d.du||0))};
   wvLog(it);try{live.cli&&live.cli.connected&&enc({id:d.id,to:id,n:myName()||'رفيق'}).then(p=>live.cli.publish(base()+'/va/'+myId,p,{retain:false,qos:1}))}catch(e){}if(!WT.open)WT.unread++;radioTone('rx');toast('🎥 فيديو من '+it.n+'. افتح اللاسلكي وشوفه',5000);try{navigator.vibrate&&navigator.vibrate([60,60,60])}catch(e){}wtPaint();if(view==='trip')refresh(true)}
-function wvPlay(it){try{speechSynthesis.cancel()}catch(e){}wvUI().hidden=false;wvStopCam();$('wvT').textContent='🎥 '+(it.mine?'فيديوك':'من '+it.n);const v=$('wvV');v.srcObject=null;v.classList.remove('mir');v.src=it.url;v.muted=false;v.controls=true;v.play().catch(()=>{});
+function wvPlay(it){try{speechSynthesis.cancel()}catch(e){}wvUI().hidden=false;wvStopCam();$('wvT').textContent='🎥 '+(it.mine?'فيديوك':'من '+it.n);const v=$('wvV');v.srcObject=null;v.classList.remove('mir');v.src=it.url;v.muted=false;v.volume=window.VOL||1;v.controls=true;v.play().catch(()=>{});
   $('wvS').textContent=wtAgo(it.t)+' · '+it.dur+' ثواني';wvBtns('<button type="button" class="btn" id="wvDone">تم</button>');$('wvDone').onclick=wvClose}
 
 // إيصال: الربع يردون «وصلني» فيطلع لك مين شاف الفيديو

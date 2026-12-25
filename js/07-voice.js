@@ -5,8 +5,10 @@ var SPG=0;// رقم الجلسة: أي «أوقف» يرفعه، فما يكمل
 // أحسن صوت عربي في الجهاز: الأصوات المحسّنة والطبيعية أول، وبعدها السعودي
 function arVoice(){const L=speechSynthesis.getVoices().filter(v=>/^ar/i.test(v.lang));if(!L.length)return null;const sc=v=>(/premium|enhanced|neural|natural|online|wavenet/i.test(v.name)?100:0)+(/maged|majed|hamed|zariyah|laila|google/i.test(v.name)?20:0)+(/ar[-_]SA/i.test(v.lang)?10:0)+(v.localService?0:3);return L.sort((a,b)=>sc(b)-sc(a))[0]}
 try{speechSynthesis.onvoiceschanged=()=>{}}catch(e){}
-function spUtt(t,done){const g=SPG;const d0=done;done=d0&&(()=>{if(g===SPG)d0()});const u=new SpeechSynthesisUtterance(t);u.lang='ar-SA';const v=arVoice();if(v)u.voice=v;
-  u.onend=u.onerror=()=>{try{done&&done()}catch(e){}if(window.vmLater)vmLater(700)};return u}
+// مستوى صوت رفيق (كلامه واللاسلكي والفيديو). المنبهات ما تتأثر عشان ما تفوتك
+var VOL=Math.min(1,Math.max(.1,+(LS.get('rafiq.vol','1'))||1));const SPC={u:null,t:'',i:0,done:null};
+function spUtt(t,done){const g=SPG;const d0=done;done=d0&&(()=>{if(g===SPG)d0()});const u=new SpeechSynthesisUtterance(t);u.lang='ar-SA';u.volume=VOL;u.__done=done;SPC.u=u;SPC.t=t;SPC.i=0;u.onstart=()=>{SPC.u=u;SPC.t=t;SPC.i=0};u.onboundary=e=>{if(SPC.u===u)SPC.i=e.charIndex||0};const v=arVoice();if(v)u.voice=v;
+  u.onend=u.onerror=()=>{if(u.__dead)return;if(SPC.u===u)SPC.u=null;try{done&&done()}catch(e){}if(window.vmLater)vmLater(700)};return u}
 function speak(t,done){if(!('speechSynthesis' in window)||(drv.on&&drv.mute)){done&&done();return}try{if(window.vmStop)vmStop();speechSynthesis.cancel();speechSynthesis.speak(spUtt(spClean(t),done))}catch(e){done&&done()}}
 // الوضع الصوتي: التنبيهات تنقرأ بالدور بدون ما تقطع بعض
 function speakQ(t){t=spClean(t);if(!t||!('speechSynthesis' in window)||(drv.on&&drv.mute))return;const now=Date.now();if(t===speakQ.last&&now-speakQ.t<6000)return;speakQ.last=t;speakQ.t=now;
@@ -178,7 +180,17 @@ map.on('moveend',()=>{clearTimeout(namesTimer);namesTimer=setTimeout(loadNames,7
 
 // ================= «أوقف الكلام»: زر إغلاق، أو زر الإيقاف، أو Esc يسكّت رفيق ويلغي أي متابعة =================
 function shh(){SPG++;try{speechSynthesis.cancel()}catch(e){}if(voiceOnce.r){const r=voiceOnce.r;voiceOnce.r=null;r.onend=r.onresult=null;try{r.abort()}catch(e){}$('dvVoice')&&$('dvVoice').classList.remove('on')}ai.voice=false;if(window.vmLater)vmLater(1500);shhPaint()}
-function shhPaint(){const b=$('shhB');if(!b)return;let on=false;try{on=speechSynthesis.speaking||speechSynthesis.pending}catch(e){}on=on||!!voiceOnce.r;b.hidden=!on}
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('button[aria-label^="إغلاق"],#dvEnd');if(b)shh()},true);
 document.addEventListener('keydown',e=>{if(e.key==='Escape')shh()});
-{const b=document.createElement('button');b.id='shhB';b.type='button';b.hidden=true;b.innerHTML='<span aria-hidden="true">🔇</span> أوقف الكلام';b.onclick=e=>{e.stopPropagation();shh();toast('سكّت')};document.body.appendChild(b);setInterval(shhPaint,400)}
+// شريط الصوت: يطلع وقت ما رفيق يتكلم أو يشغّل اللاسلكي: خفض ورفع وإيقاف
+function volSet(v){VOL=Math.round(Math.min(1,Math.max(.1,v))*10)/10;LS.set('rafiq.vol',String(VOL));
+  try{if(WT.outG)WT.outG.gain.value=1.4*VOL}catch(e){}try{const vv=$('wvV');if(vv)vv.volume=VOL}catch(e){}
+  // الجملة اللي تنقال الحين: نكمّلها من مكانها بالمستوى الجديد
+  try{const u=SPC.u;if(u&&speechSynthesis.speaking){const rest=SPC.t.slice(SPC.i).trim();u.__dead=true;speechSynthesis.cancel();if(rest){const n=spUtt(rest,u.__done);SPC.u=n;SPC.t=rest;SPC.i=0;speechSynthesis.speak(n)}else{SPC.u=null;u.__done&&u.__done()}}}catch(e){}
+  volPaint()}
+function volPaint(){const l=$('volL');if(l)l.textContent=Math.round(VOL*100)+'٪';const m=$('volDn'),p=$('volUp');if(m)m.disabled=VOL<=.1;if(p)p.disabled=VOL>=1}
+function shhPaint(){const b=$('sndBar');if(!b)return;let on=false;try{on=speechSynthesis.speaking||speechSynthesis.pending}catch(e){}on=on||!!voiceOnce.r||!!(window.WT&&WT.playing);b.hidden=!on}
+{const w=document.createElement('div');w.id='sndBar';w.hidden=true;w.setAttribute('role','group');w.setAttribute('aria-label','صوت رفيق');
+ w.innerHTML='<button type="button" id="volDn" aria-label="خفّض الصوت">🔉</button><span id="volL" aria-live="polite"></span><button type="button" id="volUp" aria-label="ارفع الصوت">🔊</button><button type="button" id="shhB"><span aria-hidden="true">🔇</span> أوقف</button>';
+ document.body.appendChild(w);$('volDn').onclick=e=>{e.stopPropagation();volSet(VOL-.1)};$('volUp').onclick=e=>{e.stopPropagation();volSet(VOL+.1)};
+ $('shhB').onclick=e=>{e.stopPropagation();shh();try{if(WT.playing){WT.q.length=0;WT.playing.onended=null;WT.playing.stop();WT.playing=null;WT.now='';wtPaint()}}catch(_){}toast('سكّت')};volPaint();setInterval(shhPaint,400)}

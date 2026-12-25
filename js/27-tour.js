@@ -25,10 +25,10 @@ const TSTEPS=[
 ];
 function trUI(){if($('tourBar'))return;const f=document.createElement('div');f.id='tourF';f.hidden=true;document.body.appendChild(f);
   const b=document.createElement('div');b.id='tourBar';b.setAttribute('role','dialog');b.setAttribute('aria-label','جولة تعريفية');
-  b.innerHTML=`<div class="tbh"><span id="tourN"></span><button type="button" id="tourMute" aria-label="كتم الصوت">🔊</button><button type="button" id="tourX" aria-label="إغلاق الجولة">✕</button></div>
+  b.innerHTML=`<div class="tbh"><span id="tourN"></span><button type="button" id="tourVd" aria-label="خفّض الصوت">－</button><b id="tourVl"></b><button type="button" id="tourVu" aria-label="ارفع الصوت">＋</button><button type="button" id="tourMute" aria-label="كتم الصوت">🔊</button><button type="button" id="tourX" aria-label="إغلاق الجولة">✕</button></div>
   <p id="tourT" aria-live="polite"></p><div class="tbc"><button type="button" id="tourPrev">‹ رجوع</button><button type="button" id="tourPlay" class="pri">⏸ إيقاف</button><button type="button" id="tourNext">التالي ›</button></div>`;
   document.body.appendChild(b);
-  $('tourX').onclick=trEnd;$('tourMute').onclick=()=>{TR.mute=!TR.mute;$('tourMute').textContent=TR.mute?'🔇':'🔊';$('tourMute').setAttribute('aria-label',TR.mute?'شغّل الصوت':'كتم الصوت');if(TR.mute)try{speechSynthesis.cancel()}catch(e){}};
+  $('tourX').onclick=trEnd;const vp=()=>{$('tourVl').textContent='🔈'+Math.round(VOL*100)+'٪'};vp();$('tourVd').onclick=()=>{volSet(VOL-.1);vp()};$('tourVu').onclick=()=>{volSet(VOL+.1);vp()};$('tourMute').onclick=()=>{TR.mute=!TR.mute;$('tourMute').textContent=TR.mute?'🔇':'🔊';$('tourMute').setAttribute('aria-label',TR.mute?'شغّل الصوت':'كتم الصوت');if(TR.mute)try{speechSynthesis.cancel()}catch(e){}};
   $('tourPlay').onclick=()=>{TR.play?trPause():(TR.play=true,trPaint(),trGo(TR.i+1))};$('tourNext').onclick=()=>trGo(TR.i+1);$('tourPrev').onclick=()=>trGo(Math.max(0,TR.i-1));
   // لمسة منك على التطبيق = توقف الجولة وتكمل بيدك
   document.addEventListener('pointerdown',e=>{if(TR.on&&TR.play&&e.isTrusted&&!e.target.closest('#tourBar,#tourStart'))trPause(true)},true)}
@@ -37,7 +37,7 @@ function trPause(byUser){TR.play=false;TR.tok++;try{speechSynthesis.cancel()}cat
 function trPos(el){const b=$('tourBar'),r=el?el.getBoundingClientRect():null;b.classList.toggle('low',!!(r&&r.top<innerHeight*.45))}
 async function trFinger(el,tap){const f=$('tourF'),r=el.getBoundingClientRect();f.hidden=false;f.classList.remove('tap');f.style.left=(r.left+r.width/2)+'px';f.style.top=(r.top+r.height/2)+'px';await trW(650);if(tap!==false){f.classList.add('tap');await trW(260)}}
 function trSay(t,tok){return new Promise(res=>{const lim=Math.max(4500,t.length*110)+3000;let done=false;const fin=()=>{if(!done){done=true;res()}};setTimeout(fin,TR.mute?Math.max(3200,t.length*65):lim);
-  if(TR.mute||!('speechSynthesis' in window))return;try{speechSynthesis.cancel();const parts=t.split(/(?<=[.:؟!])\s+/).filter(Boolean);parts.forEach((x,k)=>{const u=spUtt(x,k===parts.length-1?fin:null);u.rate=.92;u.pitch=1;speechSynthesis.speak(u)})}catch(e){fin()}})}
+  if(TR.mute||!('speechSynthesis' in window))return;try{speechSynthesis.cancel();const parts=t.split(/(?<=[.:؟!])\s+/).filter(Boolean);const say=k=>{if(tok!==TR.tok||TR.mute)return fin();if(k>=parts.length)return fin();const u=spUtt(parts[k],()=>say(k+1));u.rate=.92;speechSynthesis.speak(u)};say(0)}catch(e){fin()}})}
 async function trGo(i){if(!TR.on)return;{const li=$('luxInfo');if(li&&!li.hidden&&window.luxInfoClose)luxInfoClose();else if(li)li.hidden=true}if(i>=TSTEPS.length)return trEnd();const tok=++TR.tok;TR.i=i;trPaint();try{speechSynthesis.cancel()}catch(e){}$('tourF').hidden=true;
   const S=TSTEPS[i];$('tourT').textContent=S.say;try{if(S.pre)await S.pre()}catch(e){}if(tok!==TR.tok)return;
   await trW(250);const el=S.to?trEl(S.to):null;trPos(el);

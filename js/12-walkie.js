@@ -10,7 +10,7 @@ const b64e=u=>{let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.
 const b64d=s=>{const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u};
 // مخرج صوت اللاسلكي: ضاغط يرفع الصوت بدون تشويش
 function wtOut(c){if(!WT.out||WT.outC!==c){const k=c.createDynamicsCompressor();k.threshold.value=-12;k.knee.value=6;k.ratio.value=10;k.attack.value=.002;k.release.value=.12;
-  const g=c.createGain();g.gain.value=1.4;k.connect(g);g.connect(c.destination);WT.out=k;WT.outC=c}return WT.out}
+  const g=c.createGain();g.gain.value=1.4*(window.VOL||1);k.connect(g);g.connect(c.destination);WT.out=k;WT.outG=g;WT.outC=c}return WT.out}
 // نغمات النداء بأسلوب أجهزة اللاسلكي الأمنية (مولّدة بالكود)
 function rTone(c,t,f0,f1,d,v,type){const o=c.createOscillator(),g=c.createGain(),lp=c.createBiquadFilter();lp.type='lowpass';lp.frequency.value=3400;
   o.type=type||'square';o.frequency.setValueAtTime(f0,t);if(f1!==f0)o.frequency.exponentialRampToValueAtTime(f1,t+d);
