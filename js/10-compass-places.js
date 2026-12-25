@@ -102,7 +102,7 @@ async function plLoadNear(force){const me=myPos||await getFix(9000);if(!me){toas
   const [el,ov,gp]=await Promise.all([overpass(q),ovNear(me,f==='all'?['fuel','fix']:[f]),gpNear(me,f)]);PL.busy=false;if(!el&&!ov.length&&!gp.length){toast('ما قدرت أجيب الأماكن، تأكد من النت');if(view==='plc')render();return}
   const seen=new Set();PL.near=(el||[]).map(e=>{const la=e.lat??(e.center&&e.center.lat),lo=e.lon??(e.center&&e.center.lon);if(la==null)return null;const t=e.tags||{},k=plKind(t),nm=t['name:ar']||t.name||t.brand||'';
       const id=(nm||k)+la.toFixed(3)+lo.toFixed(3);if(seen.has(id))return null;seen.add(id);return{ll:[la,lo],n:nm||plLabel(t,k),lab:plLabel(t,k),k,d:hav(me,[la,lo]),b:brg(me,[la,lo])}})
-    .filter(Boolean);const osm=PL.near.filter(p=>!gp.some(g=>ovSame(g,p))),ov2=ov.filter(o=>!osm.some(p=>ovSame(p,o))&&!gp.some(g=>ovSame(g,o)));PL.near=gp.concat(osm,ov2).sort((a,b)=>a.d-b.d).slice(0,60);PL.ovN=PL.near.filter(p=>p.src==='ov').length;PL.gN=PL.near.filter(p=>p.src==='g').length;PL.nearAt=Date.now();PL.nearKey=key;use('places_near_'+f);if(view==='plc')render()}
+    .filter(Boolean);const osm=PL.near.filter(p=>!gp.some(g=>ovSame(g,p))),ov2=ov.filter(o=>!osm.some(p=>ovSame(p,o))&&!gp.some(g=>ovSame(g,o)));PL.near=gp.concat(osm,ov2).sort((a,b)=>a.d-b.d).slice(0,60);PL.ovN=PL.near.filter(p=>p.src==='ov').length;PL.gN=PL.near.filter(p=>p.src==='g'||p.src==='tt').length;PL.nearAt=Date.now();PL.nearKey=key;use('places_near_'+f);if(view==='plc')render()}
 function ptMarks(){try{(BS.mk.pts||[]).forEach(m=>map.removeLayer(m));BS.mk.pts=BS.pts.map(p=>L.marker(p.ll,{icon:L.divIcon({className:'',html:`<div class="bsmk pt">${(PCAT[p.c]||PCAT.pin)[0]}</div>`,iconSize:[30,30],iconAnchor:[15,15]}),title:p.n,zIndexOffset:700})
     .on('click',()=>bsTarget(p.ll,p.n,'pt')).addTo(map))}catch(e){}}
 // تحويل الإحداثيات بين الصيغ الثلاث
@@ -140,5 +140,5 @@ async function gpFetch(me,f,key){
   try{const ac=new AbortController(),t=setTimeout(()=>ac.abort(),8000);
     const r=await fetch(AI_URL+'/places?lat='+me[0].toFixed(5)+'&lng='+me[1].toFixed(5)+'&k='+f+'&r='+Math.min(50000,PNEAR[f].r||50000),{signal:ac.signal});clearTimeout(t);
     if(!r.ok){const j=await r.json().catch(()=>({}));if(j.error==='daily'&&!gpNear.told){gpNear.told=1;toast('خلص حد قوقل لليوم، أعرض لك المصادر المفتوحة',4000)}return[]}
-    const j=await r.json(),out=(j.places||[]).map(p=>({ll:[p.la,p.lo],n:p.n||p.t,lab:(p.t||PNEAR[f].n)+(p.tmp?' · مغلق مؤقتاً':''),k:f,src:'g',gid:p.id,ad:p.ad}));
+    const j=await r.json(),src=j.src==='tt'?'tt':'g',TTL={'petrol station':'محطة وقود','café/pub':'مقهى','cafe/pub':'مقهى','pharmacy':'صيدلية','hospital':'مستشفى','doctor':'عيادة','dentist':'أسنان','place of worship':'مسجد','bank':'بنك','cash dispenser':'صراف آلي','car wash':'مغسلة سيارات','repair facility':'صيانة سيارات'},lb=p=>src==='tt'?(TTL[String(p.t).toLowerCase()]||OVC[String(p.t).toLowerCase()]||OVKL[f]):(p.t||PNEAR[f].n),out=(j.places||[]).map(p=>({ll:[p.la,p.lo],n:p.n||lb(p),lab:lb(p)+(p.tmp?' · مغلق مؤقتاً':''),k:f,src,gid:p.id,ad:p.ad}));
     GPC.set(key,out);return out.map(p=>({...p,d:hav(me,p.ll),b:brg(me,p.ll)}))}catch(e){return[]}}

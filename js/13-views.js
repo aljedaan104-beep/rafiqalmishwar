@@ -291,14 +291,14 @@ plc:{html(){const F=PL.form;
    <div class="grid2"><button class="btn pri big" data-p="fsave">حفظ</button><button class="btn big" data-p="fcancel">إلغاء</button></div></div>`}
   const me=myPos,mine=BS.pts.filter(p=>!PL.q||p.n.includes(PL.q)),near=(PL.near||[]).filter(p=>!PL.q||p.n.includes(PL.q)||p.lab.includes(PL.q));
   const row=(p,i,isMine)=>{if(!isMine)i=(PL.near||[]).indexOf(p);const d=me?hav(me,p.ll):null,b=me?brg(me,p.ll):null,e=isMine?(PCAT[p.c]||PCAT.pin)[0]:PNEAR[p.k].e;
-    return`<div class="plR"><span class="plI">${e}</span><div class="plT"><b>${esc(p.n)}</b><small>${isMine?esc((PCAT[p.c]||PCAT.pin)[1]):p.n===p.lab?'بدون اسم':esc(p.lab)}${d!=null?' · '+fmtD(d)+' '+bsDir(b):''}</small>${p.src==='g'?'<span class="gpa">Google Maps</span>':''}</div>
+    return`<div class="plR"><span class="plI">${e}</span><div class="plT"><b>${esc(p.n)}</b><small>${isMine?esc((PCAT[p.c]||PCAT.pin)[1]):p.n===p.lab?'بدون اسم':esc(p.lab)}${d!=null?' · '+fmtD(d)+' '+bsDir(b):''}</small>${p.src==='g'?'<span class="gpa">Google Maps</span>':p.src==='tt'?'<span class="gpa">© TomTom</span>':''}</div>
       <button class="btn sm" data-more="${isMine?'m':'n'}${i}" aria-label="خيارات">⋯</button><button class="btn pri sm" data-go="${isMine?'m':'n'}${i}">توجّه</button></div>`};
   return`<div class="v plc">
    <div class="thead"><div class="ttl2">الأماكن</div><button class="ib" id="plClose" aria-label="إغلاق">${ico('x')}</button></div>
    <div class="plTop"><button class="btn pri sm" data-p="new">＋ مكان جديد</button><input class="in" id="plQ" placeholder="ابحث في أماكنك والمواقع البرية" value="${esc(PL.q)}"></div>
    <div class="seg" style="width:100%"><button type="button" data-tab="mine" aria-pressed="${PL.tab==='mine'}">أماكني ${BS.pts.length}</button><button type="button" data-tab="near" aria-pressed="${PL.tab==='near'}">حولي ${PL.near?PL.near.length:''}</button></div>
    ${PL.tab==='near'?`<div class="plF">${[['all','الكل'],...Object.entries(PNEAR).map(([k,v])=>[k,v.e+' '+v.n])].map(([k,t])=>`<button class="plChip" data-f="${k}" aria-pressed="${PL.f===k}">${t}</button>`).join('')}</div>
-     <p class="fine">${PL.busy?'⏳ أدوّر الأماكن حولك…':PL.near?`أقرب ${Math.min(near.length,60)} مكان${PL.f==='all'||!PNEAR[PL.f].r?' خلال 50 كم':' خلال '+(PNEAR[PL.f].r/1000)+' كم'} · من ${PL.gN?'Google Maps و':''}OpenStreetMap${PL.ovN?' وOverture Maps':''}`:'اختر نوع أو اسحب للتحديث'}</p>
+     <p class="fine">${PL.busy?'⏳ أدوّر الأماكن حولك…':PL.near?`أقرب ${Math.min(near.length,60)} مكان${PL.f==='all'||!PNEAR[PL.f].r?' خلال 50 كم':' خلال '+(PNEAR[PL.f].r/1000)+' كم'} · من ${PL.gN?(PL.near.some(p=>p.src==='tt')?'TomTom و':'Google Maps و'):''}OpenStreetMap${PL.ovN?' وOverture Maps':''}`:'اختر نوع أو اسحب للتحديث'}</p>
      ${near.map((p,i)=>row(p,PL.near.indexOf(p),false)).join('')||(PL.busy?'':'<div class="empty">ما لقيت شي هنا. جرّب نوع ثاني.</div>')}
      ${PL.near&&!PL.busy?'<button class="btn sm" data-p="refresh">🔄 تحديث</button>':''}`
    :`${mine.map(p=>row(p,BS.pts.indexOf(p),true)).join('')||'<div class="empty">ما عندك أماكن محفوظة. اضغط «＋ مكان جديد» أو احفظ من شاشة البوصلة.</div>'}`}

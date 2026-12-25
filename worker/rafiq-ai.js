@@ -8,6 +8,7 @@
 // الإصدار 6: حد يومي 60 سؤال لكل جوال (التطبيق نفسه يوقف عند 50)
 // الإصدار 7: GET /places يجيب المحلات القريبة من Google Places API (New) — مفتاحها Secret باسم GOOGLE_PLACES_KEY
 //   حد يومي عام (GP_DAY، الافتراضي 160 ≈ 5000 شهرياً = المجاني) وحد لكل جهاز 60 في اليوم. ما نخزّن نتائج قوقل (شروطهم)
+// الإصدار 8: نفس /places يستخدم TomTom Search إذا ما فيه مفتاح قوقل — مفتاحه Secret باسم TOMTOM_KEY (2,500 طلب مجاني يومياً، الحد هنا TT_DAY الافتراضي 2000)
 
 const ALLOWED = ['https://rafiqalmishwar.com', 'https://www.rafiqalmishwar.com'];
 const MODEL = 'claude-haiku-5-5';
@@ -206,14 +207,45 @@ async function gpCount(env, ctx) {
   ctx.waitUntil(c.put(key, new Response(String(n + 1), { headers: { 'Cache-Control': 'max-age=172800' } })));
   return true;
 }
+// ===== TomTom Search (Nearby) =====
+const TT_RX = {
+  fuel: /^(petrol station|fuel station|gas station)$/i, fix: /^(repair facility|car wash|tyre|tire)/i, mosque: /^place of worship$|mosque/i,
+  food: /^(restaurant|caf[eé]\/pub|fast food|bakery|coffee shop)/i, pharm: /^(pharmacy|hospital|hospital\/polyclinic|doctor|dentist|health care service)/i,
+  bank: /^(bank|cash dispenser|exchange)/i, shop: /(supermarket|hypermarket|convenience|grocery|food shop|market$)/i,
+  store: /^(shop|shopping center|department store|electrical appliances shop|clothing|mobile phone shop)/i
+};
+let ttCats = null;
+async function ttIds(env, k) {
+  if (!ttCats) {
+    const c = caches.default, key = new Request('https://rafiq.internal/tt-cats-v1'); let r = await c.match(key);
+    if (!r) { const g = await fetch('https://api.tomtom.com/search/2/poiCategories.json?key=' + env.TOMTOM_KEY); if (!g.ok) throw new Error('cats ' + g.status);
+      const j = await g.json(); r = new Response(JSON.stringify((j.poiCategories || []).map(x => [x.id, x.name])), { headers: { 'Cache-Control': 'max-age=604800' } }); await c.put(key, r.clone()); }
+    ttCats = await r.json();
+  }
+  return ttCats.filter(([id, n]) => TT_RX[k].test(n)).map(([id]) => id).slice(0, 10);
+}
+async function ttPlaces(env, la, lo, r, k, origin, ctx) {
+  const day = new Date().toISOString().slice(0, 10), key = new Request('https://rafiq.internal/tt/' + day), c = caches.default, cr = await c.match(key), n = cr ? +(await cr.text()) || 0 : 0;
+  if (n >= +(env.TT_DAY || 2000)) return json({ error: 'daily' }, 429, origin);
+  ctx.waitUntil(c.put(key, new Response(String(n + 1), { headers: { 'Cache-Control': 'max-age=172800' } })));
+  const ids = await ttIds(env, k); if (!ids.length) return json({ places: [], src: 'tt' }, 200, origin);
+  const u = 'https://api.tomtom.com/search/2/nearbySearch/.json?key=' + env.TOMTOM_KEY + '&lat=' + la + '&lon=' + lo + '&radius=' + Math.min(r, 50000) + '&limit=50&language=ar&countrySet=SA&categorySet=' + ids.join(',');
+  const g = await fetch(u); if (!g.ok) return json({ error: 'tomtom', status: g.status }, 502, origin);
+  const j = await g.json();
+  const out = (j.results || []).filter(x => x.position && x.poi).map(x => ({ id: x.id, n: (x.poi.name || '').slice(0, 80), la: x.position.lat, lo: x.position.lon,
+    t: ((x.poi.classifications && x.poi.classifications[0] && x.poi.classifications[0].names && x.poi.classifications[0].names[0] && x.poi.classifications[0].names[0].name) || (x.poi.categories || [])[0] || '').slice(0, 40),
+    ty: '', tmp: false, ad: (x.address && x.address.freeformAddress || '').slice(0, 80) }));
+  return json({ places: out, src: 'tt' }, 200, origin);
+}
 async function places(req, env, origin, ctx) {
-  if (!env.GOOGLE_PLACES_KEY) return json({ error: 'nokey' }, 503, origin);
+  if (!env.GOOGLE_PLACES_KEY && !env.TOMTOM_KEY) return json({ error: 'nokey' }, 503, origin);
   const u = new URL(req.url), la = +u.searchParams.get('lat'), lo = +u.searchParams.get('lng'), k = u.searchParams.get('k') || '';
   const r = Math.min(50000, Math.max(300, +u.searchParams.get('r') || 5000));
   if (!(la > 15 && la < 33 && lo > 34 && lo < 57) || !GP_TYPES[k]) return json({ error: 'args' }, 400, origin);
   const ip = req.headers.get('CF-Connecting-IP') || 'x', day = Math.floor(Date.now() / 864e5), h = gpIp.get(ip);
   if (h && h.d === day) { if (++h.n > 60) return json({ error: 'device' }, 429, origin); } else gpIp.set(ip, { d: day, n: 1 });
   if (gpIp.size > 5000) gpIp.clear();
+  if (!env.GOOGLE_PLACES_KEY) { try { return await ttPlaces(env, la, lo, r, k, origin, ctx); } catch (e) { return json({ error: 'tomtom', message: String(e.message || e).slice(0, 80) }, 502, origin); } }
   if (!(await gpCount(env, ctx))) return json({ error: 'daily' }, 429, origin);
   const g = await fetch('https://places.googleapis.com/v1/places:searchNearby', {
     method: 'POST',
@@ -228,7 +260,7 @@ async function places(req, env, origin, ctx) {
     id: p.id, n: (p.displayName && p.displayName.text || '').slice(0, 80), la: p.location.latitude, lo: p.location.longitude,
     t: (p.primaryTypeDisplayName && p.primaryTypeDisplayName.text || '').slice(0, 40), ty: p.primaryType || '',
     tmp: p.businessStatus === 'CLOSED_TEMPORARILY', ad: (p.shortFormattedAddress || '').slice(0, 80) }));
-  return json({ places: out }, 200, origin);
+  return json({ places: out, src: 'g' }, 200, origin);
 }
 
 export default {
