@@ -706,7 +706,9 @@ map.on('click',e=>{if(!$('lay').hidden){$('lay').hidden=true;return}$('res').hid
   if(live.picking){endPick();setDest({n:nearName(ll)||'نقطة التجمّع',la:ll[0],ln:ll[1]});return}
   if(view==='measure'){pts.push(ll);update();return}
   if(view==='rul'){RU.pts.push(ll);ruSync();render();return}
-  if(!wide()&&card.classList.contains('open'))card.classList.remove('open')});
+  if(!wide()&&card.classList.contains('open')){card.classList.remove('open');return}
+  // الخريطة الرئيسية: ضغطة أولى تقفل أي بطاقة مفتوحة، والضغطة على مكان فاضي تفتح بطاقة النقطة
+  if(view==='home'&&!document.body.classList.contains('driving')&&window.mpCard){const q=$('qkInfo');if(q&&!q.hidden)return;setTimeout(()=>mpCard(ll),0)}});
 
 $('fFit').onclick=()=>{const all=[...pts];for(const m of live.members.values())all.push([m.la,m.ln]);if(myPos)all.push(myPos);if(live.dest)all.push([live.dest.la,live.dest.ln]);for(const p of track.pts)all.push([p[0],p[1]]);
   if(!all.length)return toast('ما فيه شي أعرضه للحين');if(all.length===1)map.setView(all[0],15);else map.fitBounds(L.latLngBounds(all).pad(.25))};
