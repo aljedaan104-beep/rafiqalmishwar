@@ -291,6 +291,17 @@ body.playing #card,body.playing .fabs{opacity:0;pointer-events:none;transition:o
     <button type="submit" aria-label="بحث"><svg class="i"><use href="#i-search"/></svg></button>
   </form>
   <div class="res glass" id="res" hidden></div>
+  <section id="rpPlaces" class="rp-places-panel glass" aria-label="بحث المنشآت من Google Maps" hidden>
+    <div class="rp-places-head"><h2>نتائج البحث</h2><button type="button" id="rpClose" aria-label="إغلاق بحث المنشآت">×</button></div>
+    <div id="rpSetup">
+      <p>نسخة اختبار محلية. أدخل مفتاح Google Maps Demo Key؛ لا يُحفظ في التطبيق.</p>
+      <form id="rpKeyForm" autocomplete="off"><label for="rpKey">المفتاح التجريبي</label><div class="rp-places-row"><input id="rpKey" type="password" dir="ltr" autocomplete="off" spellcheck="false" autocapitalize="none" required placeholder="Google Maps Demo Key"><button type="submit" id="rpConnect">اتصال</button></div></form>
+    </div>
+    <div class="rp-places-actions"><button type="button" id="rpLegacy">استخدام البحث الاحتياطي</button><button type="button" id="rpReset" hidden>إنهاء الجلسة</button></div>
+    <p id="rpStatus" role="status" aria-live="polite">اتصل بالمفتاح التجريبي أولًا.</p>
+    <div id="rpResultsHeader" hidden><h3>نتائج Google Maps</h3><p id="rpCount"></p></div>
+    <div id="rpResults"></div><div id="rpDetails"></div>
+  </section>
   <div class="pick" id="pickHint" hidden><svg class="i"><use href="#i-flag"/></svg>اضغط على مكان الوجهة في الخريطة</div>
 </div>
 
@@ -512,6 +523,7 @@ details summary{cursor:pointer;color:var(--mut);font-weight:700;min-height:40px;
 <script src="js/00-map-runtime.js?v=23cbaff2"></script>
 <script src="js/00-navigation.js?v=83576831"></script>
 <script src="js/00-offline-plan.js?v=c059148c"></script>
+<script src="js/00-places-runtime.js?v=fd32aa11"></script>
 <script src="js/00-pwa.js?v=7887face"></script>
 <script src="js/00-runtime.js?v=a702a302"></script>
 <script src="js/01-core.js?v=170614c1"></script>
@@ -520,7 +532,7 @@ details summary{cursor:pointer;color:var(--mut);font-weight:700;min-height:40px;
 <script src="js/04-weather.js?v=442e644c"></script>
 <script src="js/05-drive.js?v=1310e86d"></script>
 <script src="js/06-search-ai.js?v=0f62c07d"></script>
-<script src="js/07-voice.js?v=82a69ad5"></script>
+<script src="js/07-voice.js?v=4d9b8fbf"></script>
 <script src="js/08-saved-barr.js?v=a24e1968"></script>
 <script src="js/09-trip.js?v=3cac861b"></script>
 <script src="js/10-compass-places.js?v=a16d19c2"></script>
@@ -1591,7 +1603,8 @@ body.redm::after{content:"";position:fixed;left:0;right:0;top:0;bottom:calc(-1 *
 <script src="js/29-near-marks.js?v=4e03413e"></script>
 <script src="js/30-map-pick.js?v=36072ac7"></script>
 <script src="js/31-keep.js?v=dffded11"></script>
+<script src="js/32-places-search.js?v=12a90502"></script>
 <style>@media(min-width:900px){body:not([data-view="home"]) #card .grab,body:not([data-view="home"]) #card .thead{cursor:move}#card.cdrag{transition:none!important;user-select:none;box-shadow:0 24px 60px rgba(8,12,30,.5)!important}}</style>
-<link rel="stylesheet" href="css/07-brand.css?v=a793e8f1">
+<link rel="stylesheet" href="css/07-brand.css?v=9058b10a">
 </body>
 </html>

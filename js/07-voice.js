@@ -123,16 +123,34 @@ function vmDo(said){toast('🎙 «'+said+'»',2500);if(!voiceCmd(said)){ai.voice
 const QH='rafiq.qhist';const qhGet=()=>{try{const v=JSON.parse(localStorage.getItem(QH)||'[]');return Array.isArray(v)?v.filter(x=>typeof x==='string'):[]}catch(e){return[]}};
 function qhAdd(q){try{const l=[q,...qhGet().filter(x=>x!==q)].slice(0,8);localStorage.setItem(QH,JSON.stringify(l))}catch(e){}}
 function qhClear(){try{localStorage.removeItem(QH)}catch(e){}}
-$('fSearch').onsubmit=async e=>{e.preventDefault();const q=$('q').value.trim();if(!q)return;
-  {const lk=q.match(/#(?:g|c)=[A-Za-z0-9_.-]+/);if(lk&&/rafiqalmishwar\.com|^#/.test(q)){$('q').value='';location.hash=lk[0];location.reload();return}}qhAdd(q);if(AI_URL&&!e.target.dataset.noai){aiAsk(q);return}delete e.target.dataset.noai;if(await smartAsk(q))return;const R=$('res');R.hidden=false;R.innerHTML='<p>جاري البحث…</p>';
+// One search entry point. Preview provider handles geographic queries only after
+// preserving shared-trip links, AI and the built-in smart question handlers.
+let rafiqSearchTurn=0;
+$('fSearch').onsubmit=async e=>{e.preventDefault();const turn=++rafiqSearchTurn,q=$('q').value.trim(),f=e.target;
+  const backup=f.dataset.rfLegacy;delete f.dataset.rfLegacy;
+  const noai=!!f.dataset.noai;delete f.dataset.noai;
+  window.RafiqUnifiedSearch?.cancel();if(!q)return;
+  {const lk=q.match(/#(?:g|c)=[A-Za-z0-9_.-]+/);if(lk&&/rafiqalmishwar\.com|^#/.test(q)){$('q').value='';location.hash=lk[0];location.reload();return}}
+  qhAdd(q);if(!backup&&AI_URL&&!noai){aiAsk(q);return}
+  if(!backup&&await smartAsk(q))return;if(turn!==rafiqSearchTurn)return;
+  if(!backup&&!noai&&window.RafiqUnifiedSearch?.search(q))return;
+  const R=$('res');R.hidden=false;const reasons={empty:'لم يعثر قوقل على نتائج.',provider:'تعذّر الاتصال بقوقل.',timeout:'انتهت مهلة البحث في قوقل.',auth:'تعذر التحقق من مفتاح قوقل.',setup:'تعذر تهيئة قوقل.',manual:'تم اختيار البحث الاحتياطي.'};const label=reasons[backup]||'';const fallbackNote=backup?'<p class="rf-backup-note">'+label+' نتائج من بحث رفيق الاحتياطي</p>':'';
+  R.innerHTML=fallbackNote+'<p>جاري البحث…</p>';
   const norm=s=>s.replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي');const nq=norm(q);
   const local=namesIdx.filter(x=>norm(x.n).includes(nq)).slice(0,6).map(x=>({n:x.n,lat:x.lat,lng:x.lng,d:KIND[x.k]+' · قريب'}));
   let web=[];try{const c=map.getCenter();const j=await(await nomFetch(`https://nominatim.openstreetmap.org/search?format=json&limit=8&accept-language=ar&q=${encodeURIComponent(q)}&viewbox=${c.lng-2},${c.lat+2},${c.lng+2},${c.lat-2}`)).json();
     web=j.map(x=>{const p=String(x.display_name).split('،').map(s=>s.trim());return{n:p[0],lat:+x.lat,lng:+x.lon,d:p.slice(1,4).join('، ')}})}catch(err){}
-  const all=[...local,...web];
-  R.innerHTML=all.length?all.map((x,i)=>`<button data-i="${i}">${esc(x.n)}<small>${esc(x.d||'')}</small></button>`).join(''):'<p>ما لقيت نتائج. جرّب اسم ثاني أو قرّب الخريطة على المنطقة.</p>';
-  R.querySelectorAll('button').forEach(b=>b.onclick=()=>{const x=all[+b.dataset.i];showFound(x.lat,x.lng,x.n)})};
-$('q').addEventListener('input',()=>{if(!$('q').value){$('res').hidden=true;if(document.body.classList.contains('asking')){askLayer.clearLayers();askMode(false)}}});
+  if(turn!==rafiqSearchTurn)return;const all=[...local,...web];
+  R.innerHTML=fallbackNote+(all.length?all.map((x,i)=>`<button data-i="${i}">${esc(x.n)}<small>${esc(x.d||'')}</small></button>`).join(''):'<p>ما لقيت نتائج. جرّب اسم ثاني أو قرّب الخريطة على المنطقة.</p>');
+  R.querySelectorAll('button').forEach(b=>b.onclick=()=>{const x=all[+b.dataset.i];showFound(x.lat,x.lng,x.n)});
+  if(RafiqConfig.profile==='pilot'){
+    const link=document.createElement('a');
+    link.href='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(q);
+    link.target='_blank';link.rel='noopener noreferrer';link.textContent='متابعة البحث في خرائط Google ↗';
+    link.style.cssText='display:block;padding:14px 16px;background:#0f1630;color:#f8d36d;font-weight:700;text-align:center';
+    R.append(link);
+  }};
+$('q').addEventListener('input',()=>{rafiqSearchTurn++;window.RafiqUnifiedSearch?.cancel();if(!$('q').value){$('res').hidden=true;if(document.body.classList.contains('asking')){askLayer.clearLayers();askMode(false)}}});
 function qhDel(q){try{localStorage.setItem(QH,JSON.stringify(qhGet().filter(x=>x!==q)))}catch(e){}}
 function askPanel(){const R=$('res');const h=qhGet(),back=ai.thread.length?'<button type="button" class="qhx" id="qhBack" style="margin-bottom:6px">↩ ارجع لمحادثة رفيق</button>':'';
   if(!h.length&&back){R.hidden=false;R.innerHTML=back+'<p class="fine">ما فيه عمليات بحث محفوظة.</p>';$('qhBack').onmousedown=e=>{e.preventDefault();aiPaint()};return}

@@ -143,3 +143,36 @@ body :is(#hamb,.dvvoice,#drive button,#wel button):focus-visible {outline-color:
   min-height:44px;padding:4px 14px;font:inherit;font-weight:700
 }
 body.gmode #mapStatus {display:none}
+
+/* Local preview: Google result panel below the unified search field. */
+#fSearch #q{min-width:0}
+#rpPlaces[hidden]{display:none!important}
+#rpPlaces{background:#fff!important;color:#171c2d!important;border:1px solid #dfd9c8!important;
+  border-radius:16px;padding:12px;max-height:min(60dvh,590px);overflow:auto;overscroll-behavior:contain;
+  box-shadow:0 8px 28px #0f16302e;direction:rtl;text-align:start}
+#rpPlaces h2,#rpPlaces h3{font-size:16px;margin:0;line-height:1.45;color:#0f1630}
+#rpPlaces p{margin:8px 0;font-size:13px;line-height:1.6;color:#42485b}
+.rp-places-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#rpClose{width:44px;min-height:44px;font-size:24px!important;padding:2px!important}
+#rpPlaces label{font-size:13px;font-weight:700;display:block;margin:9px 0 5px}
+.rp-places-row,.rp-places-actions{display:flex;align-items:center;gap:6px}
+.rp-places-actions{flex-wrap:wrap;margin-top:8px}
+#rpPlaces input{min-width:0;flex:1;min-height:44px;border-radius:10px;border:1px solid #c8c3b3;background:#fff;color:#151929;padding:8px;font:inherit;font-size:14px}
+#rpPlaces button{min-height:44px;border:1px solid #cbb577;background:#fff;color:#0f1630;border-radius:10px;padding:7px 10px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+#rpPlaces button[type=submit]{background:var(--f4-gold-light)!important}
+#rpPlaces button:disabled,#rpPlaces input:disabled{opacity:.5;cursor:not-allowed}
+#rpPlaces input:focus-visible,#rpPlaces button:focus-visible{outline:2px solid #9f7c31;outline-offset:2px}
+#rpSetup{padding-bottom:8px;border-bottom:1px solid #e9e7df;margin-bottom:9px}
+#rpStatus{background:#f4f1e8;border-radius:9px;padding:9px 10px}
+#rpStatus[data-state=ready]{background:#eaf5ee;color:#24552e}
+#rpStatus[data-state=error]{background:#fff1f0;color:#91262b}
+#rpResults gmp-place-search,#rpDetails gmp-place-details-compact{display:block;width:100%;color-scheme:light}
+#rpDetails:not(:empty){margin-top:12px;border-top:1px solid #dfd9c8;padding-top:10px}
+@media(max-width:899px){#rpPlaces{max-height:43dvh;padding:10px}}
+
+/* Phase 13: one search field, source-attributed map selection. */
+#rpPlaces .rp-places-actions{margin:7px 0 4px}
+.rf-backup-note{font-weight:700;border-bottom:1px solid var(--f4-line);color:var(--f4-gold-ink)!important}
+.leaflet-tooltip.rp-place-tooltip,.leaflet-tooltip.rp-destination-tooltip{
+  border:2px solid #17213c;background:#fff;color:#17213c;font-size:12px;font-weight:700;box-shadow:0 2px 8px #0006}
+.leaflet-tooltip.rp-destination-tooltip{border-color:#b96b06;background:#fff4d0;font-size:13px}
