@@ -72,6 +72,7 @@ body.drvnight .rf-menu {
   --rf-line:var(--f4-dark-line);
   --rf-navy:var(--f4-navy-glow);
 }
+.rf-menu > .sub {color:var(--rf-muted)!important}
 .rf-menu .rf-menu-head img {background:var(--f4-navy)}
 .rf-menu button.rf-primary.rf-primary-alt {
   background:var(--f4-primary);
