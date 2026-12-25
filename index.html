@@ -1437,6 +1437,9 @@ body .res .pdl button.on{border-color:#0F1630!important;background:#F6EFE3!impor
 body .pdl button.on .pdt{color:#0F1630!important}
 /* لوحة رفيق الذكي */
 body .ansh{background:#FFFCF7!important}
+/* زر مسح المسارات */
+#crBtn{position:fixed;z-index:1390;left:50%;transform:translateX(-50%);bottom:calc(var(--tb,0px) + 16px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:6px;border:1.5px solid #D4A64A;border-radius:999px;padding:10px 18px;background:#fff;color:#1C2333;font:700 15px Tajawal,sans-serif;box-shadow:0 6px 18px rgba(15,22,48,.25);cursor:pointer}
+#crBtn[hidden]{display:none}#crBtn.up{bottom:calc(var(--tb,0px) + 80px + env(safe-area-inset-bottom))}
 /* الجولة التعريفية */
 #tourBar{position:fixed;z-index:3100;left:50%;transform:translateX(-50%);top:calc(max(8px,env(safe-area-inset-top)) + 6px);width:min(440px,calc(100vw - 16px));background:rgba(15,27,61,.96);color:#fff;border:1.5px solid #D4A64A;border-radius:20px;padding:10px 12px 12px;box-shadow:0 12px 34px rgba(0,0,0,.4)}
 #tourBar[hidden]{display:none}
@@ -1575,6 +1578,7 @@ body.redm::after{content:"";position:fixed;left:0;right:0;top:0;bottom:calc(-1 *
 <script src="js/25-shops-map.js?v=b45e1df2"></script>
 <script src="js/26-walkie-video.js?v=92675417"></script>
 <script src="js/27-tour.js?v=ed1282f9"></script>
+<script src="js/28-clear-routes.js?v=3d7d6802"></script>
 <style>@media(min-width:900px){body:not([data-view="home"]) #card .grab,body:not([data-view="home"]) #card .thead{cursor:move}#card.cdrag{transition:none!important;user-select:none;box-shadow:0 24px 60px rgba(8,12,30,.5)!important}}</style>
 </body>
 </html>
