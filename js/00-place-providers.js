@@ -65,7 +65,9 @@
    if(!score&&!row.remote&&!partial&&!fuzzy)continue;
    hits.push({...row,name,partial,fuzzy,score:partial?-1:fuzzy?0.5:score,meters:distance(center,row)})
   }
-  hits.sort((a,b)=>b.score-a.score||a.meters-b.meters);
+  // الأقرب أول بين النتائج المطابقة، وبعدها الأسماء المشابهة ثم التطابق الجزئي
+  const tier=x=>x.score>=1?0:x.fuzzy?1:x.partial?2:3;
+  hits.sort((a,b)=>tier(a)-tier(b)||a.meters-b.meters);
   const out=[];
   for(const x of hits){
    if(!out.some(y=>y.name===x.name&&distance(x,y)<25))out.push(x);
