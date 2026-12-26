@@ -223,3 +223,6 @@ button.rf-check,#fSearch button.rf-check{position:relative;flex:none;width:42px;
 .rf-suggestions small{display:block;font-size:12px;line-height:1.6;font-weight:400;opacity:.82}
 #rfShopForm .rf-suggestions button:focus-visible,#res .rf-suggestions button:focus-visible{outline:2px solid #b38a2f;outline-offset:-3px}
 #res:has(.rf-suggestions){max-height:40dvh;overflow:auto;overscroll-behavior:contain}
+
+#fSearch button.rf-check{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;border-radius:12px;font-size:19px;color:#604309!important}
+#fSearch #rfVersion{font:700 12px/14px Arial,sans-serif;letter-spacing:0;font-variant-numeric:tabular-nums;white-space:nowrap}
