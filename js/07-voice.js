@@ -137,7 +137,7 @@ $('fSearch').onsubmit=async e=>{e.preventDefault();const turn=++rafiqSearchTurn,
   const R=$('res');R.hidden=false;const reasons={empty:'لم يعثر قوقل على نتائج.',provider:'تعذّر الاتصال بقوقل.',timeout:'انتهت مهلة البحث في قوقل.',auth:'تعذر التحقق من مفتاح قوقل.',setup:'تعذر تهيئة قوقل.',manual:'تم اختيار البحث الاحتياطي.'};const label=reasons[backup]||'';const fallbackNote=backup==='store'?'<p class="rf-backup-note">نتائج بحث رفيق عن المنشآت</p>':backup?'<p class="rf-backup-note">'+label+' نتائج من بحث رفيق الاحتياطي</p>':'';
   const P=RafiqProviders,c=map.getCenter(),gps=typeof myPos!=='undefined'&&Array.isArray(myPos);
   const origin=gps?{lat:myPos[0],lng:myPos[1]}:c;
-  const store=backup==='store',tiles=store&&typeof OVT!=='undefined'?P.tiles(c):[];
+  const store=backup==='store',tiles=(store||!backup)&&typeof OVT!=='undefined'?P.tiles(c):[];
   let local=store?[]:namesIdx.map(x=>({...x,d:KIND[x.k]})),web=[],pending=tiles.length?2:1;
   const current=()=>turn===rafiqSearchTurn&&!R.hidden;
   const paint=()=>{
@@ -145,7 +145,8 @@ $('fSearch').onsubmit=async e=>{e.preventDefault();const turn=++rafiqSearchTurn,
     const all=P.rank(q,[...local,...web],origin);
     const row=(x,i)=>{
       const dist=x.meters<1000?Math.round(x.meters)+' م':(x.meters/1000).toFixed(1)+' كم';
-      const label=[x.partial?'تطابق جزئي، تحقق من الفرع':'',x.d,dist+(gps?' من موقعك':' من مركز الخريطة'),x.remote?'OpenStreetMap':x.shop?'Overture Maps':''].filter(Boolean).join(' · ');
+      const bearing=x.meters>=1&&typeof brgTxt==='function'?brgTxt([origin.lat,origin.lng],[x.lat,x.lng]):'';
+      const label=[x.fuzzy?'اسم مشابه، تحقق من النتيجة':'',x.partial?'تطابق جزئي، تحقق من الفرع':'',x.d,dist+(gps?' من موقعك':' من مركز الخريطة'),bearing,x.remote?'OpenStreetMap':x.shop?'Overture Maps':''].filter(Boolean).join(' · ');
       return '<button type="button" data-i="'+i+'">'+esc(x.n)+'<small>'+esc(label)+'</small></button>'
     };
     R.innerHTML=fallbackNote+all.map(row).join('')+(pending?'<p>جارٍ البحث…</p>':all.length?'':'<p>لم تظهر نتائج. جرّب اسمًا أقصر أو حرّك الخريطة إلى الحي المطلوب.</p>');
@@ -173,7 +174,7 @@ $('fSearch').onsubmit=async e=>{e.preventDefault();const turn=++rafiqSearchTurn,
         matches.push({n,lat,lng,d:k==='fuel'?'محطة وقود':OVC[category]||OVKL[k]||'',shop:true})
       }
       }
-      local=P.rank(q,matches,origin)
+      local=P.rank(q,[...local,...matches],origin)
     }finally{pending--;paint()}
   })());
   await Promise.allSettled(jobs);

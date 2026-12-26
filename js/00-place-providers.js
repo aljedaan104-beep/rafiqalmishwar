@@ -28,17 +28,42 @@
   const south=a+(lat*10-a<.5?-1:1),west=b+(lng*10-b<.5?-1:1);
   return [a,south].flatMap(i=>[b,west].map(j=>i+'_'+j))
  }
+ // Allow one insertion, deletion, substitution or adjacent swap in a long word.
+ function similar(a,b){
+  if(a===b)return true;
+  if(Math.min(a.length,b.length)<4||Math.abs(a.length-b.length)>1||/\d/.test(a+b))return false;
+  let i=0;while(i<a.length&&a[i]===b[i])i++;
+  if(a.length!==b.length)return a.length>b.length?a.slice(i+1)===b.slice(i):a.slice(i)===b.slice(i+1);
+  return a.slice(i+1)===b.slice(i+1)||(a[i]===b[i+1]&&a[i+1]===b[i]&&a.slice(i+2)===b.slice(i+2))
+ }
+ const prepared=new WeakMap();
+ function terms(row){
+  if(!prepared.has(row)){
+   const name=key(row.n),detail=key(row.d||''),combined=name+' '+detail;
+   prepared.set(row,{name,detail,combined,words:combined.split(' ')})
+  }
+  return prepared.get(row)
+ }
  function rank(q,rows,center,limit=12){
   const query=key(q),tokens=query.split(' ').filter(Boolean),hits=[];
   for(const row of rows){
    if(!valid(row))continue;
-   const name=key(row.n),detail=key(row.d||''),combined=name+' '+detail;
+   const {name,detail,combined,words}=terms(row);
    const score=!query?0:name===query?5:name.startsWith(query+' ')?4:name.includes(query)?3:
     tokens.every(t=>name.includes(t))?2:tokens.every(t=>combined.includes(t))?1:0;
    const partial=!score&&row.shop&&name.length>=3&&tokens.includes(name)&&
      tokens.some(t=>t.length>=3&&detail.includes(t));
-   if(!score&&!row.remote&&!partial)continue;
-   hits.push({...row,name,partial,score:partial?-1:score,meters:distance(center,row)})
+   let fuzzy=false;
+   if(!score&&!partial&&!row.remote&&tokens.length&&tokens.length<=6){
+     let errors=0;
+     for(const t of tokens){
+       if(combined.includes(t))continue;
+       if(++errors>1||t.length<4||!words.some(w=>similar(t,w))){errors=2;break}
+     }
+     fuzzy=errors===1
+   }
+   if(!score&&!row.remote&&!partial&&!fuzzy)continue;
+   hits.push({...row,name,partial,fuzzy,score:partial?-1:fuzzy?0.5:score,meters:distance(center,row)})
   }
   hits.sort((a,b)=>b.score-a.score||a.meters-b.meters);
   const out=[];
@@ -48,7 +73,7 @@
   }
   return out
  }
- const api={normal,valid,create,rank,tiles,distance};
+ const api={key,similar,normal,valid,create,rank,tiles,distance};
  if(typeof module==='object'){module.exports=api;return}
  const registry=create();
  registry.register('osm',async({q,c},signal)=>{

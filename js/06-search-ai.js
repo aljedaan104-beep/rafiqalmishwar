@@ -41,8 +41,18 @@ function dirFill(box,lat,lng,name){const my=++dirTok;measHide(true);box.innerHTM
     const g=document.createElement('button');g.className='btn drvgo';g.textContent='ابدأ المسار';g.onclick=go;box.appendChild(g);
     paint();const Rb=$('res').getBoundingClientRect(),top=$('res').hidden?80:Rb.bottom+16;map.fitBounds(L.latLngBounds(rs.flatMap(r=>r.geo)),{paddingTopLeft:[30,wide()?80:top],paddingBottomRight:[wide()?innerWidth-Rb.left+20:30,40],maxZoom:15})})}
 function placeSheet(lat,lng,name){const R=$('res');window.unMin&&unMin(R);R.hidden=false;window.__cmpPlace=[lat,lng,name];
-  R.innerHTML=`<div class="ans"><div class="ansh"><b>📍 ${esc(name)}</b><button class="ib sm" id="ansX" aria-label="إغلاق">${ico('x')}</button></div><div class="pdir" id="pDir"></div><button type="button" class="btn" id="rfEntrance">تحديد المدخل يدوياً</button><button class="btn cmpgo" id="pCmp" type="button">🧭 بوصلة لهذا المكان</button></div>`;askMode(true);$('pCmp').onclick=()=>{$('ansX').click();cmpOpen([lat,lng],name)};
+  R.innerHTML=`<div class="ans"><div class="ansh"><b>📍 ${esc(name)}</b><button class="ib sm" id="ansX" aria-label="إغلاق">${ico('x')}</button></div><div class="pdir" id="pDir"></div><button type="button" class="btn" id="rfEntrance">تحديد المدخل يدوياً</button><button type="button" class="btn" id="rfSavePlace">☆ احفظ في أماكني</button><button class="btn cmpgo" id="pCmp" type="button">🧭 بوصلة لهذا المكان</button></div>`;askMode(true);$('pCmp').onclick=()=>{$('ansX').click();cmpOpen([lat,lng],name)};
   $('ansX').onclick=()=>{dirTok++;measHide(false);R.hidden=true;askLayer.clearLayers();askMode(false);if(findMark){map.removeLayer(findMark);findMark=null}};
+  const save=$('rfSavePlace');
+  const saved=()=>BS.pts.some(p=>p.n===name&&Array.isArray(p.ll)&&hav(p.ll,[lat,lng])<10);
+  const markSaved=()=>{save.disabled=true;save.textContent='★ محفوظ في أماكني'};
+  if(saved())markSaved();
+  save.onclick=()=>{
+    if(saved())return markSaved();
+    const point={id:rnd(8),n:name,ll:[lat,lng],k:'pin',t:Date.now()};
+    if(!LS.set('rafiq.pts',JSON.stringify([point,...BS.pts])))return toast('تعذر حفظ المكان على هذا الجهاز');
+    BS.pts.unshift(point);markSaved();ptMarks();
+  };
   $('rfEntrance').onclick=()=>{
     $('ansX').click();map.setView([lat,lng],Math.max(18,map.getZoom()));
     const marker=findMark=L.marker([lat,lng],{draggable:true,icon:L.divIcon({className:'rf-door',html:'<span>＋</span>',iconSize:[44,44],iconAnchor:[22,22]})}).addTo(map);
@@ -310,7 +320,7 @@ async function aiAsk(q){if(!AI_URL)return toast("رفيق الذكي غير مت
   if(!SR)mic.onclick=()=>toast('متصفحك ما يدعم الكلام. جرّب Chrome أو Safari الحديث');
   else mic.onclick=()=>{if(rec){rec.stop();return}vmStop();try{speechSynthesis.cancel()}catch(e){}rec=new SR();rec.lang='ar-SA';rec.interimResults=true;rec.maxAlternatives=1;const q=$('q'),ph=q.placeholder;let said='';
     rec.onstart=()=>{mic.classList.add('on');q.value='';q.placeholder='تكلّم الحين… 🎙️';buzz(30)};
-    rec.onresult=e=>{said=[...e.results].map(r=>r[0].transcript).join(' ');q.value=said};
+    rec.onresult=e=>{said=[...e.results].map(r=>r[0].transcript).join(' ');q.value=said;q.dispatchEvent(new Event('input'))};
     rec.onerror=e=>{toast(e.error==='not-allowed'||e.error==='service-not-allowed'?'اسمح للمتصفح يستخدم المايكروفون من إعدادات الموقع':e.error==='no-speech'?'ما سمعت شي، جرّب مرة ثانية':'تعذّر التعرف على الصوت')};
     rec.onend=()=>{mic.classList.remove('on');q.placeholder=ph;rec=null;vmLater(1500);if(said.trim()){if(voiceCmd(said)){q.value='';q.blur()}else{ai.voice=true;$('fSearch').requestSubmit()}}};
     try{rec.start()}catch(e){rec=null;toast('تعذّر تشغيل المايكروفون')}}}
