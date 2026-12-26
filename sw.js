@@ -79,14 +79,43 @@ self.addEventListener('notificationclick',e=>{e.notification.close();let u=(e.no
   e.waitUntil(self.clients.matchAll({type:'window',includeUncontrolled:true}).then(cs=>{const c=cs.find(c=>new URL(c.url).origin===self.location.origin);
     if(c&&c.navigate)return c.navigate(u).then(w=>(w||c).focus()).catch(()=>self.clients.openWindow(u));return self.clients.openWindow(u)}))});
 
-// Only the requesting window may activate a waiting release.
-self.addEventListener('message',event=>{
-  if(event.data?.type!=='RAFIQ_APPLY' || !event.source?.id)return;
-  event.waitUntil((async()=>{
-    const windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});
-    if(windows.length!==1||windows[0].id!==event.source.id){
-      event.source.postMessage({type:'RAFIQ_OTHER_WINDOWS'});return;
+// An explicit tap initiates an update. Unknown or busy windows veto activation.
+function queryWindow(client,requester){
+  return new Promise(resolve=>{
+    const {port1,port2}=new MessageChannel();
+    const finish=value=>{clearTimeout(timer);port1.close();resolve(value)};
+    const timer=setTimeout(()=>finish('unknown'),2200);
+    port1.onmessage=e=>finish(e.data?.safe===true?'idle':'busy');
+    try{client.postMessage({type:'RAFIQ_IDLE_CHECK',requester},[port2])}
+    catch{finish('unknown')}
+  });
+}
+let switching=false;
+async function applyRelease(source,protocol){
+  const refuse=reason=>source.postMessage({type:'RAFIQ_OTHER_WINDOWS',reason});
+  if(switching)return refuse('busy');
+  switching=true;
+  try{
+    const list=()=>self.clients.matchAll({type:'window',includeUncontrolled:true});
+    const windows=await list();
+    if(!windows.some(c=>c.id===source.id))return refuse('unknown');
+    // Older builds only support the original single-window update.
+    if(protocol!==2&&windows.length!==1)return refuse('unknown');
+    if(protocol===2){
+      const others=windows.filter(c=>c.id!==source.id);
+      const replies=await Promise.all(others.map(c=>queryWindow(c,false)));
+      if(replies.includes('busy'))return refuse('busy');
+      if(replies.includes('unknown'))return refuse('unknown');
+      const requester=await queryWindow(source,true);
+      if(requester!=='idle')return refuse(requester);
     }
+    const final=await list();
+    if(!final.some(c=>c.id===source.id)||final.some(c=>!windows.some(w=>w.id===c.id)))return refuse('unknown');
     await self.skipWaiting();
-  })());
+  }catch{refuse('unknown')}
+  finally{switching=false}
+}
+self.addEventListener('message',event=>{
+  if(event.data?.type!=='RAFIQ_APPLY'||!event.source?.id)return;
+  event.waitUntil(applyRelease(event.source,event.data.protocol));
 });
