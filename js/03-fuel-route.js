@@ -182,7 +182,7 @@ function prayers(lat,lng,t){const L=new Date(t),d=Date.UTC(L.getFullYear(),L.get
 function isRamadan(t){try{return+new Intl.DateTimeFormat('en-u-ca-islamic-umalqura-nu-latn',{month:'numeric'}).format(new Date(t))===9}catch(e){return false}}
 const PRN={fajr:'الفجر',dhuhr:'الظهر',asr:'العصر',maghrib:'المغرب',isha:'العشاء'};
 function isDark(ll,t){const p=prayers(ll[0],ll[1],t);return t>=p.maghrib||t<p.sun}
-const fmtLeft=ms=>{const m=Math.round(ms/60000);if(m<60)return m+' دقيقة';const h=Math.floor(m/60),r=m%60;return(h===1?'ساعة':h===2?'ساعتين':h+' ساعات')+(r?' و'+r+' د':'')};
+const fmtLeft=ms=>{const m=Math.round(ms/60000);if(m<60)return m+' دقيقة';const h=Math.floor(m/60),r=m%60;return(h===1?'ساعة':h===2?'ساعتين':h+(h<=10?' ساعات':' ساعة'))+(r?' و'+r+' د':'')};
 const hr=t=>new Date(t).toLocaleTimeString('ar-SA-u-nu-latn',{hour:'numeric'});
 // ---- بطاقة الطقس في الرئيسية وقياس المسافة ----
 let wxLast='',wxMini='',wxTok=0;

@@ -1,7 +1,7 @@
 // رفيق المشوار: البداية وشاشة الترحيب
 // ================= البداية =================
 document.body.dataset.environment=RafiqConfig.profile;
-if(RafiqConfig.profile!=='production')setTimeout(()=>toast(RafiqConfig.profile==='staging'?'بيئة اختبار — استخدم بيانات تجريبية':RafiqConfig.profile==='pilot'?'نسخة اختبار على الموقع — الخدمات المشتركة معطّلة مؤقتًا':'نسخة معاينة — الخدمات المشتركة معطّلة',5000),1500);
+if(RafiqConfig.profile!=='production')setTimeout(()=>toast(RafiqConfig.profile==='staging'?'بيئة اختبار — استخدم بيانات تجريبية':RafiqConfig.profile==='pilot'?(RafiqConfig.workerUrl&&RafiqConfig.brokers.length?'نسخة تجريبية على الموقع':'نسخة اختبار على الموقع — الخدمات المشتركة معطّلة مؤقتًا'):'نسخة معاينة — الخدمات المشتركة معطّلة',5000),1500);
 render();loadNames();
 try{const restored=sessionStorage.getItem('rafiq.restoreNotice');if(restored){sessionStorage.removeItem('rafiq.restoreNotice');setTimeout(()=>toast('✅ تم استرجاع '+restored+' خانات من بياناتك'),700)}}catch(_){}
 if(track.on)startGeo();

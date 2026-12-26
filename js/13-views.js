@@ -71,7 +71,7 @@ function refresh(soon){if(document.hidden||typing()||!['home','trip','back'].inc
 const steps=n=>`<div class="steps">${[1,2,3].map(i=>`<i class="${i<=n?'on':''}"></i>`).join('')}<span>الخطوة ${['١','٢','٣'][n-1]} من ٣</span></div>`;
 const ico=n=>`<svg class="i"><use href="#i-${n}"/></svg>`;
 
-const environmentNotice=()=>RafiqConfig.profile==='production'?'':'<p class="sub" role="status">'+(RafiqConfig.profile==='staging'?'بيئة اختبار — استخدم بيانات تجريبية':RafiqConfig.profile==='pilot'?'نسخة اختبار على الموقع — الخدمات المشتركة معطّلة مؤقتًا':'نسخة معاينة — الخدمات المشتركة معطّلة')+'</p>';
+const environmentNotice=()=>RafiqConfig.profile==='production'?'':'<p class="sub" role="status">'+(RafiqConfig.profile==='staging'?'بيئة اختبار — استخدم بيانات تجريبية':RafiqConfig.profile==='pilot'?(RafiqConfig.workerUrl&&RafiqConfig.brokers.length?'نسخة تجريبية على الموقع':'نسخة اختبار على الموقع — الخدمات المشتركة معطّلة مؤقتًا'):'نسخة معاينة — الخدمات المشتركة معطّلة')+'</p>';
 const VIEWS={
 home:{html(){
   const saved=LSj('rafiq.trip',null),nSaved=loadR().length;

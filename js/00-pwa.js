@@ -95,7 +95,7 @@ const RafiqPWA=(()=>{
     if(settings)settings.textContent='جارٍ فحص التحديثات…';
     else feedback('جارٍ فحص التحديثات…');
     document.body?.classList?.add?.('rf-checking');
-    manualTask=Promise.all([publishedVersion(),busy||false]).then(([version,ok])=>report(version,ok))
+    manualTask=Promise.all([publishedVersion(),busy||false]).then(([version,ok])=>report(version,ok||(!reg&&!!version)))
       .finally(()=>{manualTask=null;document.body?.classList?.remove?.('rf-checking')});
     return manualTask;
   }

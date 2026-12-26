@@ -11,7 +11,11 @@ const RafiqKeep=(()=>{
     if(basic.includes(key)){
       if(value==='')return '';
       const r=validate(JSON.stringify({app:'rafiq-almishwar',v:1,data:{[key]:value}}));
-      return r.ok?r.entries[0][1]:undefined;
+      if(!r.ok)return undefined;
+      // نحفظ اختيار «نعم/لا» لكل واحد (sel)، لأن ملف النسخة الاحتياطية العام ما يحمله
+      if(key==='rafiq.crew'){try{const src=JSON.parse(value),out=JSON.parse(r.entries[0][1]);
+        if(Array.isArray(src)&&Array.isArray(out)&&src.length===out.length){out.forEach((x,i)=>{if(typeof src[i].sel==='boolean')x.sel=src[i].sel});return JSON.stringify(out)}}catch(_){}}
+      return r.entries[0][1];
     }
     if(!isId(uid))return undefined;
     if(key==='rafiq.gkey')return value===''?'':/^[A-Za-z0-9_-]{22}$/.test(value)?value:undefined;
@@ -111,3 +115,13 @@ async function restoreKeep(){
   try{sessionStorage.setItem('rafiq.restoreNotice',String(r.count))}catch(_){}
   location.reload();
 }
+// استعادة تلقائية: إذا انمسحت المجموعة أو الاسم من المتصفح (وما انحذفت بقصد)
+// نرجّع الخانات المفقودة فقط، بدون ما نستبدل أي شي موجود
+if(rafiqKeepLocal)setTimeout(async()=>{try{
+  if(restoreBlocked())return;
+  const p=await rafiqKeepLocal.plan();if(!p.ok||!p.entries.length)return;
+  const r=rafiqKeepLocal.restore(p.entries,p.owner);if(!r||!r.ok)return;
+  await rafiqKeepLocal.snapshot();
+  try{const c=JSON.parse(localStorage.getItem('rafiq.crew')||'[]');if(Array.isArray(c)&&c.length&&!crew.length)crew.push(...c)}catch(_){}
+  toast('👥 رجّعت مجموعتك المحفوظة على هذا الجهاز',3500);if(typeof render==='function')render();
+}catch(_){}},1200);
