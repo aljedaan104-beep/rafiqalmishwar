@@ -177,6 +177,10 @@ set:{html(){const t=themeGet(),bk=+LS.get('rafiq.bkAt','0'),seg=(id,cur,opts)=>`
       <div class="prow"><span>🔔 الإشعارات</span><b id="pmNot" class="pst">…</b><button class="btn sm" data-pm="not">فعّل</button></div>
     </div>
     <p class="sub">إذا شي «مقفل»: افتح إعدادات الجوال ← المتصفح (أو رفيق) ← واسمح له.</p>
+    <h3 class="sh">تحديثات رفيق المشوار</h3>
+    <p class="sub">الإصدار الحالي: 20.3-preview.1 (تجريبي)</p>
+    <button class="btn" id="stUpdate" type="button">التحقق من التحديثات</button>
+    <p class="sub" id="stUpdateStatus" role="status" aria-live="polite">لن يعيد الفحص تشغيل التطبيق.</p>
     <h3 class="sh">ℹ️ عن رفيق</h3>
     <div class="grid2"><button class="btn" id="stSugg">${ico('chat')}اقتراحاتك</button><button class="btn" id="stShare">${ico('share')}شارك التطبيق</button></div>
     <div class="grid2"><a class="btn ghost" href="privacy.html" target="_blank" rel="noopener">🔒 سياسة الخصوصية</a><button class="btn ghost" id="stQs">${ico('chat')}الأسئلة المتبقية اليوم</button></div>
@@ -184,6 +188,16 @@ set:{html(){const t=themeGet(),bk=+LS.get('rafiq.bkAt','0'),seg=(id,cur,opts)=>`
     <a class="cpy" href="https://fadaa4.com/" target="_blank" rel="noopener"><img src="fadaa4-mark.png" alt="شعار شركة الفضاء الرابع"><span>© ${new Date().getFullYear()} رفيق المشوار<b>لشركة الفضاء الرابع</b></span></a>
   </div>`},
  bind(){$('stClose').onclick=()=>setView('home');
+  $('stUpdate').onclick=async()=>{const button=$('stUpdate'),status=$('stUpdateStatus');button.disabled=true;status.textContent='جارٍ التحقق…';
+    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),10000);
+    try{const response=await fetch(new URL('version.json',document.baseURI),{cache:'no-store',signal:controller.signal});
+      if(!response.ok)throw new Error('HTTP');const info=await response.json();
+      if(typeof info.version!=='string'||!/^\\d+\\.\\d+(?:\\.\\d+)?(?:-[a-zA-Z0-9.-]+)?$/.test(info.version)||info.version.length>64)throw new Error('version');
+      status.textContent='الإصدار على الخادم: '+info.version+(info.version==='20.3-preview.1'?' — مطابق للإصدار الحالي.':' — يختلف عن الإصدار الحالي. أنهِ رحلتك قبل إعادة فتح التطبيق.');
+      if('serviceWorker' in navigator){const registration=await navigator.serviceWorker.getRegistration();if(registration)await registration.update().catch(()=>{});}
+    }catch(e){status.textContent='تعذر التحقق الآن. حاول مجدداً عند توفر الإنترنت.';}
+    finally{clearTimeout(timer);button.disabled=false;}
+  };
   $('stTheme').onclick=e=>{const b=e.target.closest('[data-v]');if(b)themeSet(b.dataset.v)};
   $('stHup').onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;drv.hup=b.dataset.v==='1';LS.set('rafiq.hup',drv.hup?'1':'0');hupApply();render()};
   $('stVm').onchange=e=>vmSet(e.target.checked);
