@@ -288,8 +288,17 @@ body.playing #card,body.playing .fabs{opacity:0;pointer-events:none;transition:o
     <div class="brand" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M22 2.5c.4 3.6 1.4 4.6 5 5-3.6.4-4.6 1.4-5 5-.4-3.6-1.4-4.6-5-5 3.6-.4 4.6-1.4 5-5z" fill="#1B1404"/><path d="M3 30c4.5-3.4 9.5-5.6 10-9.6.2-1.8 1.6-3.4 4-4.4-1.2 1.4-1.4 2.8-.6 4.4 1.8 3.6 6.2 6 10.6 9.6z" fill="#1B1404"/><path d="M15.6 29.4l.2-2.6M16 24.6l.2-1.8" stroke="#F2B544" stroke-width="1.4" stroke-linecap="round" fill="none"/></svg></div>
     <input id="q" type="search" enterkeyhint="search" placeholder="ابحث أو اسأل رفيق…" aria-label="بحث" autocomplete="off">
     <button type="button" class="mic" id="bMic" aria-label="اسأل بصوتك" title="اسأل بصوتك"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3.5"/><path d="M8.5 21.5h7"/></svg></button>
+    <button type="button" id="rfStore" aria-label="متجر، بحث المنشآت" aria-haspopup="dialog" aria-controls="rfShop"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 10v11h18V10M2 8l2-5h16l2 5v1a2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0V8ZM2 8h20M9 21v-6h6v6"/></svg><span>متجر</span></button>
     <button type="submit" aria-label="بحث"><svg class="i"><use href="#i-search"/></svg></button>
   </form>
+  <dialog id="rfShop" aria-labelledby="rfShopTitle" dir="rtl">
+    <form id="rfShopForm">
+      <header><strong id="rfShopTitle">بحث المنشآت والمحلات</strong><button type="button" aria-label="إغلاق" id="rfShopClose">×</button></header>
+      <label for="rfShopName">اسم المنشأة أو النشاط والحي</label>
+      <input id="rfShopName" autofocus required maxlength="150" type="search" placeholder="مثال: صيدلية في حي اليرموك" enterkeyhint="search">
+      <button type="submit">بحث في رفيق</button>
+    </form>
+  </dialog>
   <div class="res glass" id="res" hidden></div>
   <section id="rpPlaces" class="rp-places-panel glass" aria-label="بحث المنشآت من Google Maps" hidden>
     <div class="rp-places-head"><h2>نتائج البحث</h2><button type="button" id="rpClose" aria-label="إغلاق بحث المنشآت">×</button></div>
@@ -533,7 +542,7 @@ details summary{cursor:pointer;color:var(--mut);font-weight:700;min-height:40px;
 <script src="js/04-weather.js?v=d2b883f3"></script>
 <script src="js/05-drive.js?v=1310e86d"></script>
 <script src="js/06-search-ai.js?v=e6231570"></script>
-<script src="js/07-voice.js?v=5d36e05f"></script>
+<script src="js/07-voice.js?v=0a2e988a"></script>
 <script src="js/08-saved-barr.js?v=a24e1968"></script>
 <script src="js/09-trip.js?v=3cac861b"></script>
 <script src="js/10-compass-places.js?v=a16d19c2"></script>
@@ -1606,6 +1615,6 @@ body.redm::after{content:"";position:fixed;left:0;right:0;top:0;bottom:calc(-1 *
 <script src="js/31-keep.js?v=dffded11"></script>
 <script src="js/32-places-search.js?v=12a90502"></script>
 <style>@media(min-width:900px){body:not([data-view="home"]) #card .grab,body:not([data-view="home"]) #card .thead{cursor:move}#card.cdrag{transition:none!important;user-select:none;box-shadow:0 24px 60px rgba(8,12,30,.5)!important}}</style>
-<link rel="stylesheet" href="css/07-brand.css?v=230bcb35">
+<link rel="stylesheet" href="css/07-brand.css?v=604b22b0">
 </body>
 </html>

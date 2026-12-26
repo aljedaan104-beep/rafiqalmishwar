@@ -134,7 +134,7 @@ $('fSearch').onsubmit=async e=>{e.preventDefault();const turn=++rafiqSearchTurn,
   qhAdd(q);if(!backup&&AI_URL&&!noai){aiAsk(q);return}
   if(!backup&&await smartAsk(q))return;if(turn!==rafiqSearchTurn)return;
   if(!backup&&!noai&&window.RafiqUnifiedSearch?.search(q))return;
-  const R=$('res');R.hidden=false;const reasons={empty:'لم يعثر قوقل على نتائج.',provider:'تعذّر الاتصال بقوقل.',timeout:'انتهت مهلة البحث في قوقل.',auth:'تعذر التحقق من مفتاح قوقل.',setup:'تعذر تهيئة قوقل.',manual:'تم اختيار البحث الاحتياطي.'};const label=reasons[backup]||'';const fallbackNote=backup?'<p class="rf-backup-note">'+label+' نتائج من بحث رفيق الاحتياطي</p>':'';
+  const R=$('res');R.hidden=false;const reasons={empty:'لم يعثر قوقل على نتائج.',provider:'تعذّر الاتصال بقوقل.',timeout:'انتهت مهلة البحث في قوقل.',auth:'تعذر التحقق من مفتاح قوقل.',setup:'تعذر تهيئة قوقل.',manual:'تم اختيار البحث الاحتياطي.'};const label=reasons[backup]||'';const fallbackNote=backup==='store'?'<p class="rf-backup-note">نتائج بحث رفيق عن المنشآت</p>':backup?'<p class="rf-backup-note">'+label+' نتائج من بحث رفيق الاحتياطي</p>':'';
   R.innerHTML=fallbackNote+'<p>جاري البحث…</p>';
   const norm=RafiqProviders.normal,nq=norm(q);
   const local=namesIdx.filter(x=>nq&&norm(x.n).includes(nq)&&RafiqProviders.valid(x)).slice(0,6).map(x=>({n:x.n,lat:x.lat,lng:x.lng,d:KIND[x.k]+' · قريب'}));
@@ -219,3 +219,23 @@ function shhPaint(){const b=$('sndBar');if(!b)return;let on=false;try{on=speechS
  document.body.appendChild(w);const r=$('volR');['pointerdown','touchstart','click'].forEach(ev=>r.addEventListener(ev,e=>e.stopPropagation()));
  r.addEventListener('input',()=>{const v=r.value/100;r.style.setProperty('--p',r.value+'%');if(v>0)volSet(v,true);else volPaint(0)});
  r.addEventListener('change',()=>{volSet(r.value/100);r.blur()});volPaint();setInterval(shhPaint,400)}
+
+;(()=>{
+  const dialog=$('rfShop'),field=$('rfShopName'),form=$('fSearch');
+  $('rfStore').onclick=()=>{
+    field.value=$('q').value.trim();
+    dialog.showModal();
+    field.select();
+  };
+  $('rfShopClose').onclick=()=>dialog.close();
+  $('rfShopForm').onsubmit=e=>{
+    e.preventDefault();
+    const value=field.value.trim();
+    if(!value){field.value='';field.reportValidity();return}
+    dialog.close();
+    $('q').value=value;
+    $('q').dispatchEvent(new Event('input'));
+    form.dataset.rfLegacy='store';
+    form.requestSubmit();
+  };
+})();
