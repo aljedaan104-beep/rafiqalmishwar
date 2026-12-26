@@ -78,6 +78,7 @@ function nextCam(p){let best=null;
     if(!best||d<best.d)best={c,d}}
   return best}
 function drvPos(pos){const c=pos.coords,p=[c.latitude,c.longitude],now=pos.timestamp||Date.now();
+  guideDrive(p,c,pos.timestamp);
   let v=c.speed!=null&&c.speed>=0&&!isNaN(c.speed)?c.speed*3.6:null;
   // احتياط إذا الجهاز ما يعطي السرعة: نحسبها من آخر 1-6 ثواني
   const h=drv.hist=(drv.hist||[]).filter(x=>now-x.t<6000);h.push({p,t:now});
@@ -141,7 +142,7 @@ function startDrive(){if(drv.on)return;use('drive');drv.on=true;drv.warned={};dr
   drvEl().hidden=false;document.body.classList.add('driving');startGeo(true);driveWake();{applyTheme(true)}
   if(myPos){map.setView(myPos,16);needWays(myPos);needCams(myPos)}
   beep('cam');say('تم تشغيل وضع القيادة. بنبهك قبل كاميرات ساهر وعند تجاوز السرعة');$('dvVoice').hidden=false;hupApply();paint()}
-function stopDrive(){drv.on=false;drvEl().hidden=true;$('dvVoice').hidden=!VM.on;document.body.classList.remove('driving');hupApply();applyTheme(true);try{speechSynthesis.cancel()}catch(e){}
+function stopDrive(){drv.guide=null;$('dvGuide').hidden=true;drv.on=false;drvEl().hidden=true;$('dvVoice').hidden=!VM.on;document.body.classList.remove('driving');hupApply();applyTheme(true);try{speechSynthesis.cancel()}catch(e){}
   if(drv.wake){drv.wake.release().catch(()=>{});drv.wake=null}}
 map.on('dragstart',()=>{if(drv.on)drv.follow=Date.now()+10000});
 $('dvEnd').onclick=stopDrive;$('cmpX').onclick=cmpClose;$('dvVoice').onclick=()=>voiceOnce();{const D=$('drive');drv.mini=LS.get('rafiq.dvmini','0')==='1';D.classList.toggle('dvmini',drv.mini);
@@ -163,3 +164,35 @@ $('dvAdd').onclick=()=>{if(!myPos)return toast('ما تحدد موقعك للح�
   b.dataset.sure='';b.textContent='📷 أضف كاميرا هنا';const c={id:'m'+Date.now(),p:[+myPos[0].toFixed(6),+myPos[1].toFixed(6)],max:drv.limit||null,dir:drv.spd>8?Math.round(drv.head):null,mine:true};
   const a=myCams();a.push(c);LS.set('rafiq.mycams',JSON.stringify(a));drv.cams.push(c);drv.warned[c.id]=3;drawCams(drv.cams);toast('أضفت الكاميرا، وبنبهك عندها المرة الجاية');paint();shareCam(c)};
 
+
+function guideDrive(p,c,time){
+  const r=mode==='car'&&cur.routes?.[cur.sel||0],el=$('dvGuide');
+  if(!r?.dur||!r.dist||r.geo.length<2){drv.guide=null;el.hidden=true;return}
+  if(drv.guide?.route!==r)drv.guide={route:r,track:RafiqGuide.tracker(r,hav)};
+  const state=drv.guide,fix=state.track(p,c.accuracy,time,Date.now());
+  if(!fix)return;
+  el.hidden=false;
+  state.off=fix.off;state.last=time;
+  if(fix.weak){el.textContent='دقة الموقع منخفضة • التوجيه متوقف مؤقتًا';return}
+  if(!fix.off){
+    state.started=true;
+    el.textContent='متبقي '+fmtD(fix.meters)+' · الوصول تقريبًا '+clock(Date.now()+fix.seconds*1000);
+    if(fix.announce)say('اقتربت من وجهتك');
+    return;
+  }
+  el.textContent=state.pending?'جارٍ حساب الطريق':'بعيد عن المسار';
+  if(!state.started||!fix.retry||state.pending||pts.length!==2||navigator.onLine===false)return;
+  const revision=tok,request=[p.slice(),pts[1].slice()];
+  const current=()=>drv.on&&drv.guide===state&&state.off&&Date.now()-state.last<10000&&revision===tok&&mode==='car'&&cur.routes?.[cur.sel||0]===r;
+  state.pending=true;el.textContent='جارٍ حساب الطريق';say('ابتعدت عن المسار، جارٍ حساب طريق جديد');
+  (async()=>{
+    let routes=await ttRoutes(request);
+    if(!current())return;
+    if(!routes?.length)routes=await osrmCar(request);
+    if(!current())return;
+    if(!routes?.[0]?.dur||!(routes[0].geo?.length>1))throw Error();
+    pts=request;cur={line:lineLen(pts),routes,sel:0};drv.routeCams=null;
+    drawMarks();S('sLine',fmtD(cur.line));el.textContent='تم تحديث الطريق';
+    await selRoute(0,++tok);
+  })().catch(()=>{if(current())el.textContent='تعذر تحديث الطريق'}).finally(()=>{state.pending=false});
+}

@@ -3,7 +3,13 @@
 let findMark=null,namesIdx=[];
 const KIND={peak:'جبل',wadi:'وادي / شعيب',nat:'معلم طبيعي',place:'مكان'};
 function nearName(ll){let best=null,bd=1500;for(const x of namesIdx){const d=hav(ll,[x.lat,x.lng]);if(d<bd){bd=d;best=x}}return best?(bd<150?best.n:'قرب '+best.n):''}
-function showFound(lat,lng,name){map.setView([lat,lng],Math.max(map.getZoom(),14));if(findMark)map.removeLayer(findMark);
+function showFound(lat,lng,name){
+  const origin=[lat,lng],doorKey='rafiq.door.'+JSON.stringify([name,lat,lng]);
+  if(view!=='w2'&&view!=='measure'&&!live.joined){
+    const door=RafiqGuide.read(LS.get(doorKey,null),origin,hav);
+    if(door)[lat,lng]=door;
+  }
+  map.setView([lat,lng],Math.max(map.getZoom(),14));if(findMark)map.removeLayer(findMark);
   findMark=L.circleMarker([lat,lng],{radius:11,color:'#fff',weight:3,fillColor:'#e8622a',fillOpacity:1}).addTo(map);
   const d=document.createElement('div');d.className='pop';const b=document.createElement('b');b.textContent=name;d.appendChild(b);
   const add=(txt,cls,fn)=>{const x=document.createElement('button');x.textContent=txt;if(cls)x.className=cls;x.onclick=()=>{map.closePopup();if(findMark){map.removeLayer(findMark);findMark=null}fn()};d.appendChild(x)};
@@ -12,7 +18,7 @@ function showFound(lat,lng,name){map.setView([lat,lng],Math.max(map.getZoom(),14
   else if(live.joined)add('اجعلها وجهة الرحلة','g',()=>setDest(D));
   if(view==='measure')add('أضفها للقياس','',()=>{pts.push([lat,lng]);update()});
   else if(myPos)add('كم تبعد عني؟','',()=>routeTo(myPos,[lat,lng],'الطريق إلى '+name));
-  if(view!=='w2'&&view!=='measure'&&!live.joined){askLayer.clearLayers();findMark.on('click',()=>placeSheet(lat,lng,name));return placeSheet(lat,lng,name)}
+  if(view!=='w2'&&view!=='measure'&&!live.joined){askLayer.clearLayers();findMark.on('click',()=>placeSheet(lat,lng,name,origin,doorKey));return placeSheet(lat,lng,name,origin,doorKey)}
   findMark.bindPopup(d).openPopup();$('res').hidden=true;$('q').blur();card.classList.remove('open')}
 // ================= بطاقة المكان: الاتجاهات من موقعي، المسافة، الوقت، والطرق البديلة =================
 let dirTok=0,dirLines=[];
@@ -40,7 +46,7 @@ function dirFill(box,lat,lng,name){const my=++dirTok;measHide(true);box.innerHTM
     const go=()=>{mHid=null;askLayer.clearLayers();const R=$('res');R.hidden=true;askMode(false);routeTo(myPos,[lat,lng],'الطريق إلى '+name,sel)};
     const g=document.createElement('button');g.className='btn drvgo';g.textContent='ابدأ المسار';g.onclick=go;box.appendChild(g);
     paint();const Rb=$('res').getBoundingClientRect(),top=$('res').hidden?80:Rb.bottom+16;map.fitBounds(L.latLngBounds(rs.flatMap(r=>r.geo)),{paddingTopLeft:[30,wide()?80:top],paddingBottomRight:[wide()?innerWidth-Rb.left+20:30,40],maxZoom:15})})}
-function placeSheet(lat,lng,name){const R=$('res');window.unMin&&unMin(R);R.hidden=false;window.__cmpPlace=[lat,lng,name];
+function placeSheet(lat,lng,name,origin,doorKey){const R=$('res');window.unMin&&unMin(R);R.hidden=false;window.__cmpPlace=[lat,lng,name];
   R.innerHTML=`<div class="ans"><div class="ansh"><b>📍 ${esc(name)}</b><button class="ib sm" id="ansX" aria-label="إغلاق">${ico('x')}</button></div><div class="pdir" id="pDir"></div><button type="button" class="btn" id="rfEntrance">تحديد المدخل يدوياً</button><button type="button" class="btn" id="rfSavePlace">☆ احفظ في أماكني</button><button class="btn cmpgo" id="pCmp" type="button">🧭 بوصلة لهذا المكان</button></div>`;askMode(true);$('pCmp').onclick=()=>{$('ansX').click();cmpOpen([lat,lng],name)};
   $('ansX').onclick=()=>{dirTok++;measHide(false);R.hidden=true;askLayer.clearLayers();askMode(false);if(findMark){map.removeLayer(findMark);findMark=null}};
   const save=$('rfSavePlace');
@@ -53,11 +59,23 @@ function placeSheet(lat,lng,name){const R=$('res');window.unMin&&unMin(R);R.hidd
     if(!LS.set('rafiq.pts',JSON.stringify([point,...BS.pts])))return toast('تعذر حفظ المكان على هذا الجهاز');
     BS.pts.unshift(point);markSaved();ptMarks();
   };
+  if(doorKey&&LS.get(doorKey,null)){
+    const reset=document.createElement('button');reset.className='btn';reset.textContent='حذف المدخل والعودة للموقع الأصلي';
+    reset.onclick=()=>{if(LS.del(doorKey))showFound(...origin,name);else toast('تعذر حذف المدخل')};
+    $('rfEntrance').after(reset);
+  }
   $('rfEntrance').onclick=()=>{
     $('ansX').click();map.setView([lat,lng],Math.max(18,map.getZoom()));
     const marker=findMark=L.marker([lat,lng],{draggable:true,icon:L.divIcon({className:'rf-door',html:'<span>＋</span>',iconSize:[44,44],iconAnchor:[22,22]})}).addTo(map);
     const box=document.createElement('div');box.className='rf-confirm-door';box.textContent='اسحب العلامة إلى المدخل';
-    function finish(ok){if(findMark!==marker)return;const ll=marker.getLatLng();map.removeLayer(marker);findMark=null;showFound(ok?ll.lat:lat,ok?ll.lng:lng,name)}
+    function finish(ok){if(findMark!==marker)return;const ll=marker.getLatLng();map.removeLayer(marker);findMark=null;
+      if(ok&&doorKey){
+        const value=JSON.stringify([ll.lat,ll.lng]);
+        if(!RafiqGuide.read(value,origin,hav))toast('اختر مدخلًا ضمن 500 متر من المكان');
+        else if(!LS.set(doorKey,value))toast('تعذر حفظ المدخل');
+        else toast('حُفظ المدخل على جهازك');
+      }
+      showFound(...(origin||[lat,lng]),name)}
     for(const [label,ok] of [['اعتماد المدخل',true],['إلغاء',false]]){const button=document.createElement('button');button.type='button';button.textContent=label;button.onclick=()=>finish(ok);box.append(button)}
     const dismiss=()=>{if(findMark===marker){findMark=null;map.removeLayer(marker)}};
     const obs=new MutationObserver(()=>{if(document.body.dataset.view!=='home'||drv.on)dismiss()});
@@ -178,7 +196,7 @@ const AI_TOOLS=[
     if(!j.length){const g=await geo1(a.query);return g?[{name:g.n,lat:+g.lat.toFixed(5),lng:+g.lng.toFixed(5),type:g.type}]:[]}
     return j.map(x=>({name:String(x.display_name).split('،').slice(0,3).join('، '),lat:+(+x.lat).toFixed(5),lng:+(+x.lon).toFixed(5),type:x.type}))}},
  {name:'show_on_map',description:'يحط علامة على الخريطة ويروح لها.',input_schema:{type:'object',properties:{lat:{type:'number'},lng:{type:'number'},label:{type:'string'},zoom:{type:'number'}},required:['lat','lng']},
-  run:async a=>{ai.place={lat:+a.lat,lng:+a.lng,n:a.label||'المكان'};L.marker([a.lat,a.lng],{icon:L.divIcon({className:'',html:'<div class="nearmk">★</div>',iconSize:[26,26],iconAnchor:[13,13]})}).on('click',()=>placeSheet(+a.lat,+a.lng,a.label||'المكان')).bindTooltip(esc(a.label||''),{permanent:!!a.label,direction:'top'}).addTo(askLayer);map.setView([a.lat,a.lng],a.zoom||14);return{ok:true}}},
+  run:async a=>{ai.place={lat:+a.lat,lng:+a.lng,n:a.label||'المكان'};L.marker([a.lat,a.lng],{icon:L.divIcon({className:'',html:'<div class="nearmk">★</div>',iconSize:[26,26],iconAnchor:[13,13]})}).on('click',()=>showFound(+a.lat,+a.lng,a.label||'المكان')).bindTooltip(esc(a.label||''),{permanent:!!a.label,direction:'top'}).addTo(askLayer);map.setView([a.lat,a.lng],a.zoom||14);return{ok:true}}},
  {name:'traffic_now',description:'الزحمة المباشرة الحين حول مكان (نصف قطر تقريباً 25 كم): أزحم المقاطع مرتبة بالتأخير، وترسمها على الخريطة وتشغّل طبقة الزحمة.',input_schema:{type:'object',properties:{place:{type:'string'},lat:{type:'number'},lng:{type:'number'}}},
   run:async a=>{if(!TT_KEY)return{error:"traffic_unavailable"};const c=await placeLL(a),r=.22,bb=[c.lng-r,c.lat-r*.9,c.lng+r,c.lat+r*.9].map(v=>v.toFixed(4)).join(',');if(!OV.traffic){OV.traffic=true;ovSave();ovApply()}
     const f=encodeURIComponent('{incidents{type,geometry{type,coordinates},properties{iconCategory,magnitudeOfDelay,events{description},from,to,length,delay,roadNumbers}}}');

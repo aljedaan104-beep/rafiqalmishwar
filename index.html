@@ -288,7 +288,7 @@ body.playing #card,body.playing .fabs{opacity:0;pointer-events:none;transition:o
     <div class="brand" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M22 2.5c.4 3.6 1.4 4.6 5 5-3.6.4-4.6 1.4-5 5-.4-3.6-1.4-4.6-5-5 3.6-.4 4.6-1.4 5-5z" fill="#1B1404"/><path d="M3 30c4.5-3.4 9.5-5.6 10-9.6.2-1.8 1.6-3.4 4-4.4-1.2 1.4-1.4 2.8-.6 4.4 1.8 3.6 6.2 6 10.6 9.6z" fill="#1B1404"/><path d="M15.6 29.4l.2-2.6M16 24.6l.2-1.8" stroke="#F2B544" stroke-width="1.4" stroke-linecap="round" fill="none"/></svg></div>
     <input id="q" type="search" enterkeyhint="search" placeholder="ابحث أو اسأل رفيق…" aria-label="بحث" autocomplete="off">
     <button type="button" class="mic" id="bMic" aria-label="اسأل بصوتك" title="اسأل بصوتك"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3.5"/><path d="M8.5 21.5h7"/></svg></button>
-    <button type="button" class="ib rf-check" aria-label="التحقق من تحديث رفيق" aria-describedby="rfVersion" title="التحقق من تحديث رفيق"><span aria-hidden="true">↻</span><bdi id="rfVersion" dir="ltr">18.1</bdi></button><button type="button" id="rfStore" aria-label="متجر، بحث المنشآت" aria-haspopup="dialog" aria-controls="rfShop"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 10v11h18V10M2 8l2-5h16l2 5v1a2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0V8ZM2 8h20M9 21v-6h6v6"/></svg><span>متجر</span></button>
+    <button type="button" class="ib rf-check" aria-label="التحقق من تحديث رفيق" aria-describedby="rfVersion" title="التحقق من تحديث رفيق"><span aria-hidden="true">↻</span><bdi id="rfVersion" dir="ltr">19.0</bdi></button><button type="button" id="rfStore" aria-label="متجر، بحث المنشآت" aria-haspopup="dialog" aria-controls="rfShop"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 10v11h18V10M2 8l2-5h16l2 5v1a2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0V8ZM2 8h20M9 21v-6h6v6"/></svg><span>متجر</span></button>
     <button type="submit" aria-label="بحث"><svg class="i"><use href="#i-search"/></svg></button>
   </form>
   <dialog id="rfShop" aria-labelledby="rfShopTitle" dir="rtl">
@@ -514,6 +514,7 @@ details summary{cursor:pointer;color:var(--mut);font-weight:700;min-height:40px;
     <div class="dvlim"><div class="sign" id="dvLim"><b class="q">؟</b></div><small id="dvLimL">حد السرعة</small></div>
   </div>
   <div class="dvroad" id="dvRoad"></div>
+  <div class="dvroad" id="dvGuide" hidden></div>
   <div class="dvcam" id="dvCam"></div>
   <div class="dvfoot"><button id="dvAdd" class="dvb">📷 أضف كاميرا هنا</button><span>البيانات من OpenStreetMap وقد لا تشمل كل الكاميرات. ثبّت الجوال على حامل ولا تلمسه وأنت تسوق.</span></div>
   <button id="dvMin" class="dvmin" aria-label="صغّر لوحة القيادة"><span>صغّر اللوحة</span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg></button>
@@ -531,7 +532,7 @@ details summary{cursor:pointer;color:var(--mut);font-weight:700;min-height:40px;
 <script src="js/00-data-input.js?v=fbf62af4"></script>
 <script src="js/00-ingest.js?v=5423e0d8"></script>
 <script src="js/00-map-runtime.js?v=23cbaff2"></script>
-<script src="js/00-navigation.js?v=83576831"></script>
+<script src="js/00-navigation.js?v=1f916c4e"></script>
 <script src="js/00-offline-plan.js?v=c059148c"></script>
 <script src="js/00-place-providers.js?v=af026cab"></script>
 <script src="js/00-places-runtime.js?v=fd32aa11"></script>
@@ -541,8 +542,8 @@ details summary{cursor:pointer;color:var(--mut);font-weight:700;min-height:40px;
 <script src="js/02-location.js?v=f34d7340"></script>
 <script src="js/03-fuel-route.js?v=ee4b9899"></script>
 <script src="js/04-weather.js?v=d2b883f3"></script>
-<script src="js/05-drive.js?v=1310e86d"></script>
-<script src="js/06-search-ai.js?v=3c513366"></script>
+<script src="js/05-drive.js?v=7ac10ff2"></script>
+<script src="js/06-search-ai.js?v=f8961029"></script>
 <script src="js/07-voice.js?v=eabfcb39"></script>
 <script src="js/08-saved-barr.js?v=a24e1968"></script>
 <script src="js/09-trip.js?v=3cac861b"></script>
