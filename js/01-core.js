@@ -70,7 +70,7 @@ function makeRaster(kind,provider){
     loading:()=>{if(mapStatusState==='error'||mapStatusKind!==kind||!l.rafiqReady)mapStatus(kind,'loading')},
     success:()=>{l.rafiqReady=true;if(mapStatusKind===kind)mapStatus(kind,'')},
     failure:()=>{l.rafiqReady=false;
-      if(primary){replaceRaster(kind,'esri');return}
+      if(primary){setTimeout(()=>{if(map.hasLayer(l)&&rasterShown(kind)&&!l.rafiqReady)replaceRaster(kind,'esri')},0);return}
       mapStatus(kind,'error')
     }
   });
@@ -214,6 +214,20 @@ $('gBack').onclick=()=>{$('gView').hidden=true;document.body.classList.remove('g
 $('gView').querySelectorAll('[data-gv]').forEach(b=>b.onclick=()=>gEmbed(b.dataset.gv));
 $('bGoo').onclick=async()=>{if(!RafiqConfig.manualMapKeys)return toast('مفاتيح الخرائط غير متاحة في بيئة المعاينة');const k=$('gooKey').value.trim();if(!k)return toast('الصق المفتاح أولاً');gKey=k;LS.set('rafiq.mapsKey',k);if(await useGoogle(gType))showBase('goo');else{gKey=GKEY;LS.set('rafiq.mapsKey','')}};
 $('gSeg').querySelectorAll('button').forEach(b=>b.onclick=async()=>{if(await useGoogle(b.dataset.gt))showBase('goo')});
-$('fLay').onclick=()=>{$('lay').hidden=!$('lay').hidden};
+{
+ const panel=$('lay'),toggle=$('fLay');
+ const sync=()=>toggle.setAttribute('aria-expanded',String(!panel.hidden));
+ new MutationObserver(sync).observe(panel,{attributes:true,attributeFilter:['hidden']});
+ toggle.onclick=()=>{panel.hidden=!panel.hidden;if(!panel.hidden)panel.scrollTop=0};
+ panel.querySelector('.map-actions').addEventListener('click',e=>{
+   if(e.target.closest('button')){panel.hidden=true;toggle.focus({preventScroll:true})}
+ },true);
+ document.addEventListener('keydown',e=>{
+   if(e.key==='Escape'&&!panel.hidden){panel.hidden=true;toggle.focus({preventScroll:true})}
+ });
+ document.addEventListener('click',e=>{
+   if(!panel.hidden&&!panel.contains(e.target)&&!toggle.contains(e.target))panel.hidden=true;
+ });
+}
 {if(!LS.get('rafiq.d2','')){LS.set('rafiq.d2','1');if(LS.get('rafiq.base','topo')==='topo')LS.set('rafiq.base','vec')}if(!LS.get('rafiq.d3','')){LS.set('rafiq.d3','1');if(LS.get('rafiq.base','vec')==='vec'&&gKey)LS.set('rafiq.base','goo')}const b=LS.get('rafiq.base','vec');if(b==='hud'&&hudKey)useHudhud(hudKey);else if(b==='goo'){showBase('vec');if(gKey)useGoogle(gType).then(ok=>ok&&showBase('goo'))}else showBase(bases[b]?b:'topo')}
 

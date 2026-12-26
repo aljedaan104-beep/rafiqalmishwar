@@ -288,7 +288,7 @@ body.playing #card,body.playing .fabs{opacity:0;pointer-events:none;transition:o
     <div class="brand" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M22 2.5c.4 3.6 1.4 4.6 5 5-3.6.4-4.6 1.4-5 5-.4-3.6-1.4-4.6-5-5 3.6-.4 4.6-1.4 5-5z" fill="#1B1404"/><path d="M3 30c4.5-3.4 9.5-5.6 10-9.6.2-1.8 1.6-3.4 4-4.4-1.2 1.4-1.4 2.8-.6 4.4 1.8 3.6 6.2 6 10.6 9.6z" fill="#1B1404"/><path d="M15.6 29.4l.2-2.6M16 24.6l.2-1.8" stroke="#F2B544" stroke-width="1.4" stroke-linecap="round" fill="none"/></svg></div>
     <input id="q" type="search" enterkeyhint="search" placeholder="ابحث أو اسأل رفيق…" aria-label="بحث" autocomplete="off">
     <button type="button" class="mic" id="bMic" aria-label="اسأل بصوتك" title="اسأل بصوتك"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3.5"/><path d="M8.5 21.5h7"/></svg></button>
-    <button type="button" class="ib rf-check" aria-label="التحقق من تحديث رفيق" aria-describedby="rfVersion" title="التحقق من تحديث رفيق"><span aria-hidden="true">↻</span><bdi id="rfVersion" dir="ltr">20.4</bdi></button><button type="button" id="rfStore" aria-label="متجر، بحث المنشآت" aria-haspopup="dialog" aria-controls="rfShop"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 10v11h18V10M2 8l2-5h16l2 5v1a2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0V8ZM2 8h20M9 21v-6h6v6"/></svg><span>متجر</span></button>
+    <button type="button" class="ib rf-check" aria-label="التحقق من تحديث رفيق" aria-describedby="rfVersion" title="التحقق من تحديث رفيق"><span aria-hidden="true">↻</span><bdi id="rfVersion" dir="ltr">21.0</bdi></button><button type="button" id="rfStore" aria-label="متجر، بحث المنشآت" aria-haspopup="dialog" aria-controls="rfShop"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 10v11h18V10M2 8l2-5h16l2 5v1a2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0V8ZM2 8h20M9 21v-6h6v6"/></svg><span>متجر</span></button>
     <button type="submit" aria-label="بحث"><svg class="i"><use href="#i-search"/></svg></button>
   </form>
   <dialog id="rfShop" aria-labelledby="rfShopTitle" dir="rtl">
@@ -351,11 +351,12 @@ body.gmode .ovbar,body.gmode .top,body.gmode .fabs,body.gmode #card{visibility:h
 <button class="mwx glass" id="mWx" aria-label="الطقس" hidden></button><button class="mwx glass" id="mPr" aria-label="أوقات الصلاة" hidden></button>
 
 <div class="fabs">
-  <button class="fab glass" id="fLay" aria-label="نوع الخريطة" title="نوع الخريطة"><svg class="i"><use href="#i-layers"/></svg></button>
-  <button class="fab glass" id="fFit" aria-label="اعرض الكل" title="اعرض الكل"><svg class="i"><use href="#i-fit"/></svg></button>
-  <button class="fab glass" id="fDrive" aria-label="وضع القيادة" title="وضع القيادة: السرعة وكاميرات ساهر"><svg class="i" viewBox="0 0 24 24"><path d="M5 17h14v-4l-2-5H7l-2 5z"/><path d="M5 13h14"/><circle cx="8" cy="17" r="1.6"/><circle cx="16" cy="17" r="1.6"/></svg></button>
+  <button class="fab glass" id="fLay" aria-controls="lay" aria-expanded="false" aria-label="أدوات الخريطة والقيادة" title="أدوات الخريطة والقيادة"><svg class="i"><use href="#i-layers"/></svg></button>
 </div>
 <div class="lay glass" id="lay" hidden>
+  <div class="map-actions">  <button type="button" class="btn" id="fFit" aria-label="اعرض الكل" title="اعرض الكل"><svg class="i"><use href="#i-fit"/></svg><span>اعرض الكل</span></button>
+  <button type="button" class="btn" id="fDrive" aria-label="وضع القيادة" title="وضع القيادة: السرعة وكاميرات ساهر"><svg class="i" viewBox="0 0 24 24"><path d="M5 17h14v-4l-2-5H7l-2 5z"/><path d="M5 13h14"/><circle cx="8" cy="17" r="1.6"/><circle cx="16" cy="17" r="1.6"/></svg><span>القيادة</span></button>
+</div>
   <h3>نوع الخريطة</h3>
   <div class="tiles">
     <button class="tile" id="tVec"><i class="sw-vec"></i>حديثة</button>
@@ -539,7 +540,7 @@ details summary{cursor:pointer;color:var(--mut);font-weight:700;min-height:40px;
 <script src="js/00-places-runtime.js?v=fd32aa11"></script>
 <script src="js/00-pwa.js?v=4df32f3a"></script>
 <script src="js/00-runtime.js?v=a702a302"></script>
-<script src="js/01-core.js?v=8c363865"></script>
+<script src="js/01-core.js?v=2d63c290"></script>
 <script src="js/02-location.js?v=94f89758"></script>
 <script src="js/03-fuel-route.js?v=5e1eeb8b"></script>
 <script src="js/04-weather.js?v=d2b883f3"></script>
@@ -551,7 +552,7 @@ details summary{cursor:pointer;color:var(--mut);font-weight:700;min-height:40px;
 <script src="js/10-compass-places.js?v=a16d19c2"></script>
 <script src="js/11-group.js?v=a7495ba2"></script>
 <script src="js/12-walkie.js?v=109130e8"></script>
-<script src="js/13-views.js?v=013d1521"></script>
+<script src="js/13-views.js?v=4cc7a18f"></script>
 <script src="js/14-offline-gpx.js?v=c8a1fd8e"></script>
 <script src="js/15-settings-prayer.js?v=ab2ca3f3"></script>
 <script src="js/16-overlays.js?v=be017458"></script>
@@ -1165,7 +1166,7 @@ body.hmOn.hmOpen[data-view="home"] #card .minb.hm,body.hmOn.hmOpen[data-view="ho
 @keyframes hmIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){body.hmOn.hmOpen #card{animation:none!important}}
 </style>
-<script src="js/20-menu.js?v=f2f28abf"></script>
+<script src="js/20-menu.js?v=29b0c1bf"></script>
 <script src="js/21-watch.js?v=4a751e12"></script>
 
 <style>
@@ -1617,7 +1618,7 @@ body.redm::after{content:"";position:fixed;left:0;right:0;top:0;bottom:calc(-1 *
 <script src="js/24-quakes.js?v=02048053"></script>
 <script src="js/25-shops-map.js?v=b7a3820b"></script>
 <script src="js/26-walkie-video.js?v=92675417"></script>
-<script src="js/27-tour.js?v=90385bf9"></script>
+<script src="js/27-tour.js?v=1380b36e"></script>
 <script src="js/28-clear-routes.js?v=3d7d6802"></script>
 <script src="js/29-near-marks.js?v=4e03413e"></script>
 <script src="js/30-map-pick.js?v=36072ac7"></script>
@@ -1625,6 +1626,6 @@ body.redm::after{content:"";position:fixed;left:0;right:0;top:0;bottom:calc(-1 *
 <script src="js/32-places-search.js?v=12a90502"></script>
 <script src="js/33-suggestions.js?v=ce10bc1c"></script>
 <style>@media(min-width:900px){body:not([data-view="home"]) #card .grab,body:not([data-view="home"]) #card .thead{cursor:move}#card.cdrag{transition:none!important;user-select:none;box-shadow:0 24px 60px rgba(8,12,30,.5)!important}}</style>
-<link rel="stylesheet" href="css/07-brand.css?v=ca41ba3d">
+<link rel="stylesheet" href="css/07-brand.css?v=1860267e">
 </body>
 </html>

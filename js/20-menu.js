@@ -32,7 +32,7 @@
   window.hmOpen=setOpen;
   b.addEventListener('click',e=>{
     setOpen(!opened(),true);
-    if(opened()&&e.detail===0)requestAnimationFrame(()=>{if(opened())document.getElementById('hMeasure')?.focus({preventScroll:true})})
+    if(opened()&&e.detail===0)requestAnimationFrame(()=>{if(opened())document.getElementById('hBack')?.focus({preventScroll:true})})
   });
   document.addEventListener('pointerdown',e=>{if(opened()&&!b.contains(e.target)&&!card.contains(e.target))setOpen(false)},true);
   addEventListener('keydown',e=>{if(e.key==='Escape'&&opened()){e.preventDefault();setOpen(false,true)}});

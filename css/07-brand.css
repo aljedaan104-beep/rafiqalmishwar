@@ -226,3 +226,14 @@ button.rf-check,#fSearch button.rf-check{position:relative;flex:none;width:42px;
 
 #fSearch button.rf-check{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;border-radius:12px;font-size:19px;color:#604309!important}
 #fSearch #rfVersion{font:700 12px/14px Arial,sans-serif;letter-spacing:0;font-variant-numeric:tabular-nums;white-space:nowrap}
+
+/* Shared map controls and contextual microphone */
+#lay .map-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:12px}
+#lay .map-actions button{display:flex;align-items:center;justify-content:center;gap:5px;padding:4px;min-height:44px;font-size:13px;background:#fff5d9;color:#172441;border:1px solid #d8b566;border-radius:12px}
+#lay .map-actions .i{width:18px;height:18px;flex:none}
+#fLay[aria-expanded=true]{background:#ffe5a0!important;color:#101b35!important}
+body[data-view=home]:not(.driving):not(.gmode) #dvVoice:not(.on){display:none!important}
+body:has(#dvVoice.vmon):not(.driving) #bMic{background:#fff0ca;border-radius:50%;box-shadow:inset 0 0 0 2px #bd913d}
+body.driving #bMic{display:none!important}
+@media(min-width:900px){#lay{max-height:calc(100dvh - 168px)!important;overflow-y:auto;top:16px!important;bottom:auto!important;transform:none!important}}
+body.hmOpen #lux,body:has(#lay:not([hidden])) #lux{visibility:hidden!important}

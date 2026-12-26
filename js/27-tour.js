@@ -21,7 +21,7 @@ const TSTEPS=[
  {say:'في الشريط أسفل الخريطة يمكنك تخطيط طريقك، وفتح الرحلة الجماعية، أو حفظ الخرائط قبل الطلعة.',pre:()=>setView('home'),to:'#tabs [data-quick="route"]',tap:false,after:900},
  {say:'ومن هذه القائمة تفتح أدوات المشوار ومجموعتك والإعدادات.',to:'#hamb',after:900},
  {say:'في مجموعتي تضيف أصدقاءك مرة واحدة، ثم تدعوهم لأي رحلة بضغطة. وفي الرحلة ترون مواقع بعضكم، وتتحدثون باللاسلكي.',pre:()=>$('hGrp')?.scrollIntoView({block:'center'}),to:'#hGrp'},
- {say:'ووضع القيادة يعرض سرعتك، وينبهك عند كاميرات ساهر. ويستقبل أوامرك بالصوت.',pre:()=>setView('home'),to:'#fDrive',after:1500},
+ {say:'من زر الطبقات افتح أدوات الخريطة، ثم اختر القيادة لعرض سرعتك واستقبال أوامرك بالصوت.',pre:()=>setView('home'),to:'#fLay',after:1500},
  {say:'انتهت الجولة. التطبيق الآن بين يديك. وتجد الجولة في القائمة متى شئت.',pre:()=>{try{if(drv.on)stopDrive()}catch(e){}setView('home');map.setView(TR.save.c,14,{animate:false})}}
 ];
 function trUI(){if($('tourBar'))return;const f=document.createElement('div');f.id='tourF';f.hidden=true;document.body.appendChild(f);

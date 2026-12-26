@@ -74,20 +74,15 @@ const ico=n=>`<svg class="i"><use href="#i-${n}"/></svg>`;
 const environmentNotice=()=>RafiqConfig.profile==='production'?'':'<p class="sub" role="status">'+(RafiqConfig.profile==='staging'?'بيئة اختبار — استخدم بيانات تجريبية':RafiqConfig.profile==='pilot'?'نسخة اختبار على الموقع — الخدمات المشتركة معطّلة مؤقتًا':'نسخة معاينة — الخدمات المشتركة معطّلة')+'</p>';
 const VIEWS={
 home:{html(){
-  const saved=LSj('rafiq.trip',null),nSaved=loadR().length,nav=RafiqNav.quickState(tripNavState());
+  const saved=LSj('rafiq.trip',null),nSaved=loadR().length;
   const btn=(id,icon,label,detail='')=>`<button class="rf-tool" id="${id}" type="button"><span class="rf-tool-icon" aria-hidden="true">${ico(icon)}</span><span><b>${label}</b>${detail?`<small>${detail}</small>`:''}</span></button>`;
   return `<div class="v rf-menu">
     <header class="rf-menu-head"><img src="logo.svg?v=3" alt="" width="36" height="36"><div><h2>رفيق المشوار</h2>${myName()?'<p>أهلاً '+esc(myName())+'</p>':''}</div><button class="ib" id="hMenuClose" aria-label="إغلاق القائمة">${ico('x')}</button></header>
     ${environmentNotice()}
     ${!isStandalone()&&(isIOS||isAndroid||bip)&&!LS.get('rafiq.instx','')?`<div class="hinst"><button id="hInst">📲 <b>أضف التطبيق لشاشتك</b><small>يفتح مثل أي تطبيق</small></button><button class="ib sm" id="hInstX" aria-label="إخفاء">${ico('x')}</button></div>`:''}
     ${saved&&!live.joined&&!live.room?`<div class="rf-resume"><button class="btn" id="hResume">${ico('users')}استئناف «${esc(saved.title||'الرحلة')}»</button><button id="hForget" class="ib${menuArmed('saved')?' rf-confirm':''}" aria-label="${menuArmed('saved')?'تأكيد حذف سجل الرحلة':'احذف سجل الرحلة من جهازي'}">${ico('trash')}</button></div>`:''}
-    <div class="rf-main-actions">
-      <button class="rf-primary" id="hMeasure" type="button"><span aria-hidden="true">${ico('nav')}</span><span><b>${nav.route}</b><small>الطريق والمسافة والوقت</small></span></button>
-      <button class="rf-primary rf-primary-alt" id="hNew" type="button"><span aria-hidden="true">${ico('users')}</span><span><b>${nav.trip}</b><small>${live.joined?'عرض أعضاء الرحلة':'مشاركة الموقع مع الربع'}</small></span></button>
-    </div>
     <section class="rf-group" aria-label="أدوات المشوار">
       <h3>أدوات المشوار</h3><div class="rf-tools">
-        ${btn('hOff','layers','خرائط دون نت','احفظ منطقة قبل الطلعة')}
         ${btn('hBack','shield','الرجوع الآمن',track.on?'مسارك قيد التسجيل':track.pts.length>1?'لديك مسار مسجّل':'تسجيل المسار والرجوع')}
         ${btn('hSaved','save','محفوظاتي',nSaved?nSaved+' مسار محفوظ':'المسارات المحفوظة')}
         ${btn('hGrp','users','مجموعتي','الأصدقاء والدعوات')}
@@ -106,9 +101,6 @@ home:{html(){
  bind(){
   $('hMenuClose').onclick=()=>{if(window.hmOpen)hmOpen(false,true)};
   $('hShare').onclick=shareApp;
-  $('hMeasure').onclick=()=>setView('measure',false);
-  $('hNew').onclick=openTripEntry;
-  $('hOff').onclick=openOfflineFromHome;
   $('hBack').onclick=()=>setView('back',true);
   $('hSaved').onclick=()=>{cleanOpen=false;setView('saved',true)};
   $('hPrayer').onclick=()=>setView('pray',true);
