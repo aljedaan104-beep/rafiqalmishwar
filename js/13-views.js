@@ -86,7 +86,6 @@ home:{html(){
         ${btn('hBack','shield','الرجوع الآمن',track.on?'مسارك قيد التسجيل':track.pts.length>1?'لديك مسار مسجّل':'تسجيل المسار والرجوع')}
         ${btn('hSaved','save','محفوظاتي',nSaved?nSaved+' مسار محفوظ':'المسارات المحفوظة')}
         ${btn('hGrp','users','مجموعتي','الأصدقاء والدعوات')}
-        ${btn('hPrayer','compass','أوقات الصلاة','الصلاة والقبلة')}
         ${btn('hShare','share','شارك التطبيق')}
       </div>
     </section>
@@ -103,7 +102,6 @@ home:{html(){
   $('hShare').onclick=shareApp;
   $('hBack').onclick=()=>setView('back',true);
   $('hSaved').onclick=()=>{cleanOpen=false;setView('saved',true)};
-  $('hPrayer').onclick=()=>setView('pray',true);
   $('hSet').onclick=()=>setView('set',true);
   $('hGrp').onclick=()=>setView('grp',true);
   $('hSugg').onclick=()=>setView('sugg',true);
@@ -221,7 +219,6 @@ set:{html(){const t=themeGet(),bk=+LS.get('rafiq.bkAt','0'),seg=(id,cur,opts)=>`
     ${environmentNotice()}
     <p class="sub">رفيق المشوار · الإصدار <bdi dir="ltr">${esc($('rfVersion').textContent)}</bdi> · ${RafiqConfig.profile==="pilot"?"تجريبي عام":RafiqConfig.profile==="preview"?"معاينة خاصة":"تطبيق الويب"}</p>
     <p class="sub" id="rfReleaseStatus" role="status">${esc(RafiqPWA.status())}</p>
-    <button type="button" class="btn rf-check">↻ فحص إصدار رفيق</button>
     <details><summary class="btn">حالة الخدمات</summary>
       <p class="sub">يتحقق الفحص من الإعدادات دون إرسال موقعك. الخدمة المهيأة تحتاج تجربة فعلية للتأكد من عملها.</p>
       <button id="stServices" type="button" class="btn">فحص الآن</button>
@@ -240,8 +237,7 @@ set:{html(){const t=themeGet(),bk=+LS.get('rafiq.bkAt','0'),seg=(id,cur,opts)=>`
     ${['pilot','production'].includes(RafiqConfig.profile)?'<button class="btn" id="stKeep">استعادة بيانات المجموعة المفقودة من هذا الجهاز</button><p class="sub">نسخة محلية مساعدة؛ لا تستبدل الموجود ولا تغني عن حفظ ملف احتياطي خاص بك.</p>':''}
     <p class="sub ${bk?'':'warnt'}">${bk?'آخر نسخة: '+new Date(bk).toLocaleDateString('ar-SA-u-nu-latn',{day:'numeric',month:'long'}):'ما حفظت نسخة للحين.'}</p>
     <h3 class="sh">🗺️ الخرائط والملفات</h3>
-    <div class="grid2"><button class="btn" id="stOff">${ico('layers')}خرائط بدون نت</button><button class="btn" id="stImp">📥 استيراد GPX / KML / GeoJSON</button></div>
-    <div class="grid2"><button class="btn" id="stPos">↺ رجّع الأزرار مكانها</button><button class="btn ghost danger" id="stClean">${ico('trash')}مسح المحفوظات</button></div>
+    <div class="grid2"><button class="btn" id="stImp">📥 استيراد GPX / KML / GeoJSON</button><button class="btn" id="stPos">↺ رجّع الأزرار مكانها</button></div>
     <h3 class="sh">🔐 الأذونات</h3>
     <div class="plist">
       <div class="prow"><span>📍 الموقع</span><b id="pmLoc" class="pst">…</b><button class="btn sm" data-pm="loc">فعّل</button></div>
@@ -251,7 +247,6 @@ set:{html(){const t=themeGet(),bk=+LS.get('rafiq.bkAt','0'),seg=(id,cur,opts)=>`
     </div>
     <p class="sub">إذا شي «مقفل»: افتح إعدادات الجوال ← المتصفح (أو رفيق) ← واسمح له.</p>
     <h3 class="sh">ℹ️ عن رفيق</h3>
-    <div class="grid2"><button class="btn" id="stSugg">${ico('chat')}اقتراحاتك</button><button class="btn" id="stShare">${ico('share')}شارك التطبيق</button></div>
     <div class="grid2"><a class="btn ghost" href="privacy.html" target="_blank" rel="noopener">🔒 سياسة الخصوصية</a><button class="btn ghost" id="stQs">${ico('chat')}الأسئلة المتبقية اليوم</button></div>
     <a class="btn ghost" href="watch.html" target="_blank" rel="noopener">🕰 الساعة لسطح المكتب (افتحها من الكمبيوتر)</a>
     <a class="cpy" href="https://fadaa4.com/" target="_blank" rel="noopener"><img src="fadaa4-mark.png" alt="شعار شركة الفضاء الرابع"><span>© ${new Date().getFullYear()} رفيق المشوار<b>لشركة الفضاء الرابع</b></span></a>
@@ -261,10 +256,8 @@ set:{html(){const t=themeGet(),bk=+LS.get('rafiq.bkAt','0'),seg=(id,cur,opts)=>`
   $('stHup').onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;drv.hup=b.dataset.v==='1';LS.set('rafiq.hup',drv.hup?'1':'0');hupApply();render()};
   $('stVm').onchange=e=>vmSet(e.target.checked);
   RafiqServices.bind($('stServices'),$('stResults'));
-  $('stBk').onclick=bkSave;$('stRs').onclick=bkRestore;if($('stKeep'))$('stKeep').onclick=restoreKeep;$('stImp').onclick=geoImport;$('stOff').onclick=()=>setView('offline',true);
-  $('stClean').onclick=()=>{cleanOpen=true;setView('saved',true)};
+  $('stBk').onclick=bkSave;$('stRs').onclick=bkRestore;if($('stKeep'))$('stKeep').onclick=restoreKeep;$('stImp').onclick=geoImport;
   $('stPos').onclick=()=>{if(window.resetPos)resetPos();toast('رجّعت الأزرار لمكانها')};
-  $('stSugg').onclick=()=>setView('sugg',true);$('stShare').onclick=shareApp;
   $('stQs').onclick=()=>{let u=0;try{u=(JSON.parse(localStorage.getItem('rafiq.rq')||'{}').n)||0}catch(e){}toast(RQ.max>1000?'ما عليك حد يومي':'باقي لك اليوم '+Math.max(0,RQ.max-u)+' سؤال من '+RQ.max)};
   document.querySelectorAll('[data-pm]').forEach(b=>b.onclick=async()=>{const k=b.dataset.pm;
     if(k==='loc'){startGeo(true);toast('اسمح للموقع إذا طلب')}
@@ -335,9 +328,7 @@ bsl:{html(){const T=BS.t,C=BS.camp,ck=C&&C.chk,m=BS.menu;
    ${campBox}
    <div class="bsGrid">
     <button class="bsTile" data-b="camp"><span>⛺</span>مخيمي</button>
-    <button class="bsTile g" data-b="room"><span>📻</span>غرفة الرحلة</button>
     <button class="bsTile" data-b="car"><span>🚙</span>السيارة</button>
-    <button class="bsTile" data-b="save"><span>📍</span>حفظ مكان</button>
     <button class="bsTile" data-b="paste"><span>📋</span>لصق موقع</button>
     <button class="bsTile" data-b="send"><span>📤</span>أرسل موقعي</button></div>
    ${menu}
