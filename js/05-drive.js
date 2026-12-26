@@ -175,6 +175,7 @@ function resetGuide(){
   cancelGuideRequest(drv.guide);
   clearTimeout(drv.guide?.expiry);
   drv.guide=null;
+  $('dvTurn').hidden=true;
   $('dvGuide').hidden=true;
 }
 
@@ -183,7 +184,7 @@ function guideDrive(p,c,time){
   if(!r?.dur||!r.dist||r.geo.length<2){if(drv.guide)resetGuide();return}
   if(drv.guide?.route!==r){
     resetGuide();
-    drv.guide={route:r,track:RafiqGuide.tracker(r,hav)};
+    drv.guide={route:r,track:RafiqGuide.tracker(r,hav),next:RafiqTurns.nextFor(r)};
   }
   const state=drv.guide,online=navigator.onLine!==false;
   const ready=!!state.started&&online&&!state.pending&&pts.length===2;
@@ -191,17 +192,28 @@ function guideDrive(p,c,time){
   if(!fix)return;
   el.hidden=false;
   clearTimeout(state.expiry);
+  $('dvTurn').hidden=true;
   if(!fix.off||!online)cancelGuideRequest(state);
   if(fix.weak){el.textContent='دقة الموقع منخفضة • التوجيه متوقف مؤقتًا';return}
   state.expiry=setTimeout(()=>{
     if(drv.guide!==state)return;
     cancelGuideRequest(state);
+    $('dvTurn').hidden=true;
     el.textContent='بانتظار تحديث الموقع';
   },Math.max(0,10000-Math.max(0,now-time)));
   if(!fix.off){
     state.started=true;
     el.textContent='متبقي '+fmtD(fix.meters)+' · الوصول تقريبًا '+clock(now+fix.seconds*1000);
-    if(fix.announce)say('اقتربت من وجهتك');
+    const turn=c.accuracy<=25&&state.next(fix.meters,!drv.mute&&!globalThis.speechSynthesis?.speaking);
+    if(turn){
+      $('dvArrow').textContent=turn.arrow;
+      $('dvAction').textContent=turn.label;
+      $('dvStreet').textContent=turn.street;
+      $('dvThen').textContent=turn.then;
+      $('dvDistance').textContent=fmtD(turn.d);
+      $('dvTurn').hidden=false;
+      if(turn.voice)say(turn.voice);
+    }else if(fix.announce&&c.accuracy<=25)say('اقتربت من وجهتك');
     return;
   }
   el.textContent=!state.started?'اقترب من المسار لبدء التوجيه':

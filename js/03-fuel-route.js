@@ -110,16 +110,16 @@ let mname='',mnote=LS.get('rafiq.mnote','');
 const TT_KEY=RafiqConfig.tomtomKey;let trfLayer=null;
 function ttParse(rt){const geo=[];(rt.legs||[]).forEach(l=>(l.points||[]).forEach(q=>geo.push([q.latitude,q.longitude])));if(geo.length<2)return null;
   const sm=rt.summary||{},delay=sm.trafficDelayInSeconds||0,tt=sm.travelTimeInSeconds||0;
-  return{dist:sm.lengthInMeters,dur:tt,delay,free:Math.max(0,tt-delay),geo,secs:(rt.sections||[]).filter(x=>String(x.sectionType).toUpperCase()==='TRAFFIC'),live:true}}
+  return{turns:RafiqTurns.tomtom(rt),dist:sm.lengthInMeters,dur:tt,delay,free:Math.max(0,tt-delay),geo,secs:(rt.sections||[]).filter(x=>String(x.sectionType).toUpperCase()==='TRAFFIC'),live:true}}
 async function ttRoutes(p,signal){if(!TT_KEY)return null;const loc=p.map(x=>x[0].toFixed(6)+','+x[1].toFixed(6)).join(':'),alt=p.length===2?'&maxAlternatives=3':'';
-  const urls=[`https://api.tomtom.com/maps/orbis/routing/calculateRoute/${loc}/json?apiVersion=2&key=${TT_KEY}&traffic=live&sectionType=traffic&travelMode=car${alt}`,
+  const urls=[`https://api.tomtom.com/maps/orbis/routing/calculateRoute/${loc}/json?apiVersion=2&key=${TT_KEY}&traffic=live&sectionType=traffic&travelMode=car&instructionsType=coded${alt}`,
     `https://api.tomtom.com/maps/orbis/routing/calculateRoute/${loc}/json?apiVersion=2&key=${TT_KEY}&traffic=live&sectionType=traffic&travelMode=car`,
-    `https://api.tomtom.com/routing/1/calculateRoute/${loc}/json?key=${TT_KEY}&traffic=true&travelMode=car&sectionType=traffic${alt}`];
+    `https://api.tomtom.com/routing/1/calculateRoute/${loc}/json?key=${TT_KEY}&traffic=true&travelMode=car&sectionType=traffic&instructionsType=coded${alt}`];
   for(const u of urls){if(signal?.aborted)return null;try{const r=await fetch(u,{signal});if(!r.ok)continue;const j=await r.json();const rs=(j.routes||[]).map(ttParse).filter(Boolean);if(rs.length)return rs}catch(e){}}
   return null}
 async function osrmCar(p,signal){try{const c=p.map(x=>x[1].toFixed(6)+','+x[0].toFixed(6)).join(';');
-  const j=await(await fetch(`https://routing.openstreetmap.de/routed-car/route/v1/driving/${c}?overview=full&geometries=geojson${p.length===2?'&alternatives=3':''}`,{signal})).json();
-  if(j.code!=='Ok')return null;return(j.routes||[]).map(r=>({dist:r.distance,dur:r.duration,geo:r.geometry.coordinates.map(x=>[x[1],x[0]]),secs:[],live:false}))}catch(e){return null}}
+  const j=await(await fetch(`https://routing.openstreetmap.de/routed-car/route/v1/driving/${c}?overview=full&steps=true&geometries=geojson${p.length===2?'&alternatives=3':''}`,{signal})).json();
+  if(j.code!=='Ok')return null;return(j.routes||[]).map(r=>({turns:RafiqTurns.osrm(r),dist:r.distance,dur:r.duration,geo:r.geometry.coordinates.map(x=>[x[1],x[0]]),secs:[],live:false}))}catch(e){return null}}
 // أسماء المدن التي يمر بها كل مسار (عبر …)
 const viaCache={};
 async function townAt(ll){if(!TT_KEY)return "";const k=ll[0].toFixed(2)+','+ll[1].toFixed(2);if(k in viaCache)return viaCache[k];
