@@ -135,25 +135,49 @@ $('fSearch').onsubmit=async e=>{e.preventDefault();const turn=++rafiqSearchTurn,
   if(!backup&&await smartAsk(q))return;if(turn!==rafiqSearchTurn)return;
   if(!backup&&!noai&&window.RafiqUnifiedSearch?.search(q))return;
   const R=$('res');R.hidden=false;const reasons={empty:'لم يعثر قوقل على نتائج.',provider:'تعذّر الاتصال بقوقل.',timeout:'انتهت مهلة البحث في قوقل.',auth:'تعذر التحقق من مفتاح قوقل.',setup:'تعذر تهيئة قوقل.',manual:'تم اختيار البحث الاحتياطي.'};const label=reasons[backup]||'';const fallbackNote=backup==='store'?'<p class="rf-backup-note">نتائج بحث رفيق عن المنشآت</p>':backup?'<p class="rf-backup-note">'+label+' نتائج من بحث رفيق الاحتياطي</p>':'';
-  R.innerHTML=fallbackNote+'<p>جاري البحث…</p>';
-  const norm=RafiqProviders.normal,nq=norm(q);
-  const local=namesIdx.filter(x=>nq&&norm(x.n).includes(nq)&&RafiqProviders.valid(x)).slice(0,6).map(x=>({n:x.n,lat:x.lat,lng:x.lng,d:KIND[x.k]+' · قريب'}));
-  const renderRow=(x,i)=>`<button data-i="${i}">${esc(x.n)}<small>${esc(x.d||'')}</small></button>`;
-  if(local.length){
-    R.innerHTML=fallbackNote+local.map(renderRow).join('')+'<p>جارٍ البحث عن نتائج إضافية…</p>';
-    R.querySelectorAll('button').forEach(b=>b.onclick=()=>{const x=local[+b.dataset.i];rafiqSearchTurn++;RafiqProviders.cancel();showFound(x.lat,x.lng,x.n)});
-  }
-  const web=await RafiqProviders.search('osm',{q,c:map.getCenter()});
-  if(turn!==rafiqSearchTurn)return;const all=[...local,...web];
-  R.innerHTML=fallbackNote+(all.length?all.map((x,i)=>`<button data-i="${i}">${esc(x.n)}<small>${esc(x.d||'')}</small></button>`).join(''):'<p>ما لقيت نتائج. جرّب اسم ثاني أو قرّب الخريطة على المنطقة.</p>');
-  R.querySelectorAll('button').forEach(b=>b.onclick=()=>{const x=all[+b.dataset.i];showFound(x.lat,x.lng,x.n)});
-  if(RafiqConfig.profile==='pilot'){
-    const link=document.createElement('a');
-    link.href='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(q);
-    link.target='_blank';link.rel='noopener noreferrer';link.textContent='متابعة البحث في خرائط Google ↗';
-    link.style.cssText='display:block;padding:14px 16px;background:#0f1630;color:#f8d36d;font-weight:700;text-align:center';
-    R.append(link);
-  }};
+  const P=RafiqProviders,c=map.getCenter(),gps=typeof myPos!=='undefined'&&Array.isArray(myPos);
+  const origin=gps?{lat:myPos[0],lng:myPos[1]}:c;
+  const store=backup==='store',tiles=store&&typeof OVT!=='undefined'?P.tiles(c):[];
+  let local=store?[]:namesIdx.map(x=>({...x,d:KIND[x.k]})),web=[],pending=tiles.length?2:1;
+  const current=()=>turn===rafiqSearchTurn&&!R.hidden;
+  const paint=()=>{
+    if(!current())return;
+    const all=P.rank(q,[...local,...web],origin);
+    const row=(x,i)=>{
+      const dist=x.meters<1000?Math.round(x.meters)+' م':(x.meters/1000).toFixed(1)+' كم';
+      const label=[x.partial?'تطابق جزئي، تحقق من الفرع':'',x.d,dist+(gps?' من موقعك':' من مركز الخريطة'),x.remote?'OpenStreetMap':x.shop?'Overture Maps':''].filter(Boolean).join(' · ');
+      return '<button type="button" data-i="'+i+'">'+esc(x.n)+'<small>'+esc(label)+'</small></button>'
+    };
+    R.innerHTML=fallbackNote+all.map(row).join('')+(pending?'<p>جارٍ البحث…</p>':all.length?'':'<p>لم تظهر نتائج. جرّب اسمًا أقصر أو حرّك الخريطة إلى الحي المطلوب.</p>');
+    R.querySelectorAll('button').forEach(b=>b.onclick=()=>{const x=all[+b.dataset.i];rafiqSearchTurn++;P.cancel();showFound(x.lat,x.lng,x.n)});
+    if(!pending&&RafiqConfig.profile==='pilot'){
+      const link=document.createElement('a');
+      link.href='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(q);
+      link.target='_blank';link.rel='noopener noreferrer';link.textContent='متابعة البحث في خرائط Google ↗';
+      link.style.cssText='display:block;padding:14px 16px;background:#0f1630;color:#f8d36d;font-weight:700;text-align:center';
+      R.append(link)
+    }
+  };
+  paint();
+  const jobs=[P.search('osm',{q,c}).then(rows=>{web=rows.map(x=>({...x,remote:true}));pending--;paint()})];
+  if(tiles.length)jobs.push((async()=>{
+    try{
+      const loaded=await OVT.get(tiles);
+      if(!current())return;
+      const matches=[];
+      for(const tile of loaded){
+        if(!current())return;
+        for(const p of tile||[]){
+        if(!Array.isArray(p))continue;
+        const [lat,lng,n,k,category]=p;
+        matches.push({n,lat,lng,d:k==='fuel'?'محطة وقود':OVC[category]||OVKL[k]||'',shop:true})
+      }
+      }
+      local=P.rank(q,matches,origin)
+    }finally{pending--;paint()}
+  })());
+  await Promise.allSettled(jobs);
+};
 $('q').addEventListener('input',()=>{rafiqSearchTurn++;if(!document.body.classList.contains('asking'))$('res').hidden=true;RafiqProviders.cancel();window.RafiqUnifiedSearch?.cancel();if(!$('q').value){$('res').hidden=true;if(document.body.classList.contains('asking')){askLayer.clearLayers();askMode(false)}}});
 function qhDel(q){try{localStorage.setItem(QH,JSON.stringify(qhGet().filter(x=>x!==q)))}catch(e){}}
 function askPanel(){const R=$('res');const h=qhGet(),back=ai.thread.length?'<button type="button" class="qhx" id="qhBack" style="margin-bottom:6px">↩ ارجع لمحادثة رفيق</button>':'';

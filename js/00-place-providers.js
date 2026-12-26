@@ -17,7 +17,38 @@
   }
   return {register,search,cancel}
  }
- const api={normal,valid,create};
+ function key(s){return normal(s).replace(/[٠-٩۰-۹]/g,c=>String(c.charCodeAt(0)%16)).replace(/[^\p{L}\p{N}]+/gu,' ').trim()}
+ function distance(a,b){
+  const r=Math.PI/180;
+  const h=Math.sin((a.lat-b.lat)*r/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin((a.lng-b.lng)*r/2)**2;
+  return 12742000*Math.asin(Math.sqrt(Math.min(1,h)))
+ }
+ function tiles({lat,lng}){
+  const a=Math.floor(lat*10),b=Math.floor(lng*10);
+  const south=a+(lat*10-a<.5?-1:1),west=b+(lng*10-b<.5?-1:1);
+  return [a,south].flatMap(i=>[b,west].map(j=>i+'_'+j))
+ }
+ function rank(q,rows,center,limit=12){
+  const query=key(q),tokens=query.split(' ').filter(Boolean),hits=[];
+  for(const row of rows){
+   if(!valid(row))continue;
+   const name=key(row.n),detail=key(row.d||''),combined=name+' '+detail;
+   const score=!query?0:name===query?5:name.startsWith(query+' ')?4:name.includes(query)?3:
+    tokens.every(t=>name.includes(t))?2:tokens.every(t=>combined.includes(t))?1:0;
+   const partial=!score&&row.shop&&name.length>=3&&tokens.includes(name)&&
+     tokens.some(t=>t.length>=3&&detail.includes(t));
+   if(!score&&!row.remote&&!partial)continue;
+   hits.push({...row,name,partial,score:partial?-1:score,meters:distance(center,row)})
+  }
+  hits.sort((a,b)=>b.score-a.score||a.meters-b.meters);
+  const out=[];
+  for(const x of hits){
+   if(!out.some(y=>y.name===x.name&&distance(x,y)<25))out.push(x);
+   if(out.length>=limit)break
+  }
+  return out
+ }
+ const api={normal,valid,create,rank,tiles,distance};
  if(typeof module==='object'){module.exports=api;return}
  const registry=create();
  registry.register('osm',async({q,c},signal)=>{

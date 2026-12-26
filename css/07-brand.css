@@ -212,3 +212,8 @@ button.rf-check,#fSearch button.rf-check{position:relative;flex:none;width:42px;
 }
 
 .rf-status:empty{display:none}
+
+#res button[data-i]{min-height:48px;white-space:normal;overflow-wrap:anywhere;text-align:start;touch-action:manipulation}
+#res button[data-i] small{display:block;line-height:1.6;margin-top:4px}
+#rfShop{max-height:80dvh;overflow-y:auto;overscroll-behavior:contain}
+@media(max-width:480px){#res:has(button[data-i]){max-height:44dvh;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}}
