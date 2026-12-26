@@ -142,7 +142,7 @@ function startDrive(){if(drv.on)return;use('drive');drv.on=true;drv.warned={};dr
   drvEl().hidden=false;document.body.classList.add('driving');startGeo(true);driveWake();{applyTheme(true)}
   if(myPos){map.setView(myPos,16);needWays(myPos);needCams(myPos)}
   beep('cam');say('تم تشغيل وضع القيادة. بنبهك قبل كاميرات ساهر وعند تجاوز السرعة');$('dvVoice').hidden=false;hupApply();paint()}
-function stopDrive(){drv.guide=null;$('dvGuide').hidden=true;drv.on=false;drvEl().hidden=true;$('dvVoice').hidden=!VM.on;document.body.classList.remove('driving');hupApply();applyTheme(true);try{speechSynthesis.cancel()}catch(e){}
+function stopDrive(){resetGuide();drv.on=false;drvEl().hidden=true;$('dvVoice').hidden=!VM.on;document.body.classList.remove('driving');hupApply();applyTheme(true);try{speechSynthesis.cancel()}catch(e){}
   if(drv.wake){drv.wake.release().catch(()=>{});drv.wake=null}}
 map.on('dragstart',()=>{if(drv.on)drv.follow=Date.now()+10000});
 $('dvEnd').onclick=stopDrive;$('cmpX').onclick=cmpClose;$('dvVoice').onclick=()=>voiceOnce();{const D=$('drive');drv.mini=LS.get('rafiq.dvmini','0')==='1';D.classList.toggle('dvmini',drv.mini);
@@ -165,34 +165,82 @@ $('dvAdd').onclick=()=>{if(!myPos)return toast('ما تحدد موقعك للح�
   const a=myCams();a.push(c);LS.set('rafiq.mycams',JSON.stringify(a));drv.cams.push(c);drv.warned[c.id]=3;drawCams(drv.cams);toast('أضفت الكاميرا، وبنبهك عندها المرة الجاية');paint();shareCam(c)};
 
 
+function cancelGuideRequest(state){
+  if(!state?.pending)return;
+  clearTimeout(state.pending.timer);
+  state.pending.controller.abort();
+  state.pending=null;
+}
+function resetGuide(){
+  cancelGuideRequest(drv.guide);
+  clearTimeout(drv.guide?.expiry);
+  drv.guide=null;
+  $('dvGuide').hidden=true;
+}
+
 function guideDrive(p,c,time){
   const r=mode==='car'&&cur.routes?.[cur.sel||0],el=$('dvGuide');
-  if(!r?.dur||!r.dist||r.geo.length<2){drv.guide=null;el.hidden=true;return}
-  if(drv.guide?.route!==r)drv.guide={route:r,track:RafiqGuide.tracker(r,hav)};
-  const state=drv.guide,fix=state.track(p,c.accuracy,time,Date.now());
+  if(!r?.dur||!r.dist||r.geo.length<2){if(drv.guide)resetGuide();return}
+  if(drv.guide?.route!==r){
+    resetGuide();
+    drv.guide={route:r,track:RafiqGuide.tracker(r,hav)};
+  }
+  const state=drv.guide,online=navigator.onLine!==false;
+  const ready=!!state.started&&online&&!state.pending&&pts.length===2;
+  const now=Date.now(),fix=state.track(p,c.accuracy,time,now,ready);
   if(!fix)return;
   el.hidden=false;
-  state.off=fix.off;state.last=time;
+  clearTimeout(state.expiry);
+  if(!fix.off||!online)cancelGuideRequest(state);
   if(fix.weak){el.textContent='دقة الموقع منخفضة • التوجيه متوقف مؤقتًا';return}
+  state.expiry=setTimeout(()=>{
+    if(drv.guide!==state)return;
+    cancelGuideRequest(state);
+    el.textContent='بانتظار تحديث الموقع';
+  },Math.max(0,10000-Math.max(0,now-time)));
   if(!fix.off){
     state.started=true;
-    el.textContent='متبقي '+fmtD(fix.meters)+' · الوصول تقريبًا '+clock(Date.now()+fix.seconds*1000);
+    el.textContent='متبقي '+fmtD(fix.meters)+' · الوصول تقريبًا '+clock(now+fix.seconds*1000);
     if(fix.announce)say('اقتربت من وجهتك');
     return;
   }
-  el.textContent=state.pending?'جارٍ حساب الطريق':'بعيد عن المسار';
-  if(!state.started||!fix.retry||state.pending||pts.length!==2||navigator.onLine===false)return;
+  el.textContent=!state.started?'اقترب من المسار لبدء التوجيه':
+    pts.length!==2?'خارج المسار • المحطات محفوظة':
+    !online?'خارج المسار • بانتظار الاتصال':
+    state.pending?'جارٍ حساب الطريق':'بعيد عن المسار';
+  if(fix.retry)refreshDriveRoute(state,p,el);
+}
+
+async function refreshDriveRoute(state,p,el){
   const revision=tok,request=[p.slice(),pts[1].slice()];
-  const current=()=>drv.on&&drv.guide===state&&state.off&&Date.now()-state.last<10000&&revision===tok&&mode==='car'&&cur.routes?.[cur.sel||0]===r;
-  state.pending=true;el.textContent='جارٍ حساب الطريق';say('ابتعدت عن المسار، جارٍ حساب طريق جديد');
-  (async()=>{
-    let routes=await ttRoutes(request);
+  const job=state.pending={controller:new AbortController()};
+  const current=()=>drv.on&&drv.guide===state&&state.pending===job&&revision===tok&&
+    mode==='car'&&cur.routes?.[cur.sel||0]===state.route&&pts.length===2&&
+    pts[1].every((v,i)=>v===request[1][i]);
+  job.timer=setTimeout(()=>{
+    if(current())el.textContent='انتهت مهلة الاتصال • احتفظنا بالمسار';
+    if(state.pending===job)cancelGuideRequest(state);
+  },12000);
+  el.textContent='جارٍ حساب الطريق';
+  say('ابتعدت عن المسار، جارٍ حساب طريق جديد');
+  try{
+    let routes=await ttRoutes(request,job.controller.signal);
     if(!current())return;
-    if(!routes?.length)routes=await osrmCar(request);
+    if(!routes?.length)routes=await osrmCar(request,job.controller.signal);
     if(!current())return;
-    if(!routes?.[0]?.dur||!(routes[0].geo?.length>1))throw Error();
+    routes=routes?.filter(r=>Number.isFinite(r?.dist)&&r.dist>0&&Number.isFinite(r.dur)&&r.dur>0&&
+      Array.isArray(r.geo)&&r.geo.length>1&&r.geo.every(a=>Array.isArray(a)&&a.length===2&&
+        a.every(Number.isFinite)&&Math.abs(a[0])<=90&&Math.abs(a[1])<=180));
+    if(!routes?.length)throw Error();
+    clearTimeout(job.timer);
+    state.pending=null;
     pts=request;cur={line:lineLen(pts),routes,sel:0};drv.routeCams=null;
-    drawMarks();S('sLine',fmtD(cur.line));el.textContent='تم تحديث الطريق';
+    drawMarks();S('sLine',fmtD(cur.line));
     await selRoute(0,++tok);
-  })().catch(()=>{if(current())el.textContent='تعذر تحديث الطريق'}).finally(()=>{state.pending=false});
+  }catch{
+    if(current())el.textContent='تعذر تحديث الطريق • احتفظنا بالمسار';
+  }finally{
+    clearTimeout(job.timer);
+    if(state.pending===job)state.pending=null;
+  }
 }

@@ -149,6 +149,7 @@ function icon(i,n){const c=i===0?'s':i===n-1?'e':'m',l=i===0?'أ':i===n-1&&n>1?'
 function drawMarks(){marks.forEach(m=>map.removeLayer(m));marks=pts.map((p,i)=>{const m=L.marker(p,{icon:icon(i,pts.length),draggable:true}).addTo(map);m.on('dragend',e=>{const ll=e.target.getLatLng();pts[i]=[ll.lat,ll.lng];update();if(i===0)revName('a',pts[0]);else if(i===pts.length-1)revName('b',pts[i])});m.on('click',()=>{pts.splice(i,1);update();toast('حذفت النقطة')});return m})}
 const S=(id,h)=>{const e=$(id);if(e)e.innerHTML=h};
 async function update(){
+  if(drv.guide)resetGuide();
   drawMarks();{const mh=document.querySelector('.mhero');if(mh)mh.classList.toggle('empty0',pts.length<2);const mv=document.querySelector('.v.meas');if(mv)mv.classList.toggle('np',pts.length<2)}{const k=pts.length?wxKey(pts[0]):'';if(k!==update.wk){update.wk=k;paintWx()}}S('sPts',pts.length);{const fa=$('fromIn'),fb=$('toIn');if(fa&&document.activeElement!==fa)fa.value=endName('a');if(fb&&document.activeElement!==fb)fb.value=endName('b')}
   S('hint',pts.length===0?'اضغط على الخريطة لنقطة البداية':pts.length===1?'الحين اضغط نقطة الوصول':'اسحب النقطة أو اضغطها لحذفها');
   if(poly){map.removeLayer(poly);poly=null}

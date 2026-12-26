@@ -55,7 +55,7 @@ const RafiqGuide=(()=>{
     for(let i=1;i<g.length;i++)lengths.push(lengths[i-1]+distance(g[i-1],g[i]));
     const total=lengths.at(-1);
     let last=-Infinity,count=0,since=0,cool=0,near=false;
-    return (p,accuracy,t,now)=>{
+    return (p,accuracy,t,now,canRetry=true)=>{
       if(!valid(p)||!(accuracy>0&&accuracy<=40)||!Number.isFinite(t)||Math.abs(now-t)>10000){
         count=0;return {weak:true}
       }
@@ -73,7 +73,7 @@ const RafiqGuide=(()=>{
       const off=Math.sqrt(best)*111200>Math.max(55,accuracy*2);
       if(!off)count=0;
       else if(++count===1)since=t;
-      const retry=count>=3&&t-since>=6000&&t>=cool;
+      const retry=canRetry&&count>=3&&t-since>=6000&&t>=cool;
       if(retry)cool=t+60000;
       const fraction=Math.max(0,1-along/(total||1)),meters=r.dist*fraction;
       const announce=!off&&!near&&meters<150&&distance(p,g.at(-1))<170;

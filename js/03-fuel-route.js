@@ -45,7 +45,7 @@ async function fuStations(){const g=routeGeo();if(!g||g.length<2)return;fu.busy=
 // اختيار طريق من الخريطة: يحدده ويفتح تفاصيله في اللوحة
 function pickRoute(j){if(j!==cur.sel)selRoute(j,tok);const r=cur.routes[j];toast('اخترت المسار '+(j+1)+' · '+fmtT(rStats(r).dur)+' · '+fmtD(r.dist));
   setTimeout(()=>{const el=document.querySelector('#rtList .rc[data-i="'+j+'"]');if(el)el.scrollIntoView({behavior:'smooth',block:'nearest'})},80)}
-async function selRoute(i,my){const r=cur.routes[i];if(!r)return;cur.sel=i;cur.dist=r.dist;cur.dur=r.dur;cur.trf=r.live?r:null;cur.trfBusy=false;saveDraft();setTimeout(fuPaint,0);
+async function selRoute(i,my){const r=cur.routes[i];if(!r)return;if(drv.guide&&drv.guide.route!==r)resetGuide();cur.sel=i;cur.dist=r.dist;cur.dur=r.dur;cur.trf=r.live?r:null;cur.trfBusy=false;saveDraft();setTimeout(fuPaint,0);
   if(poly){map.removeLayer(poly);poly=null}altLayer.clearLayers();
   // الطرق البديلة: خط رمادي، ومنطقة لمس عريضة حوله، ورقم ووقت على كل طريق، وأي ضغطة تختاره وتعرض تفاصيله
   const pick=j=>ev=>{L.DomEvent.stopPropagation(ev);pickRoute(j)};
@@ -111,14 +111,14 @@ const TT_KEY=RafiqConfig.tomtomKey;let trfLayer=null;
 function ttParse(rt){const geo=[];(rt.legs||[]).forEach(l=>(l.points||[]).forEach(q=>geo.push([q.latitude,q.longitude])));if(geo.length<2)return null;
   const sm=rt.summary||{},delay=sm.trafficDelayInSeconds||0,tt=sm.travelTimeInSeconds||0;
   return{dist:sm.lengthInMeters,dur:tt,delay,free:Math.max(0,tt-delay),geo,secs:(rt.sections||[]).filter(x=>String(x.sectionType).toUpperCase()==='TRAFFIC'),live:true}}
-async function ttRoutes(p){if(!TT_KEY)return null;const loc=p.map(x=>x[0].toFixed(6)+','+x[1].toFixed(6)).join(':'),alt=p.length===2?'&maxAlternatives=3':'';
+async function ttRoutes(p,signal){if(!TT_KEY)return null;const loc=p.map(x=>x[0].toFixed(6)+','+x[1].toFixed(6)).join(':'),alt=p.length===2?'&maxAlternatives=3':'';
   const urls=[`https://api.tomtom.com/maps/orbis/routing/calculateRoute/${loc}/json?apiVersion=2&key=${TT_KEY}&traffic=live&sectionType=traffic&travelMode=car${alt}`,
     `https://api.tomtom.com/maps/orbis/routing/calculateRoute/${loc}/json?apiVersion=2&key=${TT_KEY}&traffic=live&sectionType=traffic&travelMode=car`,
     `https://api.tomtom.com/routing/1/calculateRoute/${loc}/json?key=${TT_KEY}&traffic=true&travelMode=car&sectionType=traffic${alt}`];
-  for(const u of urls){try{const r=await fetch(u);if(!r.ok)continue;const j=await r.json();const rs=(j.routes||[]).map(ttParse).filter(Boolean);if(rs.length)return rs}catch(e){}}
+  for(const u of urls){if(signal?.aborted)return null;try{const r=await fetch(u,{signal});if(!r.ok)continue;const j=await r.json();const rs=(j.routes||[]).map(ttParse).filter(Boolean);if(rs.length)return rs}catch(e){}}
   return null}
-async function osrmCar(p){try{const c=p.map(x=>x[1].toFixed(6)+','+x[0].toFixed(6)).join(';');
-  const j=await(await fetch(`https://routing.openstreetmap.de/routed-car/route/v1/driving/${c}?overview=full&geometries=geojson${p.length===2?'&alternatives=3':''}`)).json();
+async function osrmCar(p,signal){try{const c=p.map(x=>x[1].toFixed(6)+','+x[0].toFixed(6)).join(';');
+  const j=await(await fetch(`https://routing.openstreetmap.de/routed-car/route/v1/driving/${c}?overview=full&geometries=geojson${p.length===2?'&alternatives=3':''}`,{signal})).json();
   if(j.code!=='Ok')return null;return(j.routes||[]).map(r=>({dist:r.distance,dur:r.duration,geo:r.geometry.coordinates.map(x=>[x[1],x[0]]),secs:[],live:false}))}catch(e){return null}}
 // أسماء المدن التي يمر بها كل مسار (عبر …)
 const viaCache={};
