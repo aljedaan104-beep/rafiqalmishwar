@@ -41,8 +41,20 @@ function dirFill(box,lat,lng,name){const my=++dirTok;measHide(true);box.innerHTM
     const g=document.createElement('button');g.className='btn drvgo';g.textContent='ابدأ المسار';g.onclick=go;box.appendChild(g);
     paint();const Rb=$('res').getBoundingClientRect(),top=$('res').hidden?80:Rb.bottom+16;map.fitBounds(L.latLngBounds(rs.flatMap(r=>r.geo)),{paddingTopLeft:[30,wide()?80:top],paddingBottomRight:[wide()?innerWidth-Rb.left+20:30,40],maxZoom:15})})}
 function placeSheet(lat,lng,name){const R=$('res');window.unMin&&unMin(R);R.hidden=false;window.__cmpPlace=[lat,lng,name];
-  R.innerHTML=`<div class="ans"><div class="ansh"><b>📍 ${esc(name)}</b><button class="ib sm" id="ansX" aria-label="إغلاق">${ico('x')}</button></div><div class="pdir" id="pDir"></div><button class="btn cmpgo" id="pCmp" type="button">🧭 بوصلة لهذا المكان</button></div>`;askMode(true);$('pCmp').onclick=()=>{$('ansX').click();cmpOpen([lat,lng],name)};
+  R.innerHTML=`<div class="ans"><div class="ansh"><b>📍 ${esc(name)}</b><button class="ib sm" id="ansX" aria-label="إغلاق">${ico('x')}</button></div><div class="pdir" id="pDir"></div><button type="button" class="btn" id="rfEntrance">تحديد المدخل يدوياً</button><button class="btn cmpgo" id="pCmp" type="button">🧭 بوصلة لهذا المكان</button></div>`;askMode(true);$('pCmp').onclick=()=>{$('ansX').click();cmpOpen([lat,lng],name)};
   $('ansX').onclick=()=>{dirTok++;measHide(false);R.hidden=true;askLayer.clearLayers();askMode(false);if(findMark){map.removeLayer(findMark);findMark=null}};
+  $('rfEntrance').onclick=()=>{
+    $('ansX').click();map.setView([lat,lng],Math.max(18,map.getZoom()));
+    const marker=findMark=L.marker([lat,lng],{draggable:true,icon:L.divIcon({className:'rf-door',html:'<span>＋</span>',iconSize:[44,44],iconAnchor:[22,22]})}).addTo(map);
+    const box=document.createElement('div');box.className='rf-confirm-door';box.textContent='اسحب العلامة إلى المدخل';
+    function finish(ok){if(findMark!==marker)return;const ll=marker.getLatLng();map.removeLayer(marker);findMark=null;showFound(ok?ll.lat:lat,ok?ll.lng:lng,name)}
+    for(const [label,ok] of [['اعتماد المدخل',true],['إلغاء',false]]){const button=document.createElement('button');button.type='button';button.textContent=label;button.onclick=()=>finish(ok);box.append(button)}
+    const dismiss=()=>{if(findMark===marker){findMark=null;map.removeLayer(marker)}};
+    const obs=new MutationObserver(()=>{if(document.body.dataset.view!=='home'||drv.on)dismiss()});
+    obs.observe(document.body,{attributes:true,attributeFilter:['data-view','class']});
+    $('q').addEventListener('focus',dismiss);marker.once('remove',()=>{box.remove();obs.disconnect();$('q').removeEventListener('focus',dismiss)});
+    document.body.append(box);
+  };
   $('q').blur();card.classList.remove('open');dirFill($('pDir'),lat,lng,name)}
 // ================= البحث الذكي: يفهم السؤال ويجاوب =================
 const nrm=s=>String(s).replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/[؟?!،,.]/g,' ').replace(/\s+/g,' ').trim();

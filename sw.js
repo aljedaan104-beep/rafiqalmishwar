@@ -78,3 +78,15 @@ self.addEventListener('notificationclick',e=>{e.notification.close();let u=(e.no
   try{const x=new URL(u,self.location.origin);if(x.origin!==self.location.origin)u='./';else{x.searchParams.set('n',Date.now());u=x.href}}catch(_){u='./'}
   e.waitUntil(self.clients.matchAll({type:'window',includeUncontrolled:true}).then(cs=>{const c=cs.find(c=>new URL(c.url).origin===self.location.origin);
     if(c&&c.navigate)return c.navigate(u).then(w=>(w||c).focus()).catch(()=>self.clients.openWindow(u));return self.clients.openWindow(u)}))});
+
+// Only the requesting window may activate a waiting release.
+self.addEventListener('message',event=>{
+  if(event.data?.type!=='RAFIQ_APPLY' || !event.source?.id)return;
+  event.waitUntil((async()=>{
+    const windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});
+    if(windows.length!==1||windows[0].id!==event.source.id){
+      event.source.postMessage({type:'RAFIQ_OTHER_WINDOWS'});return;
+    }
+    await self.skipWaiting();
+  })());
+});

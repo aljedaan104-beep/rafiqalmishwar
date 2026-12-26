@@ -176,3 +176,8 @@ body.gmode #mapStatus {display:none}
 .leaflet-tooltip.rp-place-tooltip,.leaflet-tooltip.rp-destination-tooltip{
   border:2px solid #17213c;background:#fff;color:#17213c;font-size:12px;font-weight:700;box-shadow:0 2px 8px #0006}
 .leaflet-tooltip.rp-destination-tooltip{border-color:#b96b06;background:#fff4d0;font-size:13px}
+.rf-door span{display:grid;place-items:center;height:44px;border-radius:50%;background:#0f1630;color:#ffd980;border:3px solid white;font:700 26px sans-serif;box-shadow:0 1px 9px #0008}
+.rf-confirm-door{position:fixed;top:calc(78px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:1500;background:#0f1630;color:white;display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;padding:10px;border-radius:15px;width:min(430px,92vw);font-size:14px}
+.rf-confirm-door button{background:#f8d36d;color:#0f1630;min-height:44px;padding:8px;border-radius:10px;font:inherit}
+.rf-update{position:fixed;z-index:1151;bottom:calc(var(--ch,0px) + 16px);left:50%;transform:translateX(-50%);background:#0f1630;color:#f8d36d;border:1px solid #f8d36d;border-radius:24px;padding:10px 18px;min-height:44px;font:inherit}
+body:not([data-view="home"]) .rf-update,body.driving .rf-update,body.asking .rf-update,body:has(.rf-confirm-door) .rf-update{display:none}
