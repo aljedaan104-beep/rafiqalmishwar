@@ -8,10 +8,10 @@
   function titleOf(el){if(el.id==='card'){const t=el.querySelector('.ttl2');return(t&&t.textContent.trim())||VT[document.body.dataset.view]||'النافذة'}
     if(el.id==='res'){const t=el.querySelector('.ansh b');return t?t.textContent.trim():'النتائج'}
     const h=el.querySelector('h3');return h?h.textContent.trim():'النافذة'}
-  function minimize(el){el.classList.add('mzd');if(el.id==='res'&&typeof askMode==='function')askMode(false);const t=titleOf(el);let p=pills.get(el);
+  function minimize(el){el.classList.add('mzd');el.style.setProperty('display','none','important');if(el.id==='res'&&typeof askMode==='function')askMode(false);const t=titleOf(el);let p=pills.get(el);
     if(!p){p=document.createElement('button');p.type='button';p.className='mzpill';p.onclick=()=>restore(el);pills.set(el,p);dock.appendChild(p)}
     p.innerHTML=UP+'<span></span>';p.querySelector('span').textContent=t;p.setAttribute('aria-label','رجّع '+t);document.body.classList.add('hasmin')}
-  function restore(el){const was=el.classList.contains('mzd');el.classList.remove('mzd');if(was&&el.id==='res'&&!el.hidden&&typeof askMode==='function')askMode(true);const p=pills.get(el);if(p){p.remove();pills.delete(el)}if(!pills.size)document.body.classList.remove('hasmin')}
+  function restore(el){const was=el.classList.contains('mzd')||!!pills.get(el);el.classList.remove('mzd');el.style.removeProperty('display');if(was&&el.id==='res'&&!el.hidden&&typeof askMode==='function')askMode(true);const p=pills.get(el);if(p){p.remove();pills.delete(el)}if(!pills.size)document.body.classList.remove('hasmin')}
   window.unMin=restore;window.minEl=minimize;
   function btn(el){const b=document.createElement('button');b.type='button';b.className='ib minb';b.setAttribute('aria-label','تصغير');b.title='تصغير';b.innerHTML=SVG;
     b.onclick=e=>{e.preventDefault();e.stopPropagation();minimize(el)};return b}
@@ -32,7 +32,7 @@
   let lastView=document.body.dataset.view;
   const mo=new MutationObserver(()=>{const v=document.body.dataset.view;
     if(v!==lastView){lastView=v;const c=document.getElementById('card');if(c)restore(c)}
-    els.forEach(el=>{if(el.hidden&&pills.has(el))restore(el);ensure(el);if(pills.has(el)){const sp=pills.get(el).querySelector('span');if(sp)sp.textContent=titleOf(el)}})});
+    els.forEach(el=>{if(el.hidden&&pills.has(el))restore(el);if(pills.has(el)&&!el.classList.contains('mzd'))el.classList.add('mzd');ensure(el);if(pills.has(el)){const sp=pills.get(el).querySelector('span');if(sp)sp.textContent=titleOf(el)}})});
   els.forEach(el=>mo.observe(el,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden']}));
   mo.observe(document.body,{attributes:true,attributeFilter:['data-view']});
   els.forEach(ensure);
