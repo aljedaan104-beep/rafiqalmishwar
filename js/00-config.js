@@ -9,7 +9,7 @@ const RafiqConfig=(()=>{
   const brokers=Object.freeze(enabled?[...d.brokers]:[]);
   function workerFetch(path,options={}){
     // Never concatenate an unset base; never follow redirects to another service.
-    if(!workerUrl||typeof path!=='string'||! /^(?:|\/usage|\/feedback|\/gis|\/places\?[^#]*|\/push|\/vapid)$/.test(path))
+    if(!workerUrl||typeof path!=='string'||! /^(?:|\/status|\/usage|\/feedback|\/gis|\/places\?[^#]*|\/push|\/vapid)$/.test(path))
       return Promise.reject(new Error('worker_unavailable'));
     return fetch(workerUrl+path,{...options,redirect:'error'});
   }
