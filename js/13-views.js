@@ -781,6 +781,18 @@ function render(){
   document.body.dataset.view=view;card.setAttribute('aria-label',view==='home'?'قائمة أدوات المشوار':'لوحة المشوار');
   const w=$('mWx');if(w){if(w.innerHTML!==wxMini)w.innerHTML=wxMini;w.hidden=!wxMini}
   cv.innerHTML=V.html();V.bind&&V.bind();
+  const head=cv.querySelector?.('.thead,.rf-menu-head');
+  const weather=head?.querySelector('#wxRef');
+  if(weather){
+    weather.classList.add('rf-check');
+    weather.setAttribute('aria-label','تحديث الأجواء والتحقق من تحديث رفيق');
+  }else{
+    const refresh=document.createElement('button');
+    refresh.type='button';refresh.className='ib rf-check';refresh.textContent='↻';
+    refresh.title='التحقق من تحديث رفيق';refresh.setAttribute('aria-label',refresh.title);
+    if(head)head.insertBefore(refresh,head.querySelector(':scope > button'));
+    else (cv.querySelector('.ttl,.v')||cv).prepend(refresh);
+  }
   if(menuRefresh){card.scrollTop=scroll;const b=focused&&$(focused);if(b?.isConnected)b.focus({preventScroll:true})}
   try{tabPaint();ruSync()}catch(_){}
 }

@@ -193,3 +193,22 @@ body:not([data-view="home"]) .rf-update,body.driving .rf-update,body.asking .rf-
 #rfShopForm #rfShopClose{width:44px;background:#eef1f7;font-size:21px}
 #rfShopName{width:100%;min-width:0;border:1px solid #8994ac;background:white;font-size:16px}
 @media(max-width:400px){#fSearch #q{padding-inline:4px;font-size:16px}}
+
+.rf-menu .rf-menu-head{grid-template-columns:36px minmax(0,1fr) 44px 44px}
+#rfShopTitle{flex:1}
+#rfShopForm .rf-check{margin-inline:6px}
+button.rf-check,#fSearch button.rf-check{position:relative;flex:none;width:42px;height:42px;padding:0;font-size:22px;line-height:1;cursor:pointer}
+#fSearch button.rf-check{color:#85611b!important;background:#fff4d5!important;border-radius:50%}
+.rf-ready button.rf-check::after{content:"";position:absolute;top:2px;right:2px;width:9px;height:9px;background:#138657;border:2px solid white;border-radius:50%}
+.rf-checking button.rf-check{outline:2px solid #d6a52b}
+#cv .ttl>.rf-check{margin-inline-end:8px;vertical-align:middle}
+@media(max-width:390px){
+ #fSearch{gap:0;padding-inline:3px}
+ #fSearch button,#fSearch button.rf-check,#fSearch #rfStore,#fSearch #bMic{width:38px;flex:none}
+ #fSearch .brand{width:34px;height:34px}
+ #fSearch #q{padding-inline:3px}
+ #cv .thead{gap:4px}
+ #cv .thead .ttl2{min-width:0;overflow-wrap:anywhere}
+}
+
+.rf-status:empty{display:none}

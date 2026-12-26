@@ -224,7 +224,7 @@ function shhPaint(){const b=$('sndBar');if(!b)return;let on=false;try{on=speechS
   const dialog=$('rfShop'),field=$('rfShopName'),form=$('fSearch');
   $('rfStore').onclick=()=>{
     field.value=$('q').value.trim();
-    dialog.showModal();
+    dialog.querySelector('.rf-status').textContent='';dialog.showModal();
     field.select();
   };
   $('rfShopClose').onclick=()=>dialog.close();
