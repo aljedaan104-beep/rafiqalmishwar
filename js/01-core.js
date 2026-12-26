@@ -193,7 +193,7 @@ function showBase(b){
 $('mapRetry').onclick=()=>{const kind=mapStatusKind;if(kind!=='gen'&&kind!=='topo')return;const old=bases[kind]();replaceRaster(kind,old.rafiqProvider)};
 const BASE_MAXZ={vec:20,topo:17,ter:15,gen:19,sat:19,goo:21,hud:20};
 async function useHudhud(key){if(!RafiqConfig.manualMapKeys)return toast('هدهد غير متاح في بيئة المعاينة');toast('جاري تحميل خريطة هدهد…');
-  const url=`https://b.hudhud.sa/v1/maps/styles?variant=${matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}&lang=ar&api_key=${encodeURIComponent(key)}`;
+  const url=`https://b.hudhud.sa/v1/maps/styles?variant=${typeof themeNight==='function'&&themeNight()?'dark':'light'}&lang=ar&api_key=${encodeURIComponent(key)}`;
   try{const r=await fetch(url);if(!r.ok)throw new Error(r.status===401||r.status===403?'key':'net');
     await glLibs();
     vector.cancel();if(hudLayer)map.removeLayer(hudLayer);hudLayer=RafiqMapRuntime.guardGL(L.maplibreGL({style:url,attribution:'&copy; خرائط هدهد'}));hudLayer.addTo(map);

@@ -64,7 +64,7 @@ const RafiqData=(()=>{
   // Only portable user content and bounded, typed preferences are accepted.
   // Credentials, identity, active rooms, provider caches, feedback and pending queues are never portable.
   const bool=['autotrk','hup','dvmini','dvcard','luxm','talert','qkal','mute'];
-  const options={theme:['auto','day','night','red'],night:['on','off'],base:['vec','gen','topo','sat','ter','goo'],gtype:['roadmap','satellite','terrain'],fuel:['91','95'],fhow:['km','g'],vmode:['on','off'],wxt:['now','days','wind','rain'],brt:['now','fy','fq','tools'],plTab:['near','mine'],llFmt:['dd','ddm','dms']};
+  const options={theme:['auto','day','night','red','solar'],night:['on','off'],base:['vec','gen','topo','sat','ter','goo'],gtype:['roadmap','satellite','terrain'],fuel:['91','95'],fhow:['km','g'],vmode:['on','off'],wxt:['now','days','wind','rain'],brt:['now','fy','fq','tools'],plTab:['near','mine'],llFmt:['dd','ddm','dms']};
   const numbers={cons:[1,50],frange:[0,2000],fgauge:[0,1],ftank:[20,250],luxs:[72,520],deskHead:[0,359.999],vol:[0,1]};
   const numericText=(v,min,max)=>str(v,30)&&v.trim()!==''&&num(Number(v),min,max);
   const savedRoute=r=>record(r)&&id(r.id)&&str(r.name,100)&&list(r.pts,6000,p=>!!ll(p))&&r.pts.length>=2&&num(r.dist,0,1e12)&&str(r.date,80)&&

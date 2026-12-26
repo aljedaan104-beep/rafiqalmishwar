@@ -1,5 +1,5 @@
 // رفيق المشوار: الألوان والمظهر، النسخة الاحتياطية، الاستيراد، الأذونات، الصلاة، المنبهات، الشريط تحت
-// ===== ألوان الخريطة بطابع «ليل البر»: رملي هادي بالنهار، وكحلي الشعار بعد الغروب =====
+// ===== ألوان الخريطة بطابع «ليل البر»: رملي هادي بالنهار، وكحلي الشعار عند اختيار الوضع الليلي =====
 let palNight=null;
 function mapDark(){return document.body.classList.contains('drvnight')}
 function mapPal(force){const g=typeof vec!=='undefined'&&vec.gl;if(!g)return;let m;try{m=g.getMaplibreMap()}catch(e){return}if(!m||!m.isStyleLoaded())return;
@@ -17,10 +17,12 @@ function mapPal(force){const g=typeof vec!=='undefined'&&vec.gl;if(!g)return;let
 setInterval(()=>mapPal(),600000);
 function setNight(on){drv.night=on;document.body.classList.toggle('drvnight',!!on);setTimeout(()=>mapPal(),50);const b=$('dvNight');if(b)b.textContent=on?'☀️ نهاري':'🌙 ليلي'}
 
-// ===== المظهر: تلقائي (يتبع الشروق والغروب) أو نهاري أو ليلي أو أحمر (يحافظ على نظرك بالليل في البر) =====
+// ===== المظهر: نهاري افتراضي أو حسب الشمس أو ليلي أو أحمر (يحافظ على نظرك بالليل في البر) =====
 if(!LS.get('rafiq.theme','')&&LS.get('rafiq.night','')==='on')LS.set('rafiq.theme','night');
-function themeGet(){const t=LS.get('rafiq.theme','auto');return['auto','day','night','red'].includes(t)?t:'auto'}
-function themeNight(){const t=themeGet();if(t==='day')return false;if(t!=='auto')return true;const p=myPos||[24.71,46.67];try{return isDark(p,Date.now())}catch(e){return false}}
+function themeGet(){const t=LS.get('rafiq.theme','day');
+  // The previous automatic setting now defaults to daylight. Solar switching is opt-in.
+  return ['solar','night','red'].includes(t)?t:'day'}
+function themeNight(){const t=themeGet();if(t==='day')return false;if(t!=='solar')return true;const p=myPos||[24.71,46.67];try{return isDark(p,Date.now())}catch(e){return false}}
 function applyTheme(force){const n=themeNight();if(force||n!==!!drv.night)setNight(n);document.body.classList.toggle('redm',themeGet()==='red')}
 function themeSet(t){LS.set('rafiq.theme',t);applyTheme(true);if(view==='set')render()}
 setInterval(()=>applyTheme(),120000);setTimeout(()=>applyTheme(true),1500);
