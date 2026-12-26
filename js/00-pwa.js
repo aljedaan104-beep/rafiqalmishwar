@@ -39,30 +39,65 @@ const RafiqPWA=(()=>{
     }
     try{if(typeof toast==='function')toast('تحديث جاهز. بعد إنهاء مشوارك، اقفل كل صفحات رفيق وافتحه من جديد.',7000)}catch(_){}
   }
-  function feedback(message){
+  let lastResult='',busy=null,manualTask=null;
+  const localVersion=()=>document.getElementById?.('rfVersion')?.textContent?.trim()||'';
+  const status=()=>lastResult||'لم تفحص الإصدار في هذه الجلسة';
+  function feedback(message,record=false){
+    const settings=document.querySelector?.('#rfReleaseStatus');
+    if(record){
+      lastResult='آخر فحص · '+message;
+      if(settings)settings.textContent=lastResult;
+    }
     const box=document.querySelector?.('#rfShop[open] .rf-status');
     if(box)box.textContent=message;
-    else toast(message);
+    else if(!settings||!record)toast(message,record?8500:3000);
   }
-  let busy=null;
+  async function publishedVersion(){
+    if(!localVersion()||typeof fetch!=='function')return '';
+    const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),5500);
+    try{
+      // Read only the generated JSON payload. Never run downloaded scripts.
+      const response=await fetch('./app-release.js?check='+Date.now(),{
+        cache:'no-store',credentials:'omit',redirect:'error',signal:abort.signal
+      });
+      if(!response.ok)return '';
+      const match=(await response.text()).match(/const RAFIQ_RELEASE\s*=\s*(\{[\s\S]*\});\s*$/);
+      if(!match)return '';
+      const {version,id}=JSON.parse(match[1]);
+      return typeof version==='string'&&/^\d{1,4}\.\d{1,4}$/.test(version)&&/^[a-f0-9]{24}$/.test(id)?version:'';
+    }catch{return ''}
+    finally{clearTimeout(timer)}
+  }
+  function report(remote,ok){
+    const local=localVersion();
+    const prefix=local?'المفتوح '+local+' · '+(remote?'المنشور '+remote:'تعذر التحقق من الإصدار المنشور')+' · ':'';
+    const detail=installed?'التحديث مثبت. اختر فتح الإصدار الجديد':
+      reg?.installing?'جارٍ تنزيل ملفات رفيق…':reg?.waiting?
+      'التحديث جاهز. ارجع للخريطة وأغلق البحث ثم اضغط تحديث رفيق الآن':
+      !ok?'تعذر فحص التحديثات. حاول مرة أخرى':
+      !remote?(local?'أعد الفحص بعد قليل':'لم يظهر تحديث جديد'):remote===local?'رقم الإصدار مطابق':'الإصداران مختلفان. أعد الفحص بعد قليل';
+    feedback(prefix+detail,true);
+  }
   function check(manual=false){
-    if(installed){if(manual)feedback('التحديث مثبت. اختر فتح الإصدار الجديد');return}
-    if(!reg||!navigator.onLine){
-      if(manual)feedback(!navigator.onLine?'تحقق من اتصال الإنترنت':'تعذر بدء خدمة التحديث. أعد المحاولة بعد قليل');
+    if(manual&&manualTask)return manualTask;
+    if(!navigator.onLine){
+      if(manual)feedback((localVersion()?'المفتوح '+localVersion()+' · ':'')+'تعذر التحقق من المنشور. تحقق من اتصال الإنترنت',true);
       return;
     }
-    if(busy){if(manual)feedback('جارٍ فحص التحديثات…');return busy}
-    if(!manual&&Date.now()-lastCheck<5*60e3)return;
-    lastCheck=Date.now();
-    if(manual)feedback('جارٍ فحص التحديثات…');
+    if(!busy&&reg&&!installed){
+      if(!manual&&Date.now()-lastCheck<5*60e3)return;
+      lastCheck=Date.now();
+      busy=Promise.resolve().then(()=>reg.update()).then(()=>{tell();return true})
+        .catch(()=>{lastCheck=0;return false}).finally(()=>{busy=null});
+    }
+    if(!manual)return busy;
+    const settings=document.querySelector?.('#rfReleaseStatus');
+    if(settings)settings.textContent='جارٍ فحص التحديثات…';
+    else feedback('جارٍ فحص التحديثات…');
     document.body?.classList?.add?.('rf-checking');
-    busy=Promise.resolve().then(()=>reg.update()).then(()=>{
-      tell();
-      if(manual)feedback(reg.installing?'جارٍ تنزيل ملفات رفيق…':reg.waiting?
-        'التحديث جاهز. ارجع للخريطة وأغلق البحث ثم اضغط تحديث رفيق الآن':'لم يظهر تحديث جديد');
-    }).catch(()=>{lastCheck=0;if(manual)feedback('تعذر فحص التحديثات. حاول مرة أخرى')})
-    .finally(()=>{busy=null;document.body?.classList?.remove?.('rf-checking')});
-    return busy;
+    manualTask=Promise.all([publishedVersion(),busy||false]).then(([version,ok])=>report(version,ok))
+      .finally(()=>{manualTask=null;document.body?.classList?.remove?.('rf-checking')});
+    return manualTask;
   }
   document.addEventListener('click',e=>{
     if(e.target.closest?.('button.rf-check'))check(true);
@@ -86,7 +121,7 @@ const RafiqPWA=(()=>{
       });
       reg.addEventListener('updatefound',()=>{
         const installing=reg.installing;
-        installing?.addEventListener('statechange',()=>{if(installing.state==='installed'){tell();if(reg.waiting&&typeof setTimeout==='function')setTimeout(()=>feedback('تحديث رفيق جاهز من شاشة الخريطة'),300)}
+        installing?.addEventListener('statechange',()=>{if(installing.state==='installed'){tell();if(reg.waiting&&typeof setTimeout==='function')setTimeout(()=>{if(!manualTask&&!lastResult&&reg.waiting&&idle())feedback('تحديث رفيق جاهز من شاشة الخريطة')},300)}
         if(installing.state==='redundant'&&!reg.waiting&&typeof toast==='function')toast('تعذر تثبيت التحديث. أعد الفحص')});
       });
       tell();await check();
@@ -95,5 +130,5 @@ const RafiqPWA=(()=>{
       addEventListener('online',()=>{tell();check()});
     }catch(_){started=false} // A failed install must not interrupt online navigation.
   }
-  return Object.freeze({start,check});
+  return Object.freeze({start,check,status});
 })();

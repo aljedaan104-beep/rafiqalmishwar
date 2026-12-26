@@ -228,6 +228,8 @@ set:{html(){const t=themeGet(),bk=+LS.get('rafiq.bkAt','0'),seg=(id,cur,opts)=>`
     <div class="thead"><div class="ttl2">الإعدادات</div><button class="ib" id="stClose" aria-label="إغلاق">${ico('x')}</button></div>
     ${environmentNotice()}
     <p class="sub">رفيق المشوار · الإصدار <bdi dir="ltr">${esc($('rfVersion').textContent)}</bdi> · ${RafiqConfig.profile==="pilot"?"تجريبي عام":RafiqConfig.profile==="preview"?"معاينة خاصة":"تطبيق الويب"}</p>
+    <p class="sub" id="rfReleaseStatus" role="status">${esc(RafiqPWA.status())}</p>
+    <button type="button" class="btn rf-check">↻ فحص إصدار رفيق</button>
     <h3 class="sh">🎨 المظهر</h3>
     ${seg('stTheme',t,[['auto','تلقائي'],['day','نهاري'],['night','ليلي'],['red','أحمر']])}
     <p class="sub">${{auto:'يتبع الشمس في موقعك: فاتح من الشروق للمغرب، وداكن بعده.',day:'فاتح دائماً.',night:'داكن دائماً.',red:'كل الشاشة بالأحمر: ما يبهر عيونك بالليل في البر، وتبقى تشوف النجوم والطريق.'}[t]}</p>
