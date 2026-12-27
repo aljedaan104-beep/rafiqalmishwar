@@ -4,6 +4,7 @@ let tripEdit=!1,tripSure="",rmSure="",view="home",menuOpen=!1,lastRefresh=0,refr
 const key='rafiq.parking.v1';
 const valid=p=>p&&Number.isFinite(p.lat)&&Math.abs(p.lat)<=90&&Number.isFinite(p.lng)&&Math.abs(p.lng)<=180&&Number.isFinite(p.acc)&&p.acc>0;
 function best(old,geo){
+ if(!geo?.coords||!Number.isFinite(geo.timestamp)||geo.timestamp>Date.now())return old;
  const c=geo.coords,p={lat:c.latitude,lng:c.longitude,acc:c.accuracy};
  return valid(p)&&Date.now()-geo.timestamp<30000&&(!old||old.acc>p.acc)?p:old;
 }
@@ -37,7 +38,18 @@ function openParking(){
   el('show').hidden=!point;el('delete').hidden=!saved;el('new').hidden=!data;
   el('save').textContent=data?'تحديث الموقف':'حفظ الموقف';status(accuracy());
  }
- d.onclose=()=>{stop();d.remove()};el('close').onclick=()=>d.close();
+ const pause=()=>{
+  if(watch===null)return;
+  stop();status('توقف تحديد الموقع عند مغادرة التطبيق. اضغط تحديد الموقع للمحاولة مجددًا.');
+ };
+ const visibility=()=>{if(document.hidden)pause()};
+ document.addEventListener('visibilitychange',visibility);
+ window.addEventListener('pagehide',pause);
+ d.onclose=()=>{
+  document.removeEventListener('visibilitychange',visibility);
+  window.removeEventListener('pagehide',pause);
+  stop();d.remove()
+ };el('close').onclick=()=>d.close();
  el('new').onclick=()=>reset(null);
  el('locate').onclick=()=>{
   if(!navigator.geolocation)return status('الموقع غير متاح. أدخل بيانات اللوحة.');

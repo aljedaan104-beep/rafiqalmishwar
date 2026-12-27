@@ -23,8 +23,12 @@ function current(){
  if(groups.nearby.some(([key])=>key===page))return 'nearby';
  return 'journeys'
 }
+let lastSelection;
 function paint(){
  const selected=current();
+ const signature=selected+'|'+!!panel.open+'|'+body.classList.contains('hmOpen');
+ if(signature===lastSelection)return;
+ lastSelection=signature;
  for(const button of dock.children){
   const key=button.dataset.section,on=key===selected;
   button.classList.toggle('on',on);
