@@ -1,1 +1,172 @@
-!function(t){function e(t){return String(t).normalize("NFKC").replace(/[\u064b-\u065fـ]/g,"").replace(/[أإآ]/g,"ا").replace(/ة/g,"ه").replace(/ى/g,"ي").replace(/\s+/g," ").trim().toLowerCase()}function n(t){return t&&"string"==typeof t.n&&t.n.trim()&&Number.isFinite(t.lat)&&Number.isFinite(t.lng)&&Math.abs(t.lat)<=90&&Math.abs(t.lng)<=180}function r(){const t=new Map;let e;function r(){e?.abort(),e=null}return{register:function(e,n){if(t.has(e)||"function"!=typeof n)throw Error("Invalid provider");t.set(e,n)},search:async function(o,s,a=8e3){r();const l=e=new AbortController,i=l.signal;let c;try{const e=new Promise(t=>{i.addEventListener("abort",()=>t([]),{once:!0}),c=setTimeout(()=>l.abort(),a)}),r=await Promise.race([e,t.get(o)(s,i)]);return i.aborted||!Array.isArray(r)?[]:r.filter(n).slice(0,10)}catch{return[]}finally{clearTimeout(c),e===l&&(e=null)}},cancel:r}}function o(t){return e(t).replace(/[٠-٩۰-۹]/g,t=>String(t.charCodeAt(0)%16)).replace(/[^\p{L}\p{N}]+/gu," ").trim()}function s(t,e){const n=Math.PI/180,r=Math.sin((t.lat-e.lat)*n/2)**2+Math.cos(t.lat*n)*Math.cos(e.lat*n)*Math.sin((t.lng-e.lng)*n/2)**2;return 12742e3*Math.asin(Math.sqrt(Math.min(1,r)))}function a({lat:t,lng:e}){const n=Math.floor(10*t),r=Math.floor(10*e),o=r+(10*e-r<.5?-1:1);return[n,n+(10*t-n<.5?-1:1)].flatMap(t=>[r,o].map(e=>t+"_"+e))}function l(t,e){if(t===e)return!0;if(Math.min(t.length,e.length)<4||Math.abs(t.length-e.length)>1||/\d/.test(t+e))return!1;let n=0;for(;n<t.length&&t[n]===e[n];)n++;return t.length!==e.length?t.length>e.length?t.slice(n+1)===e.slice(n):t.slice(n)===e.slice(n+1):t.slice(n+1)===e.slice(n+1)||t[n]===e[n+1]&&t[n+1]===e[n]&&t.slice(n+2)===e.slice(n+2)}const i=[{name:"نفط",lat:24.8211,lng:46.7723,category:"محطة وقود",label:"الصحابة · المونسية · رقم 147 · فرع مرجّح، تحقّق من المدخل",brands:["نفط","ساسكو","ساسكو اكسبرس","ساسكو إكسبرس","naft","sasco","sasco xpress"],areas:["الصحابة","طريق الصحابة","شارع الصحابة","الصحابة المونسية","رقم 147 المونسية","الصحابة الرياض","الصحابة المونسية الرياض"]}],c=new Map;for(const t of i)for(const e of t.brands)for(const n of t.areas)for(const r of["","محطة ","محطة وقود "])c.set(o(r+e+" "+n),t);function u(t){return c.get(o(t))}const f=new WeakMap;function h(t){if(!f.has(t)){const e=o(t.n),n=o(t.d||""),r=e+" "+n;f.set(t,{name:e,detail:n,combined:r,words:r.split(" ")})}return f.get(t)}const g={branchTiles:function(t,e){const n=a(t),r=u(e);if(r&&s(t,r)<6e4){const t=Math.floor(10*r.lat)+"_"+Math.floor(10*r.lng);n.includes(t)||n.push(t)}return n},business:function(t){if(!/[؟?#]/.test(t)&&u(t))return!0;const e=o(t).split(" ");return!(e.length<2||e.length>7||/[؟?#]/.test(t))&&(!!["محطه","صيدليه","مطعم","مقهي","كوفي","مخبز","سوبرماركت","بقاله","فندق","مستشفي","مغسله","تموينات","مركز","عياده","محل"].includes(e[0])&&!e.some(t=>["وين","كيف","متي","هل","اقرب","قريب","قريبه","عندي","حولي","تفتح","يفتح","مفتوح","مفتوحه","الان","كم","طريقي","بطريقي","احتاج","ابي","في"].includes(t)))},key:o,similar:l,normal:e,valid:n,create:r,rank:function(t,e,r,a=12){const i=o(t),u=i.split(" ").filter(Boolean),f=[];if(!i||a<=0)return[];const g=c.get(i),m=u.filter(t=>/^\d+$/.test(t));for(const t of e){if(!n(t))continue;const{name:e,detail:o,combined:a,words:c}=h(t);if(g&&t.shop&&!t.remote&&e===g.name&&t.d===g.category&&s(g,t)<15){f.push({...t,name:e,branchLabel:g.label,partial:!1,fuzzy:!1,score:4.5,meters:s(r,t)});continue}if(!e||m.some(t=>!c.includes(t)))continue;const p=i?e===i?5:e.startsWith(i+" ")?4:e.includes(i)?3:u.every(t=>e.includes(t))?2:u.every(t=>a.includes(t))?1:0:0,d=!p&&t.shop&&e.length>=3&&(" "+i+" ").includes(" "+e+" ")&&u.some(t=>t.length>=3&&o.includes(t));let b=!1;if(!p&&!d&&!t.remote&&u.length&&u.length<=6){let t=0;for(const e of u)if(!a.includes(e)&&(++t>1||e.length<4||!c.some(t=>l(e,t)))){t=2;break}b=1===t}(p||t.remote||d||b)&&f.push({...t,name:e,partial:d,fuzzy:b,score:d?-1:b?.5:p,meters:s(r,t)})}const p=t=>t.score>=1?5-t.score:t.fuzzy?5:t.partial?6:7;f.sort((t,e)=>p(t)-p(e)||t.meters-e.meters);const d=[];for(const t of f)if(d.some(e=>e.name===t.name&&s(t,e)<25&&!(t.shop&&e.shop&&t.d&&e.d&&t.d!==e.d))||d.push(t),d.length>=a)break;return d},tiles:a,distance:s};if("object"==typeof module)return void(module.exports=g);const m=r();m.register("osm",async({q:t,c:e},n)=>{const r="https://nominatim.openstreetmap.org/search?format=json&limit=8&accept-language=ar&q="+encodeURIComponent(t)+"&viewbox="+[e.lng-2,e.lat+2,e.lng+2,e.lat-2].join(","),o=await nomFetch(r,n);return o.ok?(await o.json()).filter(t=>t&&null!=t.lat&&null!=t.lon&&String(t.lat).trim()&&String(t.lon).trim()).map(t=>{const[e,...n]=String(t.display_name||"").split(/[،,]/).map(t=>t.trim());return{n:e,lat:+t.lat,lng:+t.lon,d:n.slice(0,3).join("، ")}}):[]}),t.RafiqProviders=Object.freeze({...g,...m})}(globalThis);
+// Providers return independent rows. Google UI Kit retains its own rendering.
+(function(root){
+ function normal(s){return String(s).normalize('NFKC').replace(/[\u064b-\u065fـ]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/\s+/g,' ').trim().toLowerCase()}
+ function valid(x){return x&&typeof x.n==='string'&&x.n.trim()&&Number.isFinite(x.lat)&&Number.isFinite(x.lng)&&Math.abs(x.lat)<=90&&Math.abs(x.lng)<=180}
+ function create(){
+  const providers=new Map();let active;
+  function cancel(){active?.abort();active=null}
+  function register(id,lookup){if(providers.has(id)||typeof lookup!=='function')throw Error('Invalid provider');providers.set(id,lookup)}
+  async function search(id,input,ms=8000){
+   cancel();const controller=active=new AbortController(),signal=controller.signal;
+   let timer;
+   try{
+    const stop=new Promise(resolve=>{signal.addEventListener('abort',()=>resolve([]),{once:true});timer=setTimeout(()=>controller.abort(),ms)});
+    const rows=await Promise.race([stop,providers.get(id)(input,signal)]);
+    return signal.aborted||!Array.isArray(rows)?[]:rows.filter(valid).slice(0,10)
+   }catch{return []}finally{clearTimeout(timer);if(active===controller)active=null}
+  }
+  return {register,search,cancel}
+ }
+ function key(s){return normal(s).replace(/[٠-٩۰-۹]/g,c=>String(c.charCodeAt(0)%16)).replace(/[^\p{L}\p{N}]+/gu,' ').trim()}
+ function distance(a,b){
+  const r=Math.PI/180;
+  const h=Math.sin((a.lat-b.lat)*r/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin((a.lng-b.lng)*r/2)**2;
+  return 12742000*Math.asin(Math.sqrt(Math.min(1,h)))
+ }
+ function tiles({lat,lng}){
+  const a=Math.floor(lat*10),b=Math.floor(lng*10);
+  const south=a+(lat*10-a<.5?-1:1),west=b+(lng*10-b<.5?-1:1);
+  return [a,south].flatMap(i=>[b,west].map(j=>i+'_'+j))
+ }
+ // Allow one insertion, deletion, substitution or adjacent swap in a long word.
+ function similar(a,b){
+  if(a===b)return true;
+  if(Math.min(a.length,b.length)<4||Math.abs(a.length-b.length)>1||/\d/.test(a+b))return false;
+  let i=0;while(i<a.length&&a[i]===b[i])i++;
+  if(a.length!==b.length)return a.length>b.length?a.slice(i+1)===b.slice(i):a.slice(i)===b.slice(i+1);
+  return a.slice(i+1)===b.slice(i+1)||(a[i]===b[i+1]&&a[i+1]===b[i]&&a.slice(i+2)===b.slice(i+2))
+ }
+ // Candidate aliases are search hints, never replacements for provider coordinates.
+ const branchHints=[
+  {name:'نفط',lat:24.82110,lng:46.77230,category:'محطة وقود',
+   label:'الصحابة · المونسية · رقم 147 · فرع مرجّح، تحقّق من المدخل',
+   brands:['نفط','ساسكو','ساسكو اكسبرس','ساسكو إكسبرس','naft','sasco','sasco xpress'],
+   areas:['الصحابة','طريق الصحابة','شارع الصحابة','الصحابة المونسية','رقم 147 المونسية','الصحابة الرياض','الصحابة المونسية الرياض']}
+ ];
+ const aliases=new Map();
+ for(const hint of branchHints)for(const brand of hint.brands)for(const area of hint.areas)
+  for(const prefix of ['','محطة ','محطة وقود '])aliases.set(key(prefix+brand+' '+area),hint);
+ function branchHint(q){return aliases.get(key(q))}
+ function branchTiles(c,q){
+  const list=tiles(c),hint=branchHint(q);
+  if(hint&&distance(c,hint)<60000){
+   const tile=Math.floor(hint.lat*10)+'_'+Math.floor(hint.lng*10);
+   if(!list.includes(tile))list.push(tile)
+  }
+  return list
+ }
+ // Match explicit branch queries against whole phrases, never coordinates alone.
+ function branchRequest(query){
+  const match=/^(.+?) (فرع|حي|شارع|طريق) (.+)$/.exec(query);
+  if(!match||match[1].length<3||match[1].split(' ').length>5)return null;
+  const brand=match[1],area=match[3].replace(/^(?:حي|شارع|طريق|رقم) /,'');
+  if(!area||area.split(' ').length>5)return null;
+  const kind=match[2]==='فرع'?(match[3].match(/^(حي|شارع|طريق|رقم) /)?.[1]||''):match[2];
+  return {brand,area,kind}
+ }
+ function phrase(s,q){return (' '+s+' ').includes(' '+q+' ')}
+ function evidence(req,name,detail,remote){
+  if(!phrase(name,req.brand)||/ (سابقا|سابق|القديم|مغلق)( |$)/.test(' '+name+' '+detail))return '';
+  const area=req.area;
+  if(/^\d+$/.test(area)&&(!req.kind||req.kind==='رقم'))return phrase(name,'فرع '+area)||phrase(name,'فرع رقم '+area)?'رقم الفرع مطابق للاسم':'';
+  const markers=req.kind==='حي'?['حي','فرع']:req.kind?[req.kind]:['فرع','حي','شارع','طريق','معرض'];
+  const rest=name.replace(req.brand,' ');
+  if(markers.some(m=>phrase(rest,m+' '+area)))return 'مطابقة من اسم المنشأة';
+  if(!remote||/(?:^| )فرع /.test(rest))return '';
+  if(markers.some(m=>phrase(detail,m+' '+area)))return 'مطابقة من العنوان';
+  return ''
+ }
+ function flagConflicts(rows){
+  const groups=new Map();
+  for(const x of rows){
+   if(!x.branchLabel)continue;
+   const siblings=groups.get(x.name)||[];
+   siblings.push(x);groups.set(x.name,siblings)
+  }
+  for(const group of groups.values()){
+   if(group.some(x=>group.some(y=>distance(y,x)>150)))
+    for(const x of group)x.branchLabel='الاسم نفسه في مواقع متباعدة، راجع الموقع'
+  }
+ }
+ function business(q){
+  if(!/[؟?#]/.test(q)&&branchHint(q))return true;
+  const t=key(q).split(' ');
+  if(t.length<2||t.length>10||/[؟?#]/.test(q))return false;
+  if(!/[؟?#]/.test(q)&&branchRequest(t.join(' '))&&!t.some(w=>['وين','اين','متي','هل','كيف','اقرب','ابي','كم','ابحث','خذني','ودني','خطط','روح','اذهب','افتح','تفتح','يفتح','مفتوح','مفتوحه','الان','الي','عند','ممكن','تقدر','اقترح','اتصل','احجز','ودي','خذيني','دلني','وش','اعطني','افضل','ابغي','اريد','وديني','وصلني','احتاج','قريب','قريبه','حولي','عندي','بطريقي','في','علي','ما','من','منزل','مسار','طريقي'].includes(w)))return true;
+  if(!['محطه','صيدليه','مطعم','مقهي','كوفي','مخبز','سوبرماركت','بقاله','فندق','مستشفي','مغسله','تموينات','مركز','عياده','محل'].includes(t[0]))return false;
+  return !t.some(w=>['وين','كيف','متي','هل','اقرب','قريب','قريبه','عندي','حولي','تفتح','يفتح','مفتوح','مفتوحه','الان','كم','طريقي','بطريقي','احتاج','ابي','في'].includes(w))
+ }
+ const prepared=new WeakMap();
+ function terms(row){
+  if(!prepared.has(row)){
+   const name=key(row.n),detail=key(row.d||''),combined=name+' '+detail;
+   prepared.set(row,{name,detail,combined,words:combined.split(' ')})
+  }
+  return prepared.get(row)
+ }
+ function rank(q,rows,center,limit=12){
+  const query=key(q),tokens=query.split(' ').filter(Boolean),hits=[];
+  if(!query||limit<=0)return [];
+  const hint=aliases.get(query),req=branchRequest(query);
+  const numbers=tokens.filter(t=>/^\d+$/.test(t));
+  for(const row of rows){
+   if(!valid(row))continue;
+   const {name,detail,combined,words}=terms(row);
+   if(hint&&row.shop&&!row.remote&&name===hint.name&&row.d===hint.category&&distance(hint,row)<15){
+    hits.push({...row,name,branchLabel:hint.label,partial:false,fuzzy:false,score:4.5,meters:distance(center,row)});
+    continue
+   }
+   if(!name||numbers.some(t=>!words.includes(t)))continue;
+   if(req&&(row.shop||row.remote)){
+    const label=evidence(req,name,detail,row.remote);
+    if(label){
+     hits.push({...row,name,branchLabel:label,partial:false,fuzzy:false,score:name===query?5:4.7,meters:distance(center,row)});
+     continue
+    }
+   }
+   if(req&&name!==query&&(row.shop||row.remote)&&phrase(name,req.brand)){
+    hits.push({...row,name,branchLabel:'',partial:true,fuzzy:false,score:-1,meters:distance(center,row)});
+    continue
+   }
+   const score=!query?0:name===query?5:name.startsWith(query+' ')?4:name.includes(query)?3:
+    tokens.every(t=>name.includes(t))?2:tokens.every(t=>combined.includes(t))?1:0;
+   const partial=!score&&row.shop&&name.length>=3&&(' '+query+' ').includes(' '+name+' ')&&
+     tokens.some(t=>t.length>=3&&detail.includes(t));
+   let fuzzy=false;
+   if(!score&&!partial&&!row.remote&&tokens.length&&tokens.length<=6){
+     let errors=0;
+     for(const t of tokens){
+       if(combined.includes(t))continue;
+       if(++errors>1||t.length<4||!words.some(w=>similar(t,w))){errors=2;break}
+     }
+     fuzzy=errors===1
+   }
+   if(!score&&!row.remote&&!partial&&!fuzzy)continue;
+   hits.push({...row,name,branchLabel:'',partial,fuzzy,score:partial?-1:fuzzy?0.5:score,meters:distance(center,row)})
+  }
+  // المطابقة قبل القرب، والمسافة تفصل بين النتائج المتساوية
+  const tier=x=>x.score>=1?5-x.score:x.fuzzy?5:x.partial?6:7;
+  hits.sort((a,b)=>tier(a)-tier(b)||a.meters-b.meters);
+  const out=[];
+  for(const x of hits){
+   if(!out.some(y=>y.name===x.name&&distance(x,y)<25&&
+     !(x.shop&&y.shop&&x.d&&y.d&&x.d!==y.d)))out.push(x);
+   if(out.length>=limit)break
+  }
+  if(req)flagConflicts(out);
+  return out
+ }
+ const api={branchTiles,business,key,similar,normal,valid,create,rank,tiles,distance};
+ if(typeof module==='object'){module.exports=api;return}
+ const registry=create();
+ registry.register('osm',async({q,c},signal)=>{
+  const url='https://nominatim.openstreetmap.org/search?format=json&limit=8&accept-language=ar&q='+encodeURIComponent(q)+'&viewbox='+[c.lng-2,c.lat+2,c.lng+2,c.lat-2].join(',');
+  const response=await nomFetch(url,signal);
+  if(!response.ok)return [];
+  return (await response.json()).filter(x=>x&&x.lat!=null&&x.lon!=null&&String(x.lat).trim()&&String(x.lon).trim()).map(x=>{
+   const [n,...parts]=String(x.display_name||'').split(/[،,]/).map(s=>s.trim());
+   return {n,lat:+x.lat,lng:+x.lon,d:parts.slice(0,3).join('، ')}
+  })
+ });
+ root.RafiqProviders=Object.freeze({...api,...registry});
+})(globalThis);

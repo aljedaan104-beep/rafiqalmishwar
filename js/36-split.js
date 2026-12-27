@@ -7,7 +7,16 @@ if(typeof VIEWS!=='object'||VIEWS.split)return;
 const KEY='rafiq.split';
 const load=()=>{const s=LSj(KEY,null);const ok=s&&Array.isArray(s.p)&&Array.isArray(s.e);return ok?s:{p:[],e:[]}};
 let S=load(),D={d:'',a:'',by:'',on:null},sure='',sureT=0;
-const save=()=>{try{LS.set(KEY,JSON.stringify({p:S.p.slice(0,40),e:S.e.slice(0,300)}))}catch(_){}};
+let lastSaved=JSON.stringify(S);
+const save=()=>{
+ try{
+  const data=JSON.stringify({p:S.p,e:S.e});
+  if(LS.set(KEY,data)===true){lastSaved=data;return true}
+ }catch{}
+ S=JSON.parse(lastSaved);
+ toast("تعذّر الحفظ على الجهاز، لم يُعتمد التغيير");
+ return false
+};
 const num=s=>String(s||'').replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c)).replace(/٫/g,'.').replace(/[×xX]/g,'*').replace(/÷/g,'/').replace(/,|٬|\s/g,'');
 // حاسبة آمنة: أرقام و + - * / ( ) و %
 function calc(src){
@@ -102,7 +111,7 @@ bind(){
   const addP=n=>{n=String(n||'').replace(/\s+/g,' ').trim().slice(0,24);if(!n)return false;
     if(S.p.some(p=>p.toLowerCase()===n.toLowerCase())){toast('«'+n+'» موجود');return false}
     if(S.p.length>=40){toast('وصلت الحد: 40 شخص');return false}
-    S.p.push(n);if(!D.by)D.by=n;save();return true};
+    S.p.push(n);if(!D.by)D.by=n;return save()};
   const nm=$('spName');
   $('spAddP').onclick=()=>{keep();if(addP(nm.value)){render();$('spName')?.focus()}};
   nm.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('spAddP').click()}};
@@ -118,13 +127,14 @@ bind(){
     if(!isFinite(v)||v<=0){toast('اكتب مبلغ صحيح');$('spA')?.focus();return}
     if(v>10000000)return toast('المبلغ كبير مرة');
     if(!S.p.includes(D.by))return toast('اختر مين دفع');
-    S.e.push({d:'',a:v,by:D.by,on:['*'],t:Date.now()});save();D.a='';render();$('spA')?.focus()};
+    if(S.e.length>=300)return toast("وصلت حد 300 مصروف، شارك الملخص قبل بدء حساب جديد");
+    S.e.push({d:'',a:v,by:D.by,on:['*'],t:Date.now()});if(!save())return;D.a='';render();$('spA')?.focus()};
   document.querySelectorAll('.sp [data-del]').forEach(b=>b.onclick=()=>{keep();const i=+b.dataset.del;
     if(!armed('e:'+i)){arm('e:'+i);return render()}sure='';S.e.splice(i,1);save();render()});
   if($('spShare'))$('spShare').onclick=async()=>{const t=summary();
     try{if(navigator.share){await navigator.share({text:t});return}}catch(e){if(e&&e.name==='AbortError')return}
     try{await navigator.clipboard.writeText(t);toast('نسخت الحساب، الصقه للربع')}catch(_){toast('ما قدرت أنسخ')}};
   if($('spNew'))$('spNew').onclick=()=>{keep();if(!armed('all')){arm('all');return render()}
-    sure='';S={p:S.p.slice(),e:[]};D={d:'',a:'',by:D.by,on:null};save();toast('بدأنا من جديد بنفس الربع');render()};
+    sure='';S={p:S.p.slice(),e:[]};D={d:'',a:'',by:D.by,on:null};if(save())toast('بدأنا من جديد بنفس الربع');render()};
 }};
 })();

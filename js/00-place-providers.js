@@ -55,10 +55,44 @@
   }
   return list
  }
+ // Match explicit branch queries against whole phrases, never coordinates alone.
+ function branchRequest(query){
+  const match=/^(.+?) (فرع|حي|شارع|طريق) (.+)$/.exec(query);
+  if(!match||match[1].length<3||match[1].split(' ').length>5)return null;
+  const brand=match[1],area=match[3].replace(/^(?:حي|شارع|طريق|رقم) /,'');
+  if(!area||area.split(' ').length>5)return null;
+  const kind=match[2]==='فرع'?(match[3].match(/^(حي|شارع|طريق|رقم) /)?.[1]||''):match[2];
+  return {brand,area,kind}
+ }
+ function phrase(s,q){return (' '+s+' ').includes(' '+q+' ')}
+ function evidence(req,name,detail,remote){
+  if(!phrase(name,req.brand)||/ (سابقا|سابق|القديم|مغلق)( |$)/.test(' '+name+' '+detail))return '';
+  const area=req.area;
+  if(/^\d+$/.test(area)&&(!req.kind||req.kind==='رقم'))return phrase(name,'فرع '+area)||phrase(name,'فرع رقم '+area)?'رقم الفرع مطابق للاسم':'';
+  const markers=req.kind==='حي'?['حي','فرع']:req.kind?[req.kind]:['فرع','حي','شارع','طريق','معرض'];
+  const rest=name.replace(req.brand,' ');
+  if(markers.some(m=>phrase(rest,m+' '+area)))return 'مطابقة من اسم المنشأة';
+  if(!remote||/(?:^| )فرع /.test(rest))return '';
+  if(markers.some(m=>phrase(detail,m+' '+area)))return 'مطابقة من العنوان';
+  return ''
+ }
+ function flagConflicts(rows){
+  const groups=new Map();
+  for(const x of rows){
+   if(!x.branchLabel)continue;
+   const siblings=groups.get(x.name)||[];
+   siblings.push(x);groups.set(x.name,siblings)
+  }
+  for(const group of groups.values()){
+   if(group.some(x=>group.some(y=>distance(y,x)>150)))
+    for(const x of group)x.branchLabel='الاسم نفسه في مواقع متباعدة، راجع الموقع'
+  }
+ }
  function business(q){
   if(!/[؟?#]/.test(q)&&branchHint(q))return true;
   const t=key(q).split(' ');
-  if(t.length<2||t.length>7||/[؟?#]/.test(q))return false;
+  if(t.length<2||t.length>10||/[؟?#]/.test(q))return false;
+  if(!/[؟?#]/.test(q)&&branchRequest(t.join(' '))&&!t.some(w=>['وين','اين','متي','هل','كيف','اقرب','ابي','كم','ابحث','خذني','ودني','خطط','روح','اذهب','افتح','تفتح','يفتح','مفتوح','مفتوحه','الان','الي','عند','ممكن','تقدر','اقترح','اتصل','احجز','ودي','خذيني','دلني','وش','اعطني','افضل','ابغي','اريد','وديني','وصلني','احتاج','قريب','قريبه','حولي','عندي','بطريقي','في','علي','ما','من','منزل','مسار','طريقي'].includes(w)))return true;
   if(!['محطه','صيدليه','مطعم','مقهي','كوفي','مخبز','سوبرماركت','بقاله','فندق','مستشفي','مغسله','تموينات','مركز','عياده','محل'].includes(t[0]))return false;
   return !t.some(w=>['وين','كيف','متي','هل','اقرب','قريب','قريبه','عندي','حولي','تفتح','يفتح','مفتوح','مفتوحه','الان','كم','طريقي','بطريقي','احتاج','ابي','في'].includes(w))
  }
@@ -73,7 +107,7 @@
  function rank(q,rows,center,limit=12){
   const query=key(q),tokens=query.split(' ').filter(Boolean),hits=[];
   if(!query||limit<=0)return [];
-  const hint=aliases.get(query);
+  const hint=aliases.get(query),req=branchRequest(query);
   const numbers=tokens.filter(t=>/^\d+$/.test(t));
   for(const row of rows){
    if(!valid(row))continue;
@@ -83,6 +117,17 @@
     continue
    }
    if(!name||numbers.some(t=>!words.includes(t)))continue;
+   if(req&&(row.shop||row.remote)){
+    const label=evidence(req,name,detail,row.remote);
+    if(label){
+     hits.push({...row,name,branchLabel:label,partial:false,fuzzy:false,score:name===query?5:4.7,meters:distance(center,row)});
+     continue
+    }
+   }
+   if(req&&name!==query&&(row.shop||row.remote)&&phrase(name,req.brand)){
+    hits.push({...row,name,branchLabel:'',partial:true,fuzzy:false,score:-1,meters:distance(center,row)});
+    continue
+   }
    const score=!query?0:name===query?5:name.startsWith(query+' ')?4:name.includes(query)?3:
     tokens.every(t=>name.includes(t))?2:tokens.every(t=>combined.includes(t))?1:0;
    const partial=!score&&row.shop&&name.length>=3&&(' '+query+' ').includes(' '+name+' ')&&
@@ -97,7 +142,7 @@
      fuzzy=errors===1
    }
    if(!score&&!row.remote&&!partial&&!fuzzy)continue;
-   hits.push({...row,name,partial,fuzzy,score:partial?-1:fuzzy?0.5:score,meters:distance(center,row)})
+   hits.push({...row,name,branchLabel:'',partial,fuzzy,score:partial?-1:fuzzy?0.5:score,meters:distance(center,row)})
   }
   // المطابقة قبل القرب، والمسافة تفصل بين النتائج المتساوية
   const tier=x=>x.score>=1?5-x.score:x.fuzzy?5:x.partial?6:7;
@@ -108,6 +153,7 @@
      !(x.shop&&y.shop&&x.d&&y.d&&x.d!==y.d)))out.push(x);
    if(out.length>=limit)break
   }
+  if(req)flagConflicts(out);
   return out
  }
  const api={branchTiles,business,key,similar,normal,valid,create,rank,tiles,distance};
