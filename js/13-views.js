@@ -147,7 +147,7 @@ wx:{html(){const[ll,where]=wxSpot(),P=ajCurrent(),T=WXT,w=WXC.peek(wxKey(ll)),ht
     <div class="wxplace"><span>📍 ${esc(wxSpot()[1].replace(/^(عند|في) /,''))}</span>${WXP?'<button class="btn sm" id="wxMe">◎ موقعي</button>':''}<button class="btn sm" id="wxOther">🗺️ مكان ثاني</button></div>
     <div class="seg sset" id="wxTabs">${tb.map(([k,n])=>`<button type="button" data-v="${k}" class="${T===k?'on':''}" aria-pressed="${T===k}">${n}</button>`).join('')}</div>
     ${T==='now'?`<div class="wxb" id="wxBox"${html?'':' hidden'}>${html}</div><div id="wxStatus" class="empty"${html?' hidden':''}>${WXX.failed===ajIdentity()?'تعذّر تحميل الطقس؛ جرّب التحديث ↻':'جاري تحميل الطقس…'}</div>
-      ${ajDust()}${ajPray(ll)}<button class="btn" id="wxAsk">${ico('chat')}المستشار: اسأل رفيق عن الجو لطلعتك</button>`
+      ${ajDust()}`
      :T==='wind'?ajWind():!P?`<div class="empty">${WXX.failed===ajIdentity()?'ما قدرت أجيب التوقعات، تأكد من النت واضغط ↻':'جاري تحميل التوقعات…'}</div>`
      :T==='days'?ajDays(P):ajRain(P)}
     <p class="src">المصدر: Open-Meteo (نماذج ECMWF و GFS و ICON) وجودة الهواء من Copernicus CAMS. توقعات وليست رصد مباشر.</p>
@@ -283,7 +283,7 @@ rul:{html(){const P=RU.pts,n=P.length,tot=lineLen(P),seg=n>1?hav(P[n-2],P[n-1]):
   $('ruGpx').onclick=()=>saveGpx('قياس '+new Date().toISOString().slice(0,10),RU.pts.length>1?RU.pts:null,RU.pts.map((p,i)=>[p[0],p[1],'نقطة '+(i+1)]));
   if($('ruClr'))$('ruClr').onclick=()=>{RU.pts=[];ruSync();render()}}},
 
-barr:{html(){const T=BR.tab,tb=[['now','حالة الربيع'],['fy','الفياض'],['fq','الفقع'],['tools','أدوات']];
+barr:{html(){const T=BR.tab,tb=[['now','حالة الربيع'],['fy','الفياض'],['fq','الفقع']];
   return`<div class="v ajw">
     <div class="thead"><div class="ttl2">البر</div><button class="ib" id="brClose" aria-label="إغلاق">${ico('x')}</button></div>
     <div class="seg sset" id="brTabs">${tb.map(([k,n])=>`<button type="button" data-v="${k}" class="${T===k?'on':''}" aria-pressed="${T===k}">${n}</button>`).join('')}</div>

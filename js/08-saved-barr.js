@@ -15,7 +15,7 @@ function ruSync(){LS.set('rafiq.ruler',JSON.stringify(RU.pts.slice(0,200)));if(R
   RU.lay=L.layerGroup(g).addTo(map)}
 
 // ===== البر: حالة الربيع حولك، الفياض القريبة، مؤشر الفقع (كلها من بيانات مفتوحة: OpenStreetMap و Open-Meteo) =====
-const BR={tab:LS.get('rafiq.brt','now'),d:{},at:{},busy:{},mk:null};if(!['now','fy','fq','tools'].includes(BR.tab))BR.tab='now';
+const BR={tab:LS.get('rafiq.brt','now'),d:{},at:{},busy:{},mk:null};if(!['now','fy','fq'].includes(BR.tab))BR.tab='now';
 const FQ=[{n:'الصمان',r:'الشرقية',ll:[26.3,47.3]},{n:'حفر الباطن',r:'الشرقية',ll:[28.4,46.0]},{n:'رفحاء',r:'الحدود الشمالية',ll:[29.6,43.5]},{n:'عرعر',r:'الحدود الشمالية',ll:[30.95,41.0]},
   {n:'طريف',r:'الحدود الشمالية',ll:[31.6,38.7]},{n:'الجوف',r:'الجوف',ll:[29.8,39.9]},{n:'الأرطاوية',r:'الرياض',ll:[26.5,45.35]},{n:'الزلفي',r:'الرياض',ll:[26.3,44.8]}];
 function wasmStart(){const n=new Date(),y=n.getMonth()>=9&&!(n.getMonth()===9&&n.getDate()<16)?n.getFullYear():n.getFullYear()-1;return new Date(y,9,16)}
