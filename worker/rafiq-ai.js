@@ -8,7 +8,7 @@
 // الإصدار 6: حد يومي 60 سؤال لكل جوال (التطبيق نفسه يوقف عند 50)
 // الإصدار 7: GET /places يجيب المحلات القريبة من Google Places API (New) — مفتاحها Secret باسم GOOGLE_PLACES_KEY
 //   حد يومي عام (GP_DAY، الافتراضي 160 ≈ 5000 شهرياً = المجاني) وحد لكل جهاز 60 في اليوم. ما نخزّن نتائج قوقل (شروطهم)
-// الإصدار 8: نفس /places يستخدم TomTom Search إذا ما فيه مفتاح قوقل — مفتاحه Secret باسم TOMTOM_KEY (2,500 طلب مجاني يومياً، الحد هنا TT_DAY الافتراضي 2000)
+// الإصدار 8.1: مسار /status لشاشة «حالة الخدمات» (يذكر المهيأ فقط، بدون مفاتيح). الإصدار 8: نفس /places يستخدم TomTom Search إذا ما فيه مفتاح قوقل — مفتاحه Secret باسم TOMTOM_KEY (2,500 طلب مجاني يومياً، الحد هنا TT_DAY الافتراضي 2000)
 
 const ALLOWED = ['https://rafiqalmishwar.com', 'https://www.rafiqalmishwar.com'];
 const MODEL = 'claude-haiku-5-5';
@@ -268,6 +268,22 @@ export default {
     const origin = req.headers.get('Origin') || '';
     if (!ALLOWED.includes(origin)) return new Response('forbidden', { status: 403 });
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(origin) });
+    // Only report configuration. Do not call providers or disclose keys.
+    if (new URL(req.url).pathname === '/status') {
+      if (req.method !== 'GET') return new Response(null, {
+        status: 405, headers: { ...cors(origin), Allow: 'GET, OPTIONS', 'Cache-Control': 'no-store' }
+      });
+      const configured = key => typeof key === 'string' && key.trim().length > 0;
+      const ai = configured(env.ANTHROPIC_API_KEY);
+      const res = json({ schema: 1, services: {
+        ai,
+        places: configured(env.GOOGLE_PLACES_KEY) || configured(env.TOMTOM_KEY),
+        gis: configured(env.GISCLOUD_API_KEY),
+        push: configured(env.VAPID_SEED || env.ANTHROPIC_API_KEY)
+      } }, 200, origin);
+      res.headers.set('Cache-Control', 'no-store');
+      return res;
+    }
     if (new URL(req.url).pathname === '/gis') return req.method === 'GET' ? gis(env, origin, ctx) : gisAdd(req, env, origin);
     if (new URL(req.url).pathname === '/places') return places(req, env, origin, ctx);
     if (new URL(req.url).pathname === '/vapid') { try { return json({ key: (await vapid(env)).pub }, 200, origin); } catch { return json({ error: 'vapid' }, 500, origin); } }
