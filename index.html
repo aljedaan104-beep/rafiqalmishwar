@@ -270,7 +270,8 @@ body.playing #card,body.playing .fabs{opacity:0;pointer-events:none;transition:o
 </svg>
 
 <style>
-#map{position:fixed;inset:0;z-index:1;background:#d9cdb6;direction:ltr}
+#mapFrame{position:fixed;inset:0;overflow:hidden;contain:layout paint;z-index:1;direction:ltr}
+#map{position:absolute;inset:0;max-width:none;max-height:none;background:#d9cdb6;direction:ltr}
 .leaflet-container{font-family:Tajawal,sans-serif}
 @media(max-width:899px){.leaflet-bottom{bottom:var(--ch)}}
 .leaflet-control-attribution{font-size:10px;background:var(--glass)!important;color:var(--mut)!important;border-radius:8px 8px 0 0}
@@ -290,7 +291,7 @@ body.playing #card,body.playing .fabs{opacity:0;pointer-events:none;transition:o
 .res p{margin:0;padding:12px 16px;color:var(--mut)}
 .pick{justify-self:center;display:flex;align-items:center;gap:8px;padding:8px 16px;border-radius:999px;background:var(--grn);color:#fff;font-weight:700;box-shadow:var(--sh)}
 </style>
-<div id="map" role="application" aria-label="الخريطة"></div><div id="mapStatus" hidden><span id="mapStatusText" role="status" aria-live="polite"></span><button type="button" id="mapRetry" hidden>إعادة المحاولة</button></div><div id="hupAttr"></div>
+<div id="mapFrame"><div id="map" role="application" aria-label="الخريطة"></div></div><div id="mapStatus" hidden><span id="mapStatusText" role="status" aria-live="polite"></span><button type="button" id="mapRetry" hidden>إعادة المحاولة</button></div><div id="hupAttr"></div>
 <div class="gview" id="gView" hidden><iframe id="gFrame" title="خرائط قوقل" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe><div class="gbar"><button class="btn" id="gBack">‹ رجوع لخريطة رفيق</button><div class="seg"><button data-gv="m" aria-pressed="true">خريطة</button><button data-gv="k">فضائي</button><button data-gv="p">تضاريس</button></div></div></div>
 <div class="ovbar" id="ovBar" role="toolbar" aria-label="طبقات فوق الخريطة"></div>
 <div class="top">
@@ -298,7 +299,7 @@ body.playing #card,body.playing .fabs{opacity:0;pointer-events:none;transition:o
     <div class="brand" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M22 2.5c.4 3.6 1.4 4.6 5 5-3.6.4-4.6 1.4-5 5-.4-3.6-1.4-4.6-5-5 3.6-.4 4.6-1.4 5-5z" fill="#1B1404"/><path d="M3 30c4.5-3.4 9.5-5.6 10-9.6.2-1.8 1.6-3.4 4-4.4-1.2 1.4-1.4 2.8-.6 4.4 1.8 3.6 6.2 6 10.6 9.6z" fill="#1B1404"/><path d="M15.6 29.4l.2-2.6M16 24.6l.2-1.8" stroke="#F2B544" stroke-width="1.4" stroke-linecap="round" fill="none"/></svg></div>
     <input id="q" type="search" enterkeyhint="search" placeholder="ابحث أو اسأل رفيق…" aria-label="بحث" autocomplete="off">
     <button type="button" class="mic" id="bMic" aria-label="اسأل بصوتك" title="اسأل بصوتك"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3.5"/><path d="M8.5 21.5h7"/></svg></button>
-    <button type="button" class="ib rf-check" aria-label="التحقق من تحديث رفيق" aria-describedby="rfVersion" title="التحقق من تحديث رفيق"><span aria-hidden="true">↻</span><bdi id="rfVersion" dir="ltr">23.3</bdi></button><button type="button" id="rfStore" aria-label="متجر، بحث المنشآت" aria-haspopup="dialog" aria-controls="rfShop"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 10v11h18V10M2 8l2-5h16l2 5v1a2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0V8ZM2 8h20M9 21v-6h6v6"/></svg><span>متجر</span></button>
+    <button type="button" class="ib rf-check" aria-label="التحقق من تحديث رفيق" aria-describedby="rfVersion" title="التحقق من تحديث رفيق"><span aria-hidden="true">↻</span><bdi id="rfVersion" dir="ltr">23.4</bdi></button><button type="button" id="rfStore" aria-label="متجر، بحث المنشآت" aria-haspopup="dialog" aria-controls="rfShop"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 10v11h18V10M2 8l2-5h16l2 5v1a2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0V8ZM2 8h20M9 21v-6h6v6"/></svg><span>متجر</span></button>
     <button type="submit" aria-label="بحث"><svg class="i"><use href="#i-search"/></svg></button>
   </form>
   <dialog id="rfShop" aria-labelledby="rfShopTitle" dir="rtl">
@@ -555,7 +556,7 @@ details summary{cursor:pointer;color:var(--mut);font-weight:700;min-height:40px;
 <script defer src="js/min/02-location.js?v=16445c9f"></script>
 <script defer src="js/min/03-fuel-route.js?v=90efdb08"></script>
 <script defer src="js/min/04-weather.js?v=a24a4b29"></script>
-<script defer src="js/min/05-drive.js?v=dd7dd6ae"></script>
+<script defer src="js/min/05-drive.js?v=e4a75b7c"></script>
 <script defer src="js/min/06-search-ai.js?v=86e82d78"></script>
 <script defer src="js/min/07-voice.js?v=743bd91d"></script>
 <script defer src="js/min/08-saved-barr.js?v=710011be"></script>

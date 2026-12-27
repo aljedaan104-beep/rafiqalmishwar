@@ -117,7 +117,31 @@ async function driveWake(){try{if(drv.on&&'wakeLock' in navigator&&document.visi
 document.addEventListener('visibilitychange',driveWake);
 // ===== الخريطة باتجاه السير: ندوّر حاوية الخريطة عكس اتجاه السيارة (ونكبّرها عشان ما تبين الزوايا) =====
 drv.hup=LS.get('rafiq.hup','1')==='1';drv.rot=0;
-function hupSize(){const d=Math.ceil(Math.hypot(innerWidth,innerHeight))+4;document.documentElement.style.setProperty('--md',d+'px')}
+function hupSize(){
+ const frame=document.getElementById('mapFrame');
+ const side=Math.ceil(Math.hypot(frame.clientWidth,frame.clientHeight))+8;
+ document.documentElement.style.setProperty('--md',side+'px');
+}
+(function watchMapFrame(){
+ const frame=document.getElementById('mapFrame');
+ let task=0;
+ function schedule(){
+  if(task)return;
+  task=requestAnimationFrame(()=>{
+   task=0;
+   if(!frame.clientWidth||!frame.clientHeight)return;
+   if(document.body.classList.contains('hup'))hupSize();
+   const el=document.getElementById('map'),size=map.getSize();
+   if(size.x===el.clientWidth&&size.y===el.clientHeight)return;
+   map.invalidateSize({animate:false,pan:true,debounceMoveend:true});
+  });
+ }
+ if(window.ResizeObserver)new ResizeObserver(schedule).observe(frame);
+ window.visualViewport?.addEventListener('resize',schedule);
+ window.addEventListener('pageshow',schedule);
+ window.addEventListener('resize',schedule);
+})();
+
 // الخريطة مع اتجاه السير حتى بدون وضع القيادة: إذا تتحرك بالسيارة في الرئيسية أو الطلعة
 const mv={hist:[],spd:0,on:false,still:0,pause:0};
 const mvView=()=>view==='home'||view==='trip';
