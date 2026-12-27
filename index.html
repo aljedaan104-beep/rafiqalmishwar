@@ -296,10 +296,15 @@ body.playing #card,body.playing .fabs{opacity:0;pointer-events:none;transition:o
 <div class="ovbar" id="ovBar" role="toolbar" aria-label="طبقات فوق الخريطة"></div>
 <div class="top">
   <form class="search glass" id="fSearch" role="search">
-    <label class="brand" for="q" title="ابحث في رفيق المشوار"><img src="falcon-sticker.svg" alt="" draggable="false"></label>
+    <label class="brand" for="q" title="ابحث في رفيق المشوار"><svg aria-hidden="true" focusable="false" class="rfWings" viewBox="0 0 480 320" xmlns="http://www.w3.org/2000/svg">
+<defs><linearGradient id="rfFeatherGold" x2=".3" y2="1"><stop stop-color="#ffc741"/><stop offset="1" stop-color="#d78b06"/></linearGradient>
+<g id="rfWingFan" stroke="#fffaf1" stroke-width="3"><path transform="rotate(-23)" fill="url(#rfFeatherGold)" d="M0 -9 Q104.2 -35 168 -17 Q126.0 9 0 16Z"/><path transform="rotate(-11)" fill="#172647" d="M0 -9 Q96.1 -35 155 -17 Q116.2 9 0 16Z"/><path transform="rotate(1)" fill="url(#rfFeatherGold)" d="M0 -9 Q88.0 -35 142 -17 Q106.5 9 0 16Z"/><path transform="rotate(13)" fill="url(#rfFeatherGold)" d="M0 -9 Q80.0 -35 129 -17 Q96.8 9 0 16Z"/><path transform="rotate(25)" fill="#172647" d="M0 -9 Q71.9 -35 116 -17 Q87.0 9 0 16Z"/><path transform="rotate(37)" fill="url(#rfFeatherGold)" d="M0 -9 Q63.9 -35 103 -17 Q77.2 9 0 16Z"/><path transform="rotate(49)" fill="url(#rfFeatherGold)" d="M0 -9 Q55.8 -35 90 -17 Q67.5 9 0 16Z"/><path fill="url(#rfFeatherGold)" d="M-12 -12 Q45 -64 107 -48 Q86 -27 60 -22 L81 -21 Q63 -5 41 -4 L59 1 Q40 21 0 25Z"/></g></defs>
+<g transform="translate(300 162)"><g class="rfFlap"><use href="#rfWingFan"/></g></g>
+<g transform="translate(180 162) scale(-1 1)"><g class="rfFlap"><use href="#rfWingFan"/></g></g>
+</svg><img src="falcon-sticker.svg" alt="" draggable="false"></label>
     <input id="q" type="search" enterkeyhint="search" placeholder="ابحث أو اسأل رفيق…" aria-label="بحث" autocomplete="off">
     <button type="button" class="mic" id="bMic" aria-label="اسأل بصوتك" title="اسأل بصوتك"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3.5"/><path d="M8.5 21.5h7"/></svg></button>
-    <button type="button" class="ib rf-check" aria-label="التحقق من تحديث رفيق" aria-describedby="rfVersion" title="التحقق من تحديث رفيق"><span aria-hidden="true">↻</span><bdi id="rfVersion" dir="ltr">23.8</bdi></button><button type="button" id="rfStore" aria-label="متجر، بحث المنشآت" aria-haspopup="dialog" aria-controls="rfShop"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 10v11h18V10M2 8l2-5h16l2 5v1a2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0V8ZM2 8h20M9 21v-6h6v6"/></svg><span>متجر</span></button>
+    <button type="button" class="ib rf-check" aria-label="التحقق من تحديث رفيق" aria-describedby="rfVersion" title="التحقق من تحديث رفيق"><span aria-hidden="true">↻</span><bdi id="rfVersion" dir="ltr">23.9</bdi></button><button type="button" id="rfStore" aria-label="متجر، بحث المنشآت" aria-haspopup="dialog" aria-controls="rfShop"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 10v11h18V10M2 8l2-5h16l2 5v1a2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0V8ZM2 8h20M9 21v-6h6v6"/></svg><span>متجر</span></button>
     <button type="submit" aria-label="بحث"><svg class="i"><use href="#i-search"/></svg></button>
   </form>
   <dialog id="rfShop" aria-labelledby="rfShopTitle" dir="rtl">
@@ -1673,6 +1678,21 @@ width:min(94vw,460px)!important;max-height:calc(90dvh - var(--tb))!important;ove
 @media(prefers-color-scheme:dark){#fSearch .brand img{filter:drop-shadow(0 3px 6px rgba(15,22,48,.15))}}
 @media(prefers-reduced-motion:no-preference){#fSearch .brand img{transition:transform .14s ease,filter .14s ease}}
 #fSearch .brand:active img{transform:translate(-50%,calc(-50% + 5px));filter:drop-shadow(0 1px 2px rgba(15,22,48,.12))}
+
+#fSearch .brand{width:clamp(62px,20vw,80px)!important}
+#fSearch .brand .rfWings{position:absolute;left:0;top:50%;width:100%;height:auto;transform:translateY(-50%);pointer-events:none;overflow:visible}
+#fSearch .brand img{width:55%;height:54px}
+#fSearch .rfFlap{transform-origin:0 0;transform:rotate(39deg) scaleX(.61)}
+@keyframes rfWingBeat{
+  0%,50%,100%{transform:rotate(39deg) scaleX(.61)}
+  15%{transform:rotate(8deg) scaleX(.86)}
+  25%{transform:rotate(-4deg) scaleX(1)}
+  36%{transform:rotate(17deg) scaleX(.84)}
+}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.driving):not(.touring) #fSearch:not(:focus-within) .rfFlap{animation:rfWingBeat 2s ease-in-out infinite}
+}
+@media(max-width:360px){#fSearch #q{padding-inline:3px}}
 </style>
 </body>
 </html>
