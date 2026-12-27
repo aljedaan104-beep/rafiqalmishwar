@@ -287,12 +287,11 @@ barr:{html(){const T=BR.tab,tb=[['now','حالة الربيع'],['fy','الفي�
   return`<div class="v ajw">
     <div class="thead"><div class="ttl2">البر</div><button class="ib" id="brClose" aria-label="إغلاق">${ico('x')}</button></div>
     <div class="seg sset" id="brTabs">${tb.map(([k,n])=>`<button type="button" data-v="${k}" class="${T===k?'on':''}" aria-pressed="${T===k}">${n}</button>`).join('')}</div>
-    ${T==='tools'?brTools():T==='fy'?brFy():T==='fq'?brFq():brNow()}
+    ${T==='fy'?brFy():T==='fq'?brFq():brNow()}
   </div>`},
  bind(){$('brClose').onclick=()=>setView('home');
   $('brTabs').onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;BR.tab=b.dataset.v;LS.set('rafiq.brt',BR.tab);use('barr_'+BR.tab);render()};
   const on=(id,f)=>{const x=$(id);if(x)x.onclick=f};
-  on('brCamp',()=>setView('bsl',true));on('brBack',()=>setView('back',true));on('brOff',()=>setView('offline',true));on('brRuler',()=>rulerStart());
   on('brNdvi',()=>{OV.ndvi=!OV.ndvi;ovSave();ovApply();if(OV.ndvi){map.setZoom(Math.min(map.getZoom(),9));card.classList.remove('open')}render()});
   on('brRef',()=>{BR.at={};BR.d={};brLoad(true);render()});
   document.querySelectorAll('[data-fy]').forEach(x=>x.onclick=()=>{const f=(BR.d.fy||[])[+x.dataset.fy];if(!f)return;if(!OV.ndvi){OV.ndvi=true;ovSave();ovApply()}brMark(f.ll,f.n);map.setView(f.ll,11);card.classList.remove('open')});
@@ -338,7 +337,6 @@ bsl:{html(){const T=BS.t,C=BS.camp,ck=C&&C.chk,m=BS.menu;
    if(x==='camp'){if(!BS.camp)campSave();else campCheck(true)}
    else if(x==='campchk')campCheck(true);else if(x==='campgo')bsTarget(BS.camp.ll,'المخيم','camp');
    else if(x==='campend'){BS.camp=null;if(BS.t&&BS.t.k==='camp')BS.t=null;bsSave();bsMarks();toast('أنهينا متابعة المخيم');render()}
-   else if(x==='room')openTripEntry()
    else if(x==='car'){BS.menu=BS.menu==='car'?'':'car';render()}
    else if(x==='carsave'){BS.menu='';await carSave()}else if(x==='cargo'){BS.menu='';bsTarget(BS.car.ll,'السيارة','car')}
    else if(x==='cardel'){BS.car=null;if(BS.t&&BS.t.k==='car')BS.t=null;BS.menu='';bsSave();bsMarks();render()}

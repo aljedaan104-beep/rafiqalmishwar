@@ -53,7 +53,6 @@ function ajWind(){const[ll]=wxSpot(),w=WXC.peek(wxKey(ll));if(!w)return'<div cla
 function ajDust(){const[ll]=wxSpot(),w=WXC.peek(wxKey(ll));if(!w||!w.dust)return'';const now=Date.now(),x=wxAt(w,now);if(!x)return'';let mx=0,at=0;for(let k=1;k<=24;k++){const y=wxAt(w,now+k*3600000);if(y&&y.dust>mx){mx=y.dust;at=y.t}}
   const lv=v=>v>=700?['عالي','hot']:v>=250?['متوسط','mid']:['خفيف',''];const a=lv(x.dust),b=lv(mx);
   return`<div class="ajbox ${a[1]}">🌪️ الغبار الحين: <b>${Math.round(x.dust)}</b> ميكروغرام/م³ (${a[0]})${mx>x.dust*1.3&&b[1]?` · يزيد لـ ${Math.round(mx)} الساعة ${hr(at)}`:''}</div>`}
-function ajPray(ll){const now=Date.now(),p=prayers(ll[0],ll[1],now);return`<div class="ajpr" role="button" tabindex="0" onclick="setView('pray',true)" title="أوقات الصلاة والمنبه">${Object.keys(PRN).map(k=>`<span class="${p[k]>now&&!Object.keys(PRN).some(j=>p[j]>now&&p[j]<p[k])?'nx':''}"><small>${PRN[k]}</small><b>${clock(p[k])}</b></span>`).join('')}<span><small>الشروق</small><b>${clock(p.sun)}</b></span></div>`}
 function wxOpen(){if(isMob())return setView('wx',true);card.classList.add('open');setTimeout(()=>{const b=$('wxBox');b&&b.scrollIntoView({behavior:'smooth',block:'center'})},60)}
 // ---- الطقس والصلاة على امتداد الطريق (بطاقة المشوار) ----
 function jStops(r){const st=jc.stations;if(!st)return null;return[{n:st.a,f:0,s:'a',p:pts[0]},...st.list,{n:st.b,f:1,s:'b',p:pts[pts.length-1]}]}

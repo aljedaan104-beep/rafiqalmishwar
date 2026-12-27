@@ -60,12 +60,6 @@ function brFq(){const R=BR.d.fq;if(!R)return brWait('fq');const st=wasmStart().g
       return`<button class="ajr fqr" data-fq="${r.i}"><b>${k+1}. ${esc(r.n)}</b><span class="fyg ${lv[1]}">${lv[0]}</span><span class="fqbar"><u style="width:${Math.min(100,r.s/mx*100)}%"></u></span>
         <span>${esc(r.r)} · ${r.s.toFixed(0)} ملم${myPos?' · '+esc(fmtD(hav(myPos,r.ll))):''}</span><span>${!r.hit?'⏳ ما نزل مطر كافي للحين':Date.now()>r.hit+80*864e5?'📅 وقته عدّى ('+fd(r.hit+60*864e5)+' – '+fd(r.hit+80*864e5)+')':Date.now()>=r.hit+60*864e5?'📅 وقته الحين تقريباً (لين '+fd(r.hit+80*864e5)+')':'📅 يُتوقع يطلع تقريباً: '+fd(r.hit+60*864e5)+' – '+fd(r.hit+80*864e5)}</span></button>`}).join('')}</div>
     <p class="sub"><b>تقديري:</b> محسوب من نماذج المطر (Open-Meteo) لنقطة وسط كل منطقة، مو من محطات رصد ولا من ناس شافوه. أكّد من طبقة الربيع وأهل المنطقة.</p>`}
-function brTools(){const C=BS.camp,ck=C&&C.chk;return`<div class="qgrid">
-      <button class="qa t-amber" id="brCamp"><span class="qi">⛺</span><b>مخيمي</b><small>${C?(ck?esc(ck.msg||'تم الفحص'):'محفوظ'):'احفظه وافحص السيول'}</small></button>
-      <button class="qa t-teal" id="brBack"><span class="qi">${ico('home')}</span><b>الرجوع الآمن</b><small>${track.on?'يتسجّل الحين':track.pts.length>1?'مشيت '+esc(fmtD(trackLen())):'سجّل مسارك'}</small></button>
-      <button class="qa t-blue" id="brOff"><span class="qi">${ico('layers')}</span><b>خرائط بدون نت</b><small>${offAreas.length?offAreas.length+' منطقة محفوظة':'للبر بدون تغطية'}</small></button>
-      <button class="qa t-teal" id="brRuler"><span class="qi">${ico('ruler')}</span><b>المسطرة</b><small>قيس مسافة واتجاه</small></button>
-    </div>${ndviBtn()}`}
 function trkStats(){const P=track.pts;if(P.length<2)return'';const t0=P[0][2],t1=P[P.length-1][2],dur=t0&&t1?Math.max(0,t1-t0):0,d=trackLen(),v=dur>60000?d/(dur/3600000)/1000:0;
   const hm=ms=>{const m=Math.round(ms/60000);return m<60?m+' د':Math.floor(m/60)+' س '+(m%60)+' د'};
   return`<div class="tstat"><div><small>المسافة</small><b>${esc(fmtD(d))}</b></div><div><small>المدة</small><b>${dur?hm(dur):'—'}</b></div><div><small>متوسط السرعة</small><b>${v?v.toFixed(v<10?1:0)+' كم/س':'—'}</b></div><div><small>النقاط</small><b>${P.length}</b></div></div>`}
