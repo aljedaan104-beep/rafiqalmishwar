@@ -238,7 +238,7 @@ function volSet(v,live){v=Math.round(Math.min(1,Math.max(0,v))*100)/100;
   if(!live)try{const u=SPC.u;if(u&&speechSynthesis.speaking&&Math.abs((u.volume||1)-VOL)>.01){const rest=SPC.t.slice(SPC.i).trim();u.__dead=true;speechSynthesis.cancel();if(rest){const n=spUtt(rest,u.__done);SPC.u=n;SPC.t=rest;SPC.i=0;speechSynthesis.speak(n)}else{SPC.u=null;u.__done&&u.__done()}}}catch(e){}
   volPaint()}
 function volPaint(x){const v=x===undefined?VOL:x,r=$('volR'),l=$('volI');if(r&&document.activeElement!==r)r.value=Math.round(v*100);if(r)r.style.setProperty('--p',Math.round(v*100)+'%');if(l)l.textContent=v<=0?'🔇':v<.4?'🔈':v<.75?'🔉':'🔊'}
-function shhPaint(){const b=$('sndBar');if(!b)return;let on=false;try{on=speechSynthesis.speaking||speechSynthesis.pending}catch(e){}on=on||!!voiceOnce.r||!!(window.WT&&WT.playing);if(on&&b.hidden)volPaint();b.hidden=!on}
+function shhPaint(){const b=$('sndBar');if(!b)return;let on=false;try{on=speechSynthesis.speaking||speechSynthesis.pending}catch(e){}on=on||!!voiceOnce.r||!!(window.WT&&WT.playing);if(on&&b.hidden)volPaint();b.hidden=!on;if(on){const q=$('qkInfo');let lift='';try{if(q&&!q.hidden&&getComputedStyle(q).display!=='none'){const t=q.getBoundingClientRect().top;if(t>0)lift=Math.round(innerHeight-t+10)+'px'}}catch(e){}if(b.style.bottom!==lift)b.style.bottom=lift}}
 {const w=document.createElement('div');w.id='sndBar';w.hidden=true;w.setAttribute('role','group');w.setAttribute('aria-label','صوت رفيق');
  w.innerHTML='<span id="volI" aria-hidden="true">🔊</span><input type="range" id="volR" min="0" max="100" step="5" aria-label="مستوى صوت رفيق. للآخر يسكت">';
  document.body.appendChild(w);const r=$('volR');['pointerdown','touchstart','click'].forEach(ev=>r.addEventListener(ev,e=>e.stopPropagation()));
