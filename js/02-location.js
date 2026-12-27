@@ -85,17 +85,47 @@ function geoTick(){if(document.hidden){if(geoWatch!==null&&!geoActive())geoStop(
 setInterval(geoTick,10000);
 document.addEventListener('visibilitychange',()=>{if(document.hidden){if(!geoActive())geoStop()}else if(GEO.wanted||geoActive()){startGeo();geoTick()}});
 function stopGeoIfIdle(){if(!geoActive()){GEO.wanted=false;geoStop()}}
-function stopLoc(){if(locWatch!==null)navigator.geolocation.clearWatch(locWatch);locWatch=null;clearTimeout(locStop);$('fLoc').classList.remove('busy');if(myPos)$('fLoc').classList.add('on')}
+let rfFixEpoch=0;
+function stopLoc(){
+ rfFixEpoch++;
+ const id=locWatch;locWatch=null;clearTimeout(locStop);
+ if(id!==null)try{navigator.geolocation.clearWatch(id)}catch{}
+ $('fLoc').classList.remove('busy');if(myPos)$('fLoc').classList.add('on')
+}
+function rfPauseFix(){if(locWatch!==null)stopLoc()}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)rfPauseFix()});
+window.addEventListener('pagehide',rfPauseFix);
 function locate(){
-  if(!navigator.geolocation)return toast('المتصفح لا يدعم تحديد الموقع');
-  if(GEO.err===1)startGeo(true);
-  if(geoWatch!==null){if(myPos&&Date.now()-GEO.last<15000){map.setView(myPos,Math.max(map.getZoom(),16));return}GEO.focusUntil=Date.now()+25000;return toast('جاري تحديد موقعك بدقة…')}
-  stopLoc();bestAcc=Infinity;$('fLoc').classList.add('busy');toast('جاري تحديد موقعك بدقة…');let first=true;
-  locWatch=navigator.geolocation.watchPosition(p=>{const acc=p.coords.accuracy;if(!first&&acc>bestAcc)return;bestAcc=acc;
-    setMyDot([p.coords.latitude,p.coords.longitude],acc);if(first){map.setView(myPos,Math.max(map.getZoom(),16));first=false}else map.panTo(myPos);
-    if(acc<=10){stopLoc();toast('حددت موقعك بدقة ±'+Math.round(acc)+' م')}refresh()},
-  e=>{stopLoc();toast(e.code===1?'اسمح للمتصفح باستخدام موقعك من الإعدادات':'ما قدرت أحدد موقعك، جرّب في مكان مفتوح')},{enableHighAccuracy:true,maximumAge:0,timeout:20000});
-  locStop=setTimeout(()=>{if(locWatch===null)return;stopLoc();if(myPos)toast('أفضل دقة: ±'+Math.round(bestAcc)+' م')},25000)}
+ if(!navigator.geolocation)return toast('المتصفح لا يدعم تحديد الموقع');
+ stopLoc();
+ if(GEO.err===1)startGeo(true);
+ if(geoWatch!==null){
+  if(myPos&&Date.now()-GEO.last<15000){map.setView(myPos,Math.max(map.getZoom(),16));return}
+  GEO.focusUntil=Date.now()+25000;return toast('جاري تحديد موقعك بدقة…')
+ }
+ const token=rfFixEpoch,started=Date.now();
+ bestAcc=Infinity;$('fLoc').classList.add('busy');toast('جاري تحديد موقعك بدقة…');
+ const finish=msg=>{if(token!==rfFixEpoch)return;stopLoc();toast(msg)};
+ const timeout=()=>finish(Number.isFinite(bestAcc)?'أفضل دقة تقريبية ±'+Math.ceil(bestAcc)+' م':'لم تصل قراءة جديدة. جرّب في مكان مفتوح.');
+ const receive=p=>{
+  if(token!==rfFixEpoch||!p?.coords)return;
+  const {latitude:lat,longitude:lng,accuracy:acc}=p.coords;
+  if(![lat,lng,acc,p.timestamp].every(Number.isFinite)||Math.abs(lat)>90||Math.abs(lng)>180||acc<=0||
+   acc>=bestAcc||p.timestamp<started||p.timestamp>Date.now()||Date.now()-p.timestamp>15000)return;
+  const first=!Number.isFinite(bestAcc);bestAcc=acc;
+  setMyDot([lat,lng],acc);
+  if(first)map.setView(myPos,Math.max(map.getZoom(),16));else map.panTo(myPos);
+  if(acc<=10)finish('دقة الموقع التقريبية ±'+Math.ceil(acc)+' م');
+  refresh()
+ };
+ try{
+  const id=navigator.geolocation.watchPosition(receive,e=>{
+   if(e.code===1)finish('اسمح للمتصفح باستخدام موقعك من الإعدادات');else timeout()
+  },{enableHighAccuracy:true,maximumAge:0,timeout:20000});
+  if(token!==rfFixEpoch){navigator.geolocation.clearWatch(id);return}
+  locWatch=id;locStop=setTimeout(timeout,25000)
+ }catch{finish('تعذر تشغيل تحديد الموقع. تحقق من إذن الموقع.')}
+}
 $('fLoc').onclick=locate;
 
 // ================= تسجيل المسار للرجوع الآمن =================
