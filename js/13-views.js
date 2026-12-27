@@ -37,8 +37,8 @@ async function startShare(){
   if(!myName())return setView('w0',true);
   shareBusy=true;wiz.title='رحلة '+myName();wiz.dest=null;
   const b=$('w0Go');if(b){b.disabled=true;b.textContent='جاري تجهيز الرحلة…'}
-  try{if(await createTrip())setView('w3',true);else toast('ما قدرت أبدأ المشاركة، جرّب مرة ثانية')}
-  catch(_){toast('تعذّر بدء المشاركة. تأكد من الاتصال وحاول مرة ثانية.');if(live.room&&!live.joined)try{closeRoom(true)}catch(_){}}
+  try{const reason=rfTripBlock();if(reason)return toast(reason);if(await createTrip())setView('w3',true);else toast('لم تبدأ المشاركة. تحقق من وجود رحلة مفتوحة قبل إعادة المحاولة.')}
+  catch(_){toast('تعذّر بدء المشاركة. تأكد من الاتصال وحاول مرة ثانية.');if(live.room&&!live.joined)try{closeRoom(true,true)}catch(_){}}
   finally{shareBusy=false;if(view==='w0')render();tabPaint()}
 }
 function openOfflineFromHome(){off.est=null;off.layer=null;off.from=null;setView('offline',true)}
@@ -138,7 +138,7 @@ w2:{html(){const D=wiz.dest;return`<div class="v">${steps(2)}
  bind(){$('wPrev').onclick=()=>setView('w1',true);
   if($('wDestName'))$('wDestName').oninput=e=>{wiz.dest.n=e.target.value.trim()||'الوجهة';placeDest(wiz.dest)};
   $('wNext2').onclick=next;if($('wSkip'))$('wSkip').onclick=next;
-  async function next(){if(shareBusy)return;shareBusy=true;const b=$('wNext2'),skip=$('wSkip');if(b){b.disabled=true;b.textContent='لحظة…'}if(skip)skip.disabled=true;try{if(await createTrip())setView('w3',true);else if(view==='w2')toast('تعذّر تجهيز الرحلة؛ جرّب مجدداً')}catch(_){if(live.room&&!live.joined)closeRoom(true,true);toast('تعذّر تجهيز الرحلة')}finally{shareBusy=false;if(view==='w2')render();tabPaint()}}}},
+  async function next(){if(shareBusy)return;shareBusy=true;const b=$('wNext2'),skip=$('wSkip');if(b){b.disabled=true;b.textContent='لحظة…'}if(skip)skip.disabled=true;try{const reason=rfTripBlock();if(reason)return toast(reason);if(await createTrip())setView('w3',true);else if(view==='w2')toast('تعذّر تجهيز الرحلة؛ جرّب مجدداً')}catch(_){if(live.room&&!live.joined)closeRoom(true,true);toast('تعذّر تجهيز الرحلة')}finally{shareBusy=false;if(view==='w2')render();tabPaint()}}}},
 
 wx:{html(){const[ll,where]=wxSpot(),P=ajCurrent(),T=WXT,w=WXC.peek(wxKey(ll)),html=w?wxHtml(w,where,ll):'';
   const tb=[['now','الحين'],['days','الأيام'],['wind','الرياح'],['rain','المطر']];
@@ -365,7 +365,7 @@ plc:{html(){const F=PL.form;
       <button class="btn sm" data-more="${isMine?'m':'n'}${i}" aria-label="خيارات">⋯</button><button class="btn pri sm" data-go="${isMine?'m':'n'}${i}">توجّه</button></div>`};
   return`<div class="v plc">
    <div class="thead"><div class="ttl2">الأماكن</div><button class="ib" id="plClose" aria-label="إغلاق">${ico('x')}</button></div>
-   <div class="plTop"><button class="btn pri sm" data-p="new">＋ مكان جديد</button><input class="in" id="plQ" placeholder="ابحث في أماكنك والمواقع البرية" value="${esc(PL.q)}"></div>
+   <div class="parkActions"><button class="btn pri sm" data-p="new">＋ مكان جديد</button><button type="button" id="parkOpen" class="btn ghost sm">موقف سيارتي</button></div><div class="plTop"><input class="in" id="plQ" placeholder="ابحث في أماكنك والمواقع البرية" value="${esc(PL.q)}"></div>
    <div class="seg" style="width:100%"><button type="button" data-tab="mine" aria-pressed="${PL.tab==='mine'}">أماكني ${BS.pts.length}</button><button type="button" data-tab="near" aria-pressed="${PL.tab==='near'}">حولي ${PL.near?PL.near.length:''}</button></div>
    ${PL.tab==='near'?`<div class="plF">${[['all','الكل'],...Object.entries(PNEAR).map(([k,v])=>[k,v.e+' '+v.n])].map(([k,t])=>`<button class="plChip" data-f="${k}" aria-pressed="${PL.f===k}">${t}</button>`).join('')}</div>
      <p class="fine">${PL.busy?'⏳ أدوّر الأماكن حولك…':PL.near?`أقرب ${Math.min(near.length,60)} مكان${PL.f==='all'||!PNEAR[PL.f].r?' خلال 50 كم':' خلال '+(PNEAR[PL.f].r/1000)+' كم'} · من ${PL.gN?(PL.near.some(p=>p.src==='tt')?'TomTom و':'Google Maps و'):''}OpenStreetMap${PL.ovN?' وOverture Maps':''}`:'اختر نوع أو اسحب للتحديث'}</p>
@@ -808,3 +808,87 @@ $('fFit').onclick=()=>{const all=[...pts];for(const m of live.members.values())a
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){if(live.joined){maybeSend(true);wake()}}else saveTrack(true)});
 setInterval(()=>{if(!live.room)return;maybeSend();for(const m of live.members.values())m.mk.setIcon(memberIcon(m));groupCheck();refresh()},15000);
 
+
+;(()=>{
+'use strict';
+const key='rafiq.parking.v1';
+const valid=p=>p&&Number.isFinite(p.lat)&&Math.abs(p.lat)<=90&&Number.isFinite(p.lng)&&Math.abs(p.lng)<=180&&Number.isFinite(p.acc)&&p.acc>0;
+function best(old,geo){
+ const c=geo.coords,p={lat:c.latitude,lng:c.longitude,acc:c.accuracy};
+ return valid(p)&&Date.now()-geo.timestamp<30000&&(!old||old.acc>p.acc)?p:old;
+}
+let pin;
+function openParking(){
+ if(document.getElementById('parkDialog'))return;
+ let saved;
+ try{saved=JSON.parse(localStorage.getItem(key))}catch{return toast('تعذّر فتح بيانات الموقف على هذا الجهاز')}
+ const d=document.createElement('dialog');d.id='parkDialog';d.dir='rtl';d.setAttribute('aria-labelledby','parkTitle');
+ d.innerHTML=`<form><div class="parkRow"><strong id="parkTitle">موقف سيارتي</strong><button type="button" class="ib" aria-label="إغلاق" data-close>×</button></div>
+ <p data-info></p><button type="button" class="btn pri" data-show>وين سيارتي؟</button>
+ <label>الطابق كما على اللوحة<input class="in" name="level" maxlength="18" placeholder="مثلاً B2 أو الأرضي"></label>
+ <label>الموقف أو العمود<input class="in" name="slot" maxlength="32" placeholder="مثلاً C-127"></label>
+ <label>علامة قريبة<input class="in" name="note" maxlength="100" placeholder="مثلاً بجوار المصعد الأخضر"></label>
+ <button type="button" class="btn ghost" data-locate>حدّد موقعي الآن</button>
+ <p aria-live="polite" data-status></p>
+ <small>الطابق تسجّله بنفسك. تُحفظ التفاصيل على هذا الجهاز فقط. لحفظ موقف جديد استبدل بيانات الموقف السابق.</small>
+ <button class="btn pri" data-save>حفظ الموقف</button>
+ <div class="parkRow"><button type="button" class="btn ghost" data-new>موقف جديد</button><button type="button" class="btn ghost" data-delete>حذف المحفوظ</button></div></form>`;
+ document.body.append(d);
+ const el=k=>d.querySelector('[data-'+k+']'),f=d.querySelector('form'),fields=['level','slot','note'];
+ let point=valid(saved?.point)?saved.point:null,watch=null,timer,epoch=0,fresh=!saved;
+ const status=t=>el('status').textContent=t;
+ const accuracy=()=>point?'نطاق الدقة المبلغ عنه نحو '+Math.ceil(point.acc)+' م'+(point.acc>25?'، الإشارة ضعيفة. تأكد من رقم العمود.':''):'يمكن حفظ تفاصيل اللوحة دون إحداثيات.';
+ const stop=()=>{epoch++;clearTimeout(timer);if(watch!==null)navigator.geolocation.clearWatch(watch);watch=null;el('save').disabled=false;el('locate').disabled=false};
+ const clearPin=()=>{if(pin){map.removeLayer(pin);pin=null}};
+ function reset(data){
+  stop();fresh=!data;point=valid(data?.point)?data.point:null;
+  fields.forEach(k=>f.elements[k].value=data?.[k]||'');
+  el('info').textContent=data?'آخر حفظ '+new Date(data.at).toLocaleString('ar-SA'):'أدخل تفاصيل اللوحة أو حدّد موقع السيارة.';
+  el('show').hidden=!point;el('delete').hidden=!saved;el('new').hidden=!data;
+  el('save').textContent=data?'تحديث الموقف':'حفظ الموقف';status(accuracy());
+ }
+ d.onclose=()=>{stop();d.remove()};el('close').onclick=()=>d.close();
+ el('new').onclick=()=>reset(null);
+ el('locate').onclick=()=>{
+  if(!navigator.geolocation)return status('الموقع غير متاح. أدخل بيانات اللوحة.');
+  stop();const token=epoch;let sample=null;
+  el('save').disabled=el('locate').disabled=true;status('جارٍ تحسين الدقة لمدة تصل إلى ١٢ ثانية…');
+  const finish=()=>{if(epoch!==token)return;stop();if(sample){point=sample;status(accuracy()+' اضغط حفظ لاعتماد الموقع.')}else status('لم نحصل على موقع جديد. '+(point?'بقيت الإحداثيات السابقة.':'يمكن حفظ تفاصيل اللوحة.'))};
+  timer=setTimeout(finish,12000);
+  try{watch=navigator.geolocation.watchPosition(g=>{
+   if(epoch!==token)return;sample=best(sample,g);if(sample?.acc<=5)finish()
+  },e=>{if(e.code===1)finish()},{enableHighAccuracy:true,maximumAge:0,timeout:11000})}catch{finish()}
+ };
+ el('show').onclick=()=>{
+  if(!valid(saved?.point))return;
+  const {lat,lng,acc}=saved.point;d.close();setView('home');clearPin();
+  const label=document.createElement('div');label.dir='rtl';
+  label.textContent=['سيارتي',saved.level&&'الطابق '+saved.level,saved.slot,saved.note,'دقة تقريبية '+Math.ceil(acc)+' م'].filter(Boolean).join(' · ');
+  const ll=[lat,lng];map.setView(ll,18);
+  pin=L.layerGroup([L.circle(ll,{radius:acc,color:'#98701b',weight:1}),L.marker(ll).bindPopup(label)]).addTo(map);
+  pin.getLayers()[1].openPopup();
+ };
+ el('delete').onclick=()=>{
+  if(!confirm('حذف الموقف المحفوظ من هذا الجهاز؟'))return;
+  try{localStorage.removeItem(key)}catch{return status('تعذّر الحذف')}
+  saved=null;clearPin();reset(null);status('تم حذف الموقف')
+ };
+ f.onsubmit=e=>{
+  e.preventDefault();if(el('save').disabled)return;
+  const data=Object.fromEntries(fields.map(k=>[k,f.elements[k].value.trim()]));
+  if(!point&&!Object.values(data).some(Boolean))return status('أدخل تفاصيل الموقف أو حدّد الموقع أولًا.');
+  if(saved&&fresh&&!confirm('استبدال الموقف السابق؟'))return;
+  const next={...data,point,at:Date.now()};
+  try{localStorage.setItem(key,JSON.stringify(next))}catch{return status('تعذّر الحفظ. تحقق من مساحة الجهاز وإعدادات التخزين.')}
+  clearPin();saved=next;reset(saved);status('تم الحفظ على هذا الجهاز. '+accuracy())
+ };
+ reset(saved);d.showModal()
+}
+document.addEventListener('click',e=>{if(e.target.closest?.('#parkOpen'))openParking()});
+})();
+function rfTripBlock(){
+ if(!BROKERS.length)return 'الرحلات غير مهيأة في هذه النسخة. تحقّق من التحديثات.';
+ if(!globalThis.crypto?.subtle)return 'افتح رفيق عبر اتصال آمن في متصفح يدعم تشفير الرحلات.';
+ if(navigator.onLine===false)return 'الجهاز غير متصل. أعد الاتصال ثم ابدأ المشاركة.';
+ return '';
+}
