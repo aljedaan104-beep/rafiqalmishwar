@@ -22,11 +22,12 @@ N.forEach(function(n){{S[n]=window[n]=function(){{var a=arguments;return load().
 if(/^#(tour|%D8%AC%D9%88%D9%84%D8%A9|جولة)$/i.test(location.hash))load();}})();""" for f,ns in LAZY.items())
 open('js/min/34-lazy.js','w',encoding='utf-8').write('/* يحمّل الميزات الثقيلة وقت الحاجة — يبنيه tools/build_lean.py */\n'+lazy_src+'\n')
 def sub(m):
-    f=m.group(1)
-    if f in LAZY:return '<script src="'+ref('34-lazy.js')+'"></script>'
-    return '<script src="'+ref(f)+'"></script>'
-idx=re.sub(r'<script src="js/(?:min/)?([0-9][^"?/]*\.js)\?v=[^"]*"></script>',sub,idx)
-idx=re.sub(r'<script src="js/min/34-lazy\.js\?v=[^"]*"></script>','<script src="'+ref('34-lazy.js')+'"></script>',idx)
+    d,mn,f=m.group(1) or '',m.group(2) or '',m.group(3)
+    if f in LAZY:return '<script'+d+' src="'+ref('34-lazy.js')+'"></script>'
+    if not mn:return '<script'+d+' src="js/'+f+'?v='+H('js/'+f)[:8]+'"></script>'  # ملف غير مضغوط (مثل 35-dock) يبقى كما هو
+    return '<script'+d+' src="'+ref(f)+'"></script>'
+# يحافظ على defer (من 22.2 كل السكربتات defer)
+idx=re.sub(r'<script( defer)? src="js/(min/)?([0-9][^"?/]*\.js)\?v=[^"]*"></script>',sub,idx)
 fc='css/fonts.css';idx=re.sub(r'<link rel="stylesheet" href="(?:https://fonts\.googleapis\.com/css2[^"]*|css/fonts\.css\?v=[^"]*)">','<link rel="stylesheet" href="'+fc+'?v='+H(fc)[:8]+'">',idx)
 if ver:idx=re.sub(r'(id="rfVersion" dir="ltr">)[^<]*<',r'\g<1>'+ver+'<',idx)
 open('index.html','w',encoding='utf-8').write(idx)

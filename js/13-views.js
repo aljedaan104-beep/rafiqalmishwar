@@ -86,6 +86,7 @@ home:{html(){
         ${btn('hBack','shield','الرجوع الآمن',track.on?'مسارك قيد التسجيل':track.pts.length>1?'لديك مسار مسجّل':'تسجيل المسار والرجوع')}
         ${btn('hSaved','save','محفوظاتي',nSaved?nSaved+' مسار محفوظ':'المسارات المحفوظة')}
         ${btn('hGrp','users','مجموعتي','الأصدقاء والدعوات')}
+        ${btn('hSplit','check','حساب الطلعة','قسّم المصاريف على الربع')}
         ${btn('hShare','share','شارك التطبيق')}
       </div>
     </section>
@@ -100,6 +101,7 @@ home:{html(){
  bind(){
   $('hMenuClose').onclick=()=>{if(window.hmOpen)hmOpen(false,true)};
   $('hShare').onclick=shareApp;
+  if($('hSplit'))$('hSplit').onclick=()=>{if(VIEWS.split)setView('split',true);else toast('حدّث التطبيق عشان تفتح حساب الطلعة')};
   $('hBack').onclick=()=>setView('back',true);
   $('hSaved').onclick=()=>{cleanOpen=false;setView('saved',true)};
   $('hSet').onclick=()=>setView('set',true);

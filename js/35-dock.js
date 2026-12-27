@@ -19,7 +19,7 @@ function current(){
  if(body.classList.contains('hmOpen'))return 'more';
  const page=body.dataset.view||'home';
  if(page==='home')return 'home';
- if(['set','sugg'].includes(page))return 'more';
+ if(['set','sugg','split'].includes(page))return 'more';
  if(groups.nearby.some(([key])=>key===page))return 'nearby';
  return 'journeys'
 }
