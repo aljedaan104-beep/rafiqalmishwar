@@ -296,10 +296,10 @@ body.playing #card,body.playing .fabs{opacity:0;pointer-events:none;transition:o
 <div class="ovbar" id="ovBar" role="toolbar" aria-label="طبقات فوق الخريطة"></div>
 <div class="top">
   <form class="search glass" id="fSearch" role="search">
-    <div class="brand" aria-hidden="true"><img src="icon-192.png?v=237" alt="" width="42" height="42" style="display:block;width:100%;height:100%;border-radius:inherit"></div>
+    <label class="brand" for="q" title="ابحث في رفيق المشوار"><img src="falcon-sticker.svg" alt="" draggable="false"></label>
     <input id="q" type="search" enterkeyhint="search" placeholder="ابحث أو اسأل رفيق…" aria-label="بحث" autocomplete="off">
     <button type="button" class="mic" id="bMic" aria-label="اسأل بصوتك" title="اسأل بصوتك"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3.5"/><path d="M8.5 21.5h7"/></svg></button>
-    <button type="button" class="ib rf-check" aria-label="التحقق من تحديث رفيق" aria-describedby="rfVersion" title="التحقق من تحديث رفيق"><span aria-hidden="true">↻</span><bdi id="rfVersion" dir="ltr">23.7</bdi></button><button type="button" id="rfStore" aria-label="متجر، بحث المنشآت" aria-haspopup="dialog" aria-controls="rfShop"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 10v11h18V10M2 8l2-5h16l2 5v1a2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0V8ZM2 8h20M9 21v-6h6v6"/></svg><span>متجر</span></button>
+    <button type="button" class="ib rf-check" aria-label="التحقق من تحديث رفيق" aria-describedby="rfVersion" title="التحقق من تحديث رفيق"><span aria-hidden="true">↻</span><bdi id="rfVersion" dir="ltr">23.8</bdi></button><button type="button" id="rfStore" aria-label="متجر، بحث المنشآت" aria-haspopup="dialog" aria-controls="rfShop"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 10v11h18V10M2 8l2-5h16l2 5v1a2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0V8ZM2 8h20M9 21v-6h6v6"/></svg><span>متجر</span></button>
     <button type="submit" aria-label="بحث"><svg class="i"><use href="#i-search"/></svg></button>
   </form>
   <dialog id="rfShop" aria-labelledby="rfShopTitle" dir="rtl">
@@ -1666,5 +1666,13 @@ width:min(94vw,460px)!important;max-height:calc(90dvh - var(--tb))!important;ove
 #rfHub button:disabled{opacity:.6}
 </style>
 <script defer src="js/35-dock.js?v=22b75563"></script>
+<style>
+#fSearch{overflow:visible}#fSearch #q{min-width:0}
+#fSearch .brand{position:relative;background:transparent!important;box-shadow:none!important;cursor:text;touch-action:manipulation}
+#fSearch .brand img{position:absolute;top:50%;left:50%;width:48px;height:57px;object-fit:contain;max-width:none;transform:translate(-50%,calc(-50% + 3px));filter:drop-shadow(0 3px 6px rgba(15,22,48,.25));user-select:none}
+@media(prefers-color-scheme:dark){#fSearch .brand img{filter:drop-shadow(0 3px 6px rgba(15,22,48,.15))}}
+@media(prefers-reduced-motion:no-preference){#fSearch .brand img{transition:transform .14s ease,filter .14s ease}}
+#fSearch .brand:active img{transform:translate(-50%,calc(-50% + 5px));filter:drop-shadow(0 1px 2px rgba(15,22,48,.12))}
+</style>
 </body>
 </html>
