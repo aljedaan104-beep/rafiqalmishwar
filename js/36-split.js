@@ -1,5 +1,6 @@
 // رفيق المشوار: حساب الطلعة — تقسيم المصاريف على الربع ومين يحوّل لمين
-// يُحفظ في الجهاز فقط (rafiq.split). المبلغ يقبل عمليات مثل 120+35 أو 3×45.
+// يُحفظ في الجهاز فقط (rafiq.split). ثلاث خطوات: الأسماء، مين دفع وكم، النتيجة. المبلغ يقبل 120+35.
+// المصروف الجديد على الكل (on:['*']) ويشمل من ينضاف بعدين.
 (()=>{
 'use strict';
 if(typeof VIEWS!=='object'||VIEWS.split)return;
@@ -22,7 +23,7 @@ const fm=v=>{const r=Math.round(v*100)/100;return(Number.isInteger(r)?String(r):
 const sar=v=>fm(v)+' ر.س';
 function totals(){
   const T={};for(const p of S.p)T[p]={paid:0,share:0};let all=0;
-  for(const x of S.e){const on=x.on.filter(p=>T[p]);if(!on.length||!T[x.by])continue;all+=x.a;T[x.by].paid+=x.a;const each=x.a/on.length;for(const p of on)T[p].share+=each}
+  for(const x of S.e){const on=x.on[0]==='*'?S.p.slice():x.on.filter(p=>T[p]);if(!on.length||!T[x.by])continue;all+=x.a;T[x.by].paid+=x.a;const each=x.a/on.length;for(const p of on)T[p].share+=each}
   return{T,all}
 }
 function settle(T){
@@ -33,9 +34,9 @@ function settle(T){
 }
 function summary(){
   const{T,all}=totals(),st=settle(T);
-  const lines=['🧾 حساب الطلعة — رفيق المشوار','المجموع: '+sar(all)];
-  for(const p of S.p)lines.push('• '+p+': دفع '+sar(T[p].paid)+' · نصيبه '+sar(T[p].share));
-  lines.push(st.length?'التحويلات:':'ما على أحد شي ✅');for(const[a,b,v]of st)lines.push('• '+a+' يحوّل لـ '+b+' '+sar(v));
+  const lines=['🧾 حساب الطلعة','المجموع: '+sar(all)];
+  for(const x of S.e)lines.push('• '+x.by+' دفع '+sar(x.a)+(x.d?' ('+x.d+')':''));
+  lines.push(st.length?'التحويلات:':'✅ متعادلين');for(const[a,b,v]of st)lines.push('• '+a+' يحوّل لـ '+b+' '+sar(v));
   return lines.join('\n')
 }
 const armed=k=>sure===k&&Date.now()<sureT;
@@ -59,76 +60,71 @@ if(!document.getElementById('spCss')){const st=document.createElement('style');s
 .sp td,.sp th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:right}
 .sp th{color:var(--mut);font-weight:700;font-size:13px}
 .sp .pos{color:#1f8a4c;font-weight:700}.sp .neg{color:#b3261e;font-weight:700}
+.sp .chip.sure{background:#b3261e;border-color:#b3261e;color:#fff}
+.sp .ex small{display:inline;margin-inline-start:6px}
+.sp .pay{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:12px 14px;border-radius:14px;background:var(--chip);font-size:16px}
+.sp .pay span{margin-inline-start:auto;font:800 17px/1.2 "Readex Pro",Tajawal,sans-serif;font-variant-numeric:tabular-nums}
+.sp .tot .big,.sp .tot>.fine{text-align:center}
 .sp .tr{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px dashed var(--line);font-weight:700}
-.sp .prev{color:var(--mut);font-size:13px;min-height:18px}
+.sp .prev{color:var(--mut);font-size:13px;margin-top:-6px}.sp .prev:empty{display:none}
 .sp .acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 `;document.head.appendChild(st)}
 VIEWS.split={
 html(){
-  const P=S.p;if(!P.includes(D.by))D.by=P[0]||'';const on=D.on?D.on.filter(p=>P.includes(p)):P.slice();
+  const P=S.p;if(!P.includes(D.by))D.by=P[0]||'';
   const{T,all}=totals(),st=settle(T),v=calc(D.a);
+  const shares=P.map(p=>Math.round(T[p].share*100)/100),even=shares.every(x=>Math.abs(x-shares[0])<0.01);
   const crewNames=(typeof crew!=='undefined'&&Array.isArray(crew)?crew:[]).map(c=>String(c&&c.n||'').trim()).filter(n=>n&&!P.includes(n));
   const me=(typeof myName==='function'&&myName())||'';
+  const sugg=[...(me&&!P.includes(me)?[me]:[]),...crewNames].slice(0,10);
   return`<div class="v sp">
   <div class="thead"><div class="ttl2">حساب الطلعة</div><button class="ib" id="spClose" aria-label="إغلاق">${ico('x')}</button></div>
-  <p class="sub">سجّل وش دفع كل واحد، ورفيق يقسّم ويقولك مين يحوّل لمين.</p>
-  <h3>الربع ${P.length?'('+P.length+')':''}</h3>
-  ${P.length?`<div class="chips">${P.map(p=>`<button type="button" class="chip" data-rm="${esc(p)}" aria-label="${armed('p:'+p)?'تأكيد حذف '+esc(p):'حذف '+esc(p)}">${esc(p)}<span class="x" aria-hidden="true">${armed('p:'+p)?'متأكد؟':'×'}</span></button>`).join('')}</div>`:'<p class="fine">أضف أسماء اللي معك في الطلعة.</p>'}
-  <div class="row2"><input class="in" id="spName" maxlength="24" placeholder="اسم واحد من الربع" autocomplete="off"><button class="btn" type="button" id="spAddP">أضف</button></div>
-  ${(me&&!P.includes(me))||crewNames.length?`<div class="chips">${me&&!P.includes(me)?`<button type="button" class="chip" data-add="${esc(me)}">＋ ${esc(me)} (أنا)</button>`:''}${crewNames.slice(0,12).map(n=>`<button type="button" class="chip" data-add="${esc(n)}">＋ ${esc(n)}</button>`).join('')}</div>`:''}
-  ${P.length?`<h3>مصروف جديد</h3>
-  <input class="in" id="spD" maxlength="40" placeholder="وش هو؟ (حطب، بنزين، عشاء…)" value="${esc(D.d)}">
-  <input class="in" id="spA" inputmode="decimal" maxlength="60" placeholder="المبلغ — تقدر تكتب 120+35 أو 3×45" value="${esc(D.a)}" autocomplete="off">
-  <div class="prev" id="spPrev" aria-live="polite">${D.a&&!/^[\d٠-٩.]+$/.test(D.a.trim())?(isFinite(v)?'= '+sar(v):'العملية غير صحيحة'):''}</div>
-  <label class="fine" for="spBy">مين دفع؟</label>
-  <select class="in" id="spBy">${P.map(p=>`<option${p===D.by?' selected':''}>${esc(p)}</option>`).join('')}</select>
-  <div class="fine">على مين؟ ${on.length===P.length?'(الكل)':'('+on.length+' من '+P.length+')'}</div>
-  <div class="chips" id="spOn">${P.map(p=>`<button type="button" class="chip" data-on="${esc(p)}" aria-pressed="${on.includes(p)}">${esc(p)}</button>`).join('')}</div>
-  <button class="btn pri big" type="button" id="spAddE">أضف المصروف</button>`:''}
-  ${S.e.length?`<h3>المصاريف (${S.e.length})</h3>
-  ${S.e.map((x,i)=>`<div class="ex"><div><b>${esc(x.d||'مصروف')}</b><small>دفعها ${esc(x.by)} · ${x.on.length===P.length&&P.every(p=>x.on.includes(p))?'على الكل':'على '+esc(x.on.join('، '))}</small></div><b class="amt">${sar(x.a)}</b><button type="button" data-del="${i}" class="${armed('e:'+i)?'sure':''}" aria-label="${armed('e:'+i)?'تأكيد الحذف':'حذف المصروف'}">${armed('e:'+i)?'متأكد؟':'🗑'}</button></div>`).join('')}
-  <div class="tot"><div class="fine">المجموع</div><div class="big">${sar(all)}</div>
-  <table><thead><tr><th>الاسم</th><th>دفع</th><th>نصيبه</th><th>الفرق</th></tr></thead><tbody>
-  ${P.map(p=>{const b=T[p].paid-T[p].share;return`<tr><td>${esc(p)}</td><td>${fm(T[p].paid)}</td><td>${fm(T[p].share)}</td><td class="${b>0.004?'pos':b<-0.004?'neg':''}">${b>0.004?'+':''}${fm(b)}</td></tr>`}).join('')}
-  </tbody></table></div>
-  <h3>مين يحوّل لمين</h3>
-  ${st.length?st.map(([a,b,v])=>`<div class="tr"><span>${esc(a)} يحوّل لـ ${esc(b)}</span><span>${sar(v)}</span></div>`).join(''):'<p class="fine">✅ الحساب متعادل، ما على أحد شي.</p>'}
-  <div class="acts"><button class="btn" type="button" id="spShare">${ico('share')}شارك الحساب</button>
-  <button class="btn${armed('all')?' pri':''}" type="button" id="spNew">${armed('all')?'متأكد؟ يمسح الكل':'طلعة جديدة'}</button></div>`:''}
-  <p class="fine">الحساب محفوظ في جوالك فقط.</p></div>`},
+  <h3>١. مين معك؟</h3>
+  ${P.length?`<div class="chips">${P.map(p=>`<button type="button" class="chip${armed('p:'+p)?' sure':''}" data-rm="${esc(p)}" aria-label="${armed('p:'+p)?'تأكيد حذف '+esc(p):'حذف '+esc(p)}">${esc(p)}<span class="x" aria-hidden="true">${armed('p:'+p)?'احذف؟':'×'}</span></button>`).join('')}</div>`:''}
+  <div class="row2"><input class="in" id="spName" maxlength="24" placeholder="اكتب اسم وأضفه" autocomplete="off"><button class="btn" type="button" id="spAddP">أضف</button></div>
+  ${sugg.length?`<div class="chips">${sugg.map(n=>`<button type="button" class="chip" data-add="${esc(n)}">＋ ${esc(n)}</button>`).join('')}</div>`:''}
+  ${P.length>1?`<h3>٢. مين دفع وكم؟</h3>
+  <div class="chips" id="spBy">${P.map(p=>`<button type="button" class="chip" data-by="${esc(p)}" aria-pressed="${p===D.by}">${esc(p)}</button>`).join('')}</div>
+  <div class="row2"><input class="in" id="spA" inputmode="decimal" maxlength="40" placeholder="المبلغ" value="${esc(D.a)}" autocomplete="off"><button class="btn pri" type="button" id="spAddE">أضف</button></div>
+  <div class="prev" id="spPrev" aria-live="polite">${D.a&&!/^[\d٠-٩.]+$/.test(D.a.trim())&&isFinite(v)?'= '+sar(v):''}</div>
+  ${S.e.map((x,i)=>`<div class="ex"><span>${esc(x.by)} دفع${x.d?' <small>'+esc(x.d)+'</small>':''}</span><b class="amt">${sar(x.a)}</b><button type="button" data-del="${i}" class="${armed('e:'+i)?'sure':''}" aria-label="${armed('e:'+i)?'تأكيد الحذف':'حذف'}">${armed('e:'+i)?'احذف؟':'×'}</button></div>`).join('')}`:P.length===1?'<p class="fine">أضف شخص ثاني على الأقل.</p>':''}
+  ${S.e.length&&P.length>1?`<h3>٣. النتيجة</h3>
+  <div class="tot"><div class="fine">المجموع ${sar(all)}</div>
+  ${even?`<div class="big">${sar(shares[0])}</div><div class="fine">على كل واحد</div>`:P.map((p,i)=>`<div class="tr"><span>${esc(p)}</span><span>${sar(shares[i])}</span></div>`).join('')}</div>
+  ${st.length?st.map(([a,b,v])=>`<div class="pay"><b>${esc(a)}</b> يحوّل لـ <b>${esc(b)}</b><span>${sar(v)}</span></div>`).join(''):'<p class="fine">✅ متعادلين، ما على أحد شي.</p>'}
+  <div class="acts"><button class="btn" type="button" id="spShare">${ico('share')}شارك</button>
+  <button class="btn${armed('all')?' pri':''}" type="button" id="spNew">${armed('all')?'متأكد؟':'ابدأ من جديد'}</button></div>`:''}
+  </div>`},
 bind(){
   const $=id=>document.getElementById(id);
   $('spClose').onclick=goBack;
-  const keep=()=>{const d=$('spD'),a=$('spA'),b=$('spBy');if(d)D.d=d.value;if(a)D.a=a.value;if(b)D.by=b.value};
+  const keep=()=>{const a=$('spA');if(a)D.a=a.value};
   const addP=n=>{n=String(n||'').replace(/\s+/g,' ').trim().slice(0,24);if(!n)return false;
     if(S.p.some(p=>p.toLowerCase()===n.toLowerCase())){toast('«'+n+'» موجود');return false}
     if(S.p.length>=40){toast('وصلت الحد: 40 شخص');return false}
-    S.p.push(n);if(D.on)D.on.push(n);save();return true};
+    S.p.push(n);if(!D.by)D.by=n;save();return true};
   const nm=$('spName');
   $('spAddP').onclick=()=>{keep();if(addP(nm.value)){render();$('spName')?.focus()}};
   nm.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('spAddP').click()}};
   document.querySelectorAll('.sp [data-add]').forEach(b=>b.onclick=()=>{keep();if(addP(b.dataset.add))render()});
   document.querySelectorAll('.sp [data-rm]').forEach(b=>b.onclick=()=>{keep();const p=b.dataset.rm;
-    if(!armed('p:'+p)&&S.e.some(x=>x.by===p||x.on.includes(p))){arm('p:'+p);if(S.e.some(x=>x.by===p))toast('اضغط مرة ثانية: ينحذف «'+p+'» مع المصاريف اللي دفعها');return render()}
-    sure='';S.p=S.p.filter(x=>x!==p);S.e=S.e.filter(x=>x.by!==p).map(x=>({...x,on:x.on.filter(y=>y!==p)})).filter(x=>x.on.length);
-    if(D.on)D.on=D.on.filter(x=>x!==p);save();render()});
+    if(!armed('p:'+p)&&S.e.some(x=>x.by===p||x.on[0]==='*'||x.on.includes(p))){arm('p:'+p);if(S.e.some(x=>x.by===p))toast('اضغط مرة ثانية: ينحذف «'+p+'» مع اللي دفعه');return render()}
+    sure='';S.p=S.p.filter(x=>x!==p);S.e=S.e.filter(x=>x.by!==p).map(x=>x.on[0]==='*'?x:({...x,on:x.on.filter(y=>y!==p)})).filter(x=>x.on.length);save();render()});
+  document.querySelectorAll('#spBy [data-by]').forEach(b=>b.onclick=()=>{keep();D.by=b.dataset.by;render();$('spA')?.focus()});
   const a=$('spA');
-  if(a)a.oninput=()=>{const t=a.value.trim(),v=calc(t),pv=$('spPrev');D.a=a.value;if(pv)pv.textContent=t&&!/^[\d٠-٩.]+$/.test(t)?(isFinite(v)?'= '+sar(v):'العملية غير صحيحة'):''};
+  if(a)a.oninput=()=>{const t=a.value.trim(),v=calc(t),pv=$('spPrev');D.a=a.value;if(pv)pv.textContent=t&&!/^[\d٠-٩.]+$/.test(t)&&isFinite(v)?'= '+sar(v):''};
   if(a)a.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('spAddE').click()}};
-  document.querySelectorAll('#spOn [data-on]').forEach(b=>b.onclick=()=>{keep();const p=b.dataset.on;let on=D.on?D.on.filter(x=>S.p.includes(x)):S.p.slice();
-    on=on.includes(p)?on.filter(x=>x!==p):[...on,p];if(!on.length)return toast('لازم واحد على الأقل');D.on=on.length===S.p.length?null:on;render()});
   if($('spAddE'))$('spAddE').onclick=()=>{keep();const v=calc(D.a);
     if(!isFinite(v)||v<=0){toast('اكتب مبلغ صحيح');$('spA')?.focus();return}
     if(v>10000000)return toast('المبلغ كبير مرة');
-    const on=D.on?D.on.filter(x=>S.p.includes(x)):S.p.slice();if(!on.length||!S.p.includes(D.by))return toast('اختر مين دفع وعلى مين');
-    S.e.push({d:D.d.trim().slice(0,40),a:v,by:D.by,on,t:Date.now()});save();
-    toast('أضفت '+sar(v)+(D.d.trim()?' · '+D.d.trim():''));D={d:'',a:'',by:D.by,on:D.on};render();$('spD')?.focus()};
+    if(!S.p.includes(D.by))return toast('اختر مين دفع');
+    S.e.push({d:'',a:v,by:D.by,on:['*'],t:Date.now()});save();D.a='';render();$('spA')?.focus()};
   document.querySelectorAll('.sp [data-del]').forEach(b=>b.onclick=()=>{keep();const i=+b.dataset.del;
     if(!armed('e:'+i)){arm('e:'+i);return render()}sure='';S.e.splice(i,1);save();render()});
   if($('spShare'))$('spShare').onclick=async()=>{const t=summary();
     try{if(navigator.share){await navigator.share({text:t});return}}catch(e){if(e&&e.name==='AbortError')return}
     try{await navigator.clipboard.writeText(t);toast('نسخت الحساب، الصقه للربع')}catch(_){toast('ما قدرت أنسخ')}};
   if($('spNew'))$('spNew').onclick=()=>{keep();if(!armed('all')){arm('all');return render()}
-    sure='';S={p:S.p.slice(),e:[]};D={d:'',a:'',by:D.by,on:null};save();toast('بدأنا حساب جديد بنفس الربع');render()};
+    sure='';S={p:S.p.slice(),e:[]};D={d:'',a:'',by:D.by,on:null};save();toast('بدأنا من جديد بنفس الربع');render()};
 }};
 })();
