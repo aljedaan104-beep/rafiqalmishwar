@@ -298,7 +298,7 @@ body.playing #card,body.playing .fabs{opacity:0;pointer-events:none;transition:o
     <div class="brand" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M22 2.5c.4 3.6 1.4 4.6 5 5-3.6.4-4.6 1.4-5 5-.4-3.6-1.4-4.6-5-5 3.6-.4 4.6-1.4 5-5z" fill="#1B1404"/><path d="M3 30c4.5-3.4 9.5-5.6 10-9.6.2-1.8 1.6-3.4 4-4.4-1.2 1.4-1.4 2.8-.6 4.4 1.8 3.6 6.2 6 10.6 9.6z" fill="#1B1404"/><path d="M15.6 29.4l.2-2.6M16 24.6l.2-1.8" stroke="#F2B544" stroke-width="1.4" stroke-linecap="round" fill="none"/></svg></div>
     <input id="q" type="search" enterkeyhint="search" placeholder="ابحث أو اسأل رفيق…" aria-label="بحث" autocomplete="off">
     <button type="button" class="mic" id="bMic" aria-label="اسأل بصوتك" title="اسأل بصوتك"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3.5"/><path d="M8.5 21.5h7"/></svg></button>
-    <button type="button" class="ib rf-check" aria-label="التحقق من تحديث رفيق" aria-describedby="rfVersion" title="التحقق من تحديث رفيق"><span aria-hidden="true">↻</span><bdi id="rfVersion" dir="ltr">22.0</bdi></button><button type="button" id="rfStore" aria-label="متجر، بحث المنشآت" aria-haspopup="dialog" aria-controls="rfShop"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 10v11h18V10M2 8l2-5h16l2 5v1a2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0V8ZM2 8h20M9 21v-6h6v6"/></svg><span>متجر</span></button>
+    <button type="button" class="ib rf-check" aria-label="التحقق من تحديث رفيق" aria-describedby="rfVersion" title="التحقق من تحديث رفيق"><span aria-hidden="true">↻</span><bdi id="rfVersion" dir="ltr">22.1</bdi></button><button type="button" id="rfStore" aria-label="متجر، بحث المنشآت" aria-haspopup="dialog" aria-controls="rfShop"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 10v11h18V10M2 8l2-5h16l2 5v1a2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0V8ZM2 8h20M9 21v-6h6v6"/></svg><span>متجر</span></button>
     <button type="submit" aria-label="بحث"><svg class="i"><use href="#i-search"/></svg></button>
   </form>
   <dialog id="rfShop" aria-labelledby="rfShopTitle" dir="rtl">
@@ -563,7 +563,7 @@ details summary{cursor:pointer;color:var(--mut);font-weight:700;min-height:40px;
 <script src="js/min/10-compass-places.js?v=f1976029"></script>
 <script src="js/min/11-group.js?v=5edb8126"></script>
 <script src="js/min/12-walkie.js?v=d58b8842"></script>
-<script src="js/min/13-views.js?v=13537bed"></script>
+<script src="js/min/13-views.js?v=6f148c17"></script>
 <script src="js/min/14-offline-gpx.js?v=481b24f1"></script>
 <script src="js/min/15-settings-prayer.js?v=9dc14bcb"></script>
 <script src="js/min/16-overlays.js?v=044c75d4"></script>
@@ -1638,5 +1638,30 @@ body.redm::after{content:"";position:fixed;left:0;right:0;top:0;bottom:calc(-1 *
 <script src="js/min/33-suggestions.js?v=27e3b1f6"></script>
 <style>@media(min-width:900px){body:not([data-view="home"]) #card .grab,body:not([data-view="home"]) #card .thead{cursor:move}#card.cdrag{transition:none!important;user-select:none;box-shadow:0 24px 60px rgba(8,12,30,.5)!important}}</style>
 <link rel="stylesheet" href="css/07-brand.css?v=1860267e">
+<style>#rfDock{display:none!important}
+html body.rfCompact.tabsOn:not(.touring) {--tb:calc(62px + env(safe-area-inset-bottom))!important}
+html body.rfCompact:not(.touring) #tabs>.rf-quick,
+html body.rfCompact:not(.touring) #tabs>.rf-tabs:not(#rfDock),
+html body.rfCompact:not(.touring) #hamb,
+html body.rfCompact:not(.touring) .rf-menu .rf-group[aria-label="أدوات المشوار"] :is(#hSaved,#hBack,#hGrp){display:none!important}
+html body.rfCompact:not(.touring) #tabs #rfDock{display:flex!important;width:100%}
+html body.rfCompact:not(.touring) #tabs #rfDock button{min-height:48px;font-size:clamp(12px,3.4vw,15px)}
+html body.rfCompact.hmOn.hmOpen[data-view="home"]:not(.driving):not(.touring) #card{
+left:50%!important;top:auto!important;bottom:8px!important;transform:translateX(-50%)!important;
+width:min(94vw,460px)!important;max-height:calc(90dvh - var(--tb))!important;overflow:auto!important}
+#rfHub{box-sizing:border-box;width:min(94vw,440px);max-height:82vh;max-height:82dvh;padding:18px;border:1px solid #e4dac0;border-radius:24px;color:#101b35;background:#fffcf6;font-family:Tajawal,system-ui,sans-serif;overflow:auto;margin:auto}
+#rfHub::backdrop{background:rgba(12,22,46,.48)}
+#rfHub header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+#rfHub h2{font-size:21px;margin:0}
+#rfHub button{font:700 16px/1.4 Tajawal,system-ui,sans-serif;cursor:pointer;color:inherit;background:white;border:1px solid #e6dfcf;border-radius:15px;min-height:46px;min-width:46px}
+#rfHub header button{font-size:24px}
+#rfHub>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#rfHub>div button{display:grid;justify-items:center;align-content:center;padding:12px 4px;gap:6px;min-height:84px}
+#rfHub button span{display:flex;color:#805912}
+#rfHub button[data-action=route]{background:#f4d588;border-color:#dfbc6c}
+#rfHub button:focus-visible{outline:3px solid #996b09;outline-offset:1px}
+#rfHub button:disabled{opacity:.6}
+</style>
+<script src="js/35-dock.js?v=ff503f4c"></script>
 </body>
 </html>

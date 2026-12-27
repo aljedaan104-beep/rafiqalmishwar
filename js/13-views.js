@@ -884,6 +884,7 @@ function openParking(){
  };
  reset(saved);d.showModal()
 }
+document.addEventListener('rafiq:parking',openParking);
 document.addEventListener('click',e=>{if(e.target.closest?.('#parkOpen'))openParking()});
 })();
 function rfTripBlock(){
