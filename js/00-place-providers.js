@@ -36,6 +36,12 @@
   if(a.length!==b.length)return a.length>b.length?a.slice(i+1)===b.slice(i):a.slice(i)===b.slice(i+1);
   return a.slice(i+1)===b.slice(i+1)||(a[i]===b[i+1]&&a[i+1]===b[i]&&a.slice(i+2)===b.slice(i+2))
  }
+ function business(q){
+  const t=key(q).split(' ');
+  if(t.length<2||t.length>7||/[؟?#]/.test(q))return false;
+  if(!['محطه','صيدليه','مطعم','مقهي','كوفي','مخبز','سوبرماركت','بقاله','فندق','مستشفي','مغسله','تموينات','مركز','عياده','محل'].includes(t[0]))return false;
+  return !t.some(w=>['وين','كيف','متي','هل','اقرب','قريب','قريبه','عندي','حولي','تفتح','يفتح','مفتوح','مفتوحه','الان','كم','طريقي','بطريقي','احتاج','ابي','في'].includes(w))
+ }
  const prepared=new WeakMap();
  function terms(row){
   if(!prepared.has(row)){
@@ -46,12 +52,15 @@
  }
  function rank(q,rows,center,limit=12){
   const query=key(q),tokens=query.split(' ').filter(Boolean),hits=[];
+  if(!query||limit<=0)return [];
+  const numbers=tokens.filter(t=>/^\d+$/.test(t));
   for(const row of rows){
    if(!valid(row))continue;
    const {name,detail,combined,words}=terms(row);
+   if(!name||numbers.some(t=>!words.includes(t)))continue;
    const score=!query?0:name===query?5:name.startsWith(query+' ')?4:name.includes(query)?3:
     tokens.every(t=>name.includes(t))?2:tokens.every(t=>combined.includes(t))?1:0;
-   const partial=!score&&row.shop&&name.length>=3&&tokens.includes(name)&&
+   const partial=!score&&row.shop&&name.length>=3&&(' '+query+' ').includes(' '+name+' ')&&
      tokens.some(t=>t.length>=3&&detail.includes(t));
    let fuzzy=false;
    if(!score&&!partial&&!row.remote&&tokens.length&&tokens.length<=6){
@@ -65,17 +74,18 @@
    if(!score&&!row.remote&&!partial&&!fuzzy)continue;
    hits.push({...row,name,partial,fuzzy,score:partial?-1:fuzzy?0.5:score,meters:distance(center,row)})
   }
-  // الأقرب أول بين النتائج المطابقة، وبعدها الأسماء المشابهة ثم التطابق الجزئي
-  const tier=x=>x.score>=1?0:x.fuzzy?1:x.partial?2:3;
+  // المطابقة قبل القرب، والمسافة تفصل بين النتائج المتساوية
+  const tier=x=>x.score>=1?5-x.score:x.fuzzy?5:x.partial?6:7;
   hits.sort((a,b)=>tier(a)-tier(b)||a.meters-b.meters);
   const out=[];
   for(const x of hits){
-   if(!out.some(y=>y.name===x.name&&distance(x,y)<25))out.push(x);
+   if(!out.some(y=>y.name===x.name&&distance(x,y)<25&&
+     !(x.shop&&y.shop&&x.d&&y.d&&x.d!==y.d)))out.push(x);
    if(out.length>=limit)break
   }
   return out
  }
- const api={key,similar,normal,valid,create,rank,tiles,distance};
+ const api={business,key,similar,normal,valid,create,rank,tiles,distance};
  if(typeof module==='object'){module.exports=api;return}
  const registry=create();
  registry.register('osm',async({q,c},signal)=>{
