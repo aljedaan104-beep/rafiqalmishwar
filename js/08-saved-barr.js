@@ -107,4 +107,7 @@ function importCode(s,{hash=false}={}){const result=hash?RafiqData.routeHash(s):
   if(drv.on){toast('أوقف وضع القيادة قبل فتح مسار جديد');return false}
   if(pts.length&&!confirm('فتح هذا المسار يستبدل المسار الحالي. احفظ مسارك أولاً إن كنت تحتاجه. هل تتابع؟'))return false;
   const r=result.route;pts=r.points;mname=r.name;mnote='';LS.del('rafiq.mnote');ends={a:null,b:null};pendB=null;wantSel=0;mode=r.mode;
-  setView('measure',false);setMode(r.mode);map.fitBounds(L.latLngBounds(pts).pad(.3));toast('فتحت المسار «'+r.name+'»');return true}
+  setView('measure',false);setMode(r.mode);
+  // مسار بري: نشغّل الخريطة البرية (التضاريس وأسماء العروق) تلقائياً
+  if(r.mode==='bar'&&typeof showBase==='function'){try{showBase('topo')}catch(_){}}
+  map.fitBounds(L.latLngBounds(pts).pad(.3));toast('فتحت المسار «'+r.name+'»'+(r.mode==='bar'?' على الخريطة البرية':''));return true}
