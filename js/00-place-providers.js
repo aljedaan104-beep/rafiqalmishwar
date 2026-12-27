@@ -36,7 +36,27 @@
   if(a.length!==b.length)return a.length>b.length?a.slice(i+1)===b.slice(i):a.slice(i)===b.slice(i+1);
   return a.slice(i+1)===b.slice(i+1)||(a[i]===b[i+1]&&a[i+1]===b[i]&&a.slice(i+2)===b.slice(i+2))
  }
+ // Candidate aliases are search hints, never replacements for provider coordinates.
+ const branchHints=[
+  {name:'نفط',lat:24.82110,lng:46.77230,category:'محطة وقود',
+   label:'الصحابة · المونسية · رقم 147 · فرع مرجّح، تحقّق من المدخل',
+   brands:['نفط','ساسكو','ساسكو اكسبرس','ساسكو إكسبرس','naft','sasco','sasco xpress'],
+   areas:['الصحابة','طريق الصحابة','شارع الصحابة','الصحابة المونسية','رقم 147 المونسية','الصحابة الرياض','الصحابة المونسية الرياض']}
+ ];
+ const aliases=new Map();
+ for(const hint of branchHints)for(const brand of hint.brands)for(const area of hint.areas)
+  for(const prefix of ['','محطة ','محطة وقود '])aliases.set(key(prefix+brand+' '+area),hint);
+ function branchHint(q){return aliases.get(key(q))}
+ function branchTiles(c,q){
+  const list=tiles(c),hint=branchHint(q);
+  if(hint&&distance(c,hint)<60000){
+   const tile=Math.floor(hint.lat*10)+'_'+Math.floor(hint.lng*10);
+   if(!list.includes(tile))list.push(tile)
+  }
+  return list
+ }
  function business(q){
+  if(!/[؟?#]/.test(q)&&branchHint(q))return true;
   const t=key(q).split(' ');
   if(t.length<2||t.length>7||/[؟?#]/.test(q))return false;
   if(!['محطه','صيدليه','مطعم','مقهي','كوفي','مخبز','سوبرماركت','بقاله','فندق','مستشفي','مغسله','تموينات','مركز','عياده','محل'].includes(t[0]))return false;
@@ -53,10 +73,15 @@
  function rank(q,rows,center,limit=12){
   const query=key(q),tokens=query.split(' ').filter(Boolean),hits=[];
   if(!query||limit<=0)return [];
+  const hint=aliases.get(query);
   const numbers=tokens.filter(t=>/^\d+$/.test(t));
   for(const row of rows){
    if(!valid(row))continue;
    const {name,detail,combined,words}=terms(row);
+   if(hint&&row.shop&&!row.remote&&name===hint.name&&row.d===hint.category&&distance(hint,row)<15){
+    hits.push({...row,name,branchLabel:hint.label,partial:false,fuzzy:false,score:4.5,meters:distance(center,row)});
+    continue
+   }
    if(!name||numbers.some(t=>!words.includes(t)))continue;
    const score=!query?0:name===query?5:name.startsWith(query+' ')?4:name.includes(query)?3:
     tokens.every(t=>name.includes(t))?2:tokens.every(t=>combined.includes(t))?1:0;
@@ -85,7 +110,7 @@
   }
   return out
  }
- const api={business,key,similar,normal,valid,create,rank,tiles,distance};
+ const api={branchTiles,business,key,similar,normal,valid,create,rank,tiles,distance};
  if(typeof module==='object'){module.exports=api;return}
  const registry=create();
  registry.register('osm',async({q,c},signal)=>{
