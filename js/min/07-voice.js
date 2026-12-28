@@ -235,21 +235,37 @@ const RafiqAlong=(()=>{
    if(data.some(tile=>!Array.isArray(tile)))note.textContent='بعض بيانات الطريق غير متاحة، النتائج جزئية. '+note.textContent;
    const estimates=new Map(),intro=note.textContent;
    note.setAttribute?.('aria-live','polite');
+   const cards=new Map(),queryTime=Date.now();
    function summarize(){
-    const ranked=[...estimates.values()].sort((a,b)=>a.time-b.time||a.distance-b.distance);
+    const now=Date.now(),all=[...estimates.values()];
+    const ranked=all.filter(x=>!req.prayer||x.deadline>now+x.arrival*1000)
+      .sort((a,b)=>a.time-b.time||a.distance-b.distance);
     note.textContent=intro;
-    if(ranked.length<2)return;
+    for(const [r,card] of cards)card.title.textContent=r.n;
+    if(all.length<2)return;
+    if(!ranked.length){
+     note.textContent='لم يتأكد الوصول قبل الأذان لأي من الخيارات المحسوبة. '+intro;return
+    }
     const best=ranked[0],minutes=Math.ceil(best.time/60);
     const tied=ranked.filter(x=>Math.ceil(x.time/60)===minutes);
     const label=tied.length===1?best.name:'تعادل '+tied.map(x=>x.name).join(' و');
-    note.textContent='أقل وقت إضافي تقديري بين '+ranked.length+' من '+matches.length+' نتائج · '+label+' · '+minutes+' د تقريبًا، دون الزحام ومدة التوقف. '+intro;
+    const first=Math.min(...ranked.map(x=>Math.ceil(x.arrival/60)));
+    const fastest=ranked.filter(x=>Math.ceil(x.arrival/60)===first);
+    const different=!fastest.some(x=>tied.includes(x));
+    for(const x of ranked){
+     const tag=tied.includes(x)?'أقل التفاف زمني':different&&fastest.includes(x)?'أسرع وصول':'';
+     if(tag){cards.get(x.stop).title.textContent=tag+' · '+x.stop.n}
+    }
+    const early=different?'أسرع وصول إلى التوقف · '+fastest.map(x=>x.name).join(' و')+' خلال نحو '+first+' د. ':'';
+    const scope=req.prayer?' · يمكن بلوغ '+ranked.length+' من '+all.length+' خيارات محسوبة قبل الأذان حسب التقدير وقت الحساب':'';
+    note.textContent='أقل وقت إضافي تقديري بين '+ranked.length+' من '+matches.length+' نتائج · '+label+' · '+minutes+' د تقريبًا'+scope+'، دون الزحام ومدة التوقف. '+early+intro;
    }
    let busy=false;
    for(const r of matches){
     const item=document.createElement('button'),details=document.createElement('small'),calc=document.createElement('button');
-    item.type=calc.type='button';item.textContent=r.n;
+    item.type=calc.type='button';
     details.textContent='بعد '+A.meters(r.ahead)+' على المسار · البعد الجانبي '+A.meters(r.side)+' · Overture Maps';
-    item.append(details);item.onclick=()=>{if(valid()){stop();box.hidden=true;showFound(r.lat,r.lng,r.n)}};
+    const title=document.createElement('span');title.textContent=r.n;cards.set(r,{title});item.append(title,details);item.onclick=()=>{if(valid()){stop();box.hidden=true;showFound(r.lat,r.lng,r.n)}};
     calc.textContent='حساب القيادة عبر المكان';calc.style.cssText='color:#77540b;background:#fff5d6;font-size:14px;padding:10px;width:100%;white-space:normal';
     calc.onclick=async()=>{
      if(!valid()||busy)return;
@@ -262,13 +278,15 @@ const RafiqAlong=(()=>{
       const minutes=s=>Math.ceil(Math.abs(s)/60)+' د';
       let msg='الوصول خلال نحو '+minutes(x.arrival)+' · ';
       msg+=x.distance<0||x.time<0?'اختلف الطريق، لا تتوفر مقارنة موثوقة':'زيادة تقريبية '+A.meters(x.distance)+' و'+minutes(x.time)+' مقارنة برحلة مباشرة إلى نقطة المقارنة على المسار، دون التوقف أو الزحام';
+      let deadline=null;
       if(req.prayer){
-       const now=Date.now();let p;try{p=prNext([r.lat,r.lng],now)}catch(_){}
+       const now=Date.now();let p;try{p=prNext([r.lat,r.lng],queryTime)}catch(_){}
+       if(Number.isFinite(p?.t))deadline=p.t;
        msg+=p&&Number.isFinite(p.t)?' · وصول تقديري '+(now+x.arrival*1000<p.t?'قبل ':'عند أو بعد ')+'أذان '+p.n:' · تعذّر تحديد الأذان'
       }
       if(x.time>=0&&x.distance>=0){
        const name=matches.some(m=>m!==r&&m.n===r.n)?r.n+' (بعد '+A.meters(r.ahead)+')':r.n;
-       estimates.set(r,{name,time:x.time,distance:x.distance});summarize()
+       estimates.set(r,{name,time:x.time,distance:x.distance,arrival:x.arrival,deadline,stop:r});summarize()
       }
       calc.textContent=msg
      }catch(_){if(valid())calc.textContent='تعذّر حساب القيادة · اضغط لإعادة المحاولة'}
