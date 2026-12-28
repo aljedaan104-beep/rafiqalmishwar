@@ -86,7 +86,9 @@
   const markers=req.kind==='حي'?['حي','فرع']:req.kind?[req.kind]:['فرع','حي','شارع','طريق','معرض'];
   const rest=name.replace(req.brand,' ');
   if(markers.some(m=>phrase(rest,m+' '+area)))return 'مطابقة من اسم المنشأة';
-  if(!remote||/(?:^| )فرع /.test(rest))return '';
+  if(!remote||phrase(rest,'فرع'))return '';
+  // An explicit district or street in the name overrides conflicting address text.
+  if(markers.some(m=>phrase(rest,m)))return '';
   if(markers.some(m=>phrase(detail,m+' '+area)))return 'مطابقة من العنوان';
   return ''
  }
@@ -142,10 +144,17 @@
     continue
    }
    if(!name||numbers.some(t=>!words.includes(t)))continue;
+   // Recognize a missing branch marker only when the complete name still matches.
+   if(!category&&(row.shop||row.remote)&&!req&&name!==query&&tokens.length>=2&&
+      name.replace(/ (?:فرع (?:حي |شارع |طريق )?|حي |شارع |طريق )/,' ')===query&&
+      !/(?:^| )(?:مغلق|سابقا|القديم|سابق)(?: |$)/.test(combined)){
+    hits.push({...row,name,branchLabel:'مطابقة من اسم المنشأة',partial:false,fuzzy:false,score:4.8,meters:distance(center,row)});
+    continue
+   }
    if(req&&(row.shop||row.remote)){
     const label=evidence(req,name,detail,row.remote);
     if(label){
-     hits.push({...row,name,branchLabel:label,partial:false,fuzzy:false,score:name===query?5:4.7,meters:distance(center,row)});
+     hits.push({...row,name,branchLabel:label,partial:false,fuzzy:false,score:name===query?5:label==='مطابقة من العنوان'?4.6:4.8,meters:distance(center,row)});
      continue
     }
    }
@@ -178,7 +187,7 @@
      !(x.shop&&y.shop&&x.d&&y.d&&key(x.d)!==key(y.d))))out.push(x);
    if(out.length>=limit)break
   }
-  if(req)flagConflicts(out);
+  if(!category)flagConflicts(out);
   return out
  }
  async function loadShopTiles(request,ms=10000){
