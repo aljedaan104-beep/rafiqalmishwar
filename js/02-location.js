@@ -4,7 +4,17 @@ let meMark=null,accCircle=null,myPos=null,myAcc=null,geoWatch=null,locWatch=null
 let rfFixStamp=0;function setMyDot(ll,acc,stamp=Date.now()){rfFixStamp=stamp;myPos=ll;myAcc=acc;window.__me=ll;
   if(!meMark){meMark=L.marker(ll,{icon:L.divIcon({className:'',html:'<div class="me"></div>',iconSize:[20,20],iconAnchor:[10,10]}),zIndexOffset:900}).addTo(map);accCircle=L.circle(ll,{radius:acc,color:'#2a8cff',weight:1,fillOpacity:.1,interactive:false}).addTo(map);
     meMark.on('click',()=>L.popup().setLatLng(myPos).setContent(`<div class="pop"><b>أنت هنا</b><br>الدقة: ±${Math.round(myAcc)} م</div>`).openOn(map))}
-  else{meMark.setLatLng(ll);accCircle.setLatLng(ll).setRadius(acc)}}
+  else{meMark.setLatLng(ll);accCircle.setLatLng(ll).setRadius(acc)}meCar()}
+// وقت السير تصير النقطة الزرقاء سيارة سيدان صغيرة تتجه مع سيرك، وإذا وقفت ترجع نقطة
+const ME_CAR='<svg viewBox="0 0 26 44" width="26" height="44" aria-hidden="true"><defs><linearGradient id="meCarB" x1="0" x2="1"><stop offset="0" stop-color="#1b1f27"/><stop offset=".5" stop-color="#4a5260"/><stop offset="1" stop-color="#1b1f27"/></linearGradient></defs><rect x="2" y="1.5" width="22" height="41" rx="9" fill="url(#meCarB)" stroke="#fff" stroke-width="1.6"/><path d="M6 12.5q7-4 14 0l-1.6 6.5H7.6z" fill="#9fc3e6"/><path d="M7.4 32h11.2l1.4 4.6q-7 3-14 0z" fill="#9fc3e6" opacity=".85"/><rect x="7.2" y="19.5" width="11.6" height="12" rx="2.4" fill="#2b313b"/><circle cx="6.4" cy="4.4" r="1.5" fill="#fff6c8"/><circle cx="19.6" cy="4.4" r="1.5" fill="#fff6c8"/><rect x="4.6" y="40" width="3.4" height="1.4" rx=".7" fill="#ff4a4a"/><rect x="18" y="40" width="3.4" height="1.4" rx=".7" fill="#ff4a4a"/></svg>';
+let meCarOn=null;
+function meCar(){if(!meMark)return;const el=meMark.getElement();if(!el)return;
+  const sp=Math.max(+window.mySpd||0,typeof mv!=='undefined'?mv.spd/3.6:0),head=typeof drv!=='undefined'?drv.head:null;
+  const on=head!=null&&isFinite(head)&&(sp>1.5||(typeof drv!=='undefined'&&drv.on)||(typeof mv!=='undefined'&&mv.on));
+  const box=el.firstElementChild;
+  if(on!==meCarOn){meCarOn=on;if(box){box.className=on?'mecar':'me';box.innerHTML=on?ME_CAR:''}}
+  if(on&&box)box.style.transform='rotate('+Math.round(head)+'deg)'}
+setInterval(meCar,1000);
 // ================= البوصلة: سهم يأشر لنقطة مع المسافة، يشتغل بدون نت (GPS + بوصلة الجوال) =================
 const cmp={on:false,t:null,n:'',mid:null,head:null,src:'',line:null,mk:null,arr:false,raf:0,wake:null};
 function cmpOpen(ll,name,mid){try{if(!mid){BS.t={ll:[+ll[0],+ll[1]],n:String(name||'نقطة').slice(0,40),k:'map',at:Date.now()};bsSave()}}catch(e){}if(view!=='home'&&window.minEl)minEl(card);cmp.on=true;cmp.t=[+ll[0],+ll[1]];cmp.n=String(name||'النقطة').slice(0,40);cmp.mid=mid||null;cmp.arr=false;
