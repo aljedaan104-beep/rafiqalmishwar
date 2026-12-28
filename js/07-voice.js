@@ -139,6 +139,7 @@ $('fSearch').onsubmit=async e=>{e.preventDefault();const turn=++rafiqSearchTurn,
   const origin=gps?{lat:myPos[0],lng:myPos[1]}:c;
   const store=backup==='store',tiles=(store||backup==='business'||!backup)&&typeof OVT!=='undefined'?P.branchTiles(c,q,origin):[];
   let local=store?[]:namesIdx.map(x=>({...x,d:KIND[x.k]})),web=[],pending=tiles.length?2:1;
+  let incomplete=false;
   const current=()=>turn===rafiqSearchTurn&&!R.hidden;
   const paint=()=>{
     if(!current())return;
@@ -149,8 +150,18 @@ $('fSearch').onsubmit=async e=>{e.preventDefault();const turn=++rafiqSearchTurn,
       const label=[x.branchLabel,x.fuzzy?'اسم مشابه، تحقق من النتيجة':'',x.partial?'تطابق جزئي، الفرع غير مؤكد':x.remote&&!x.score?'اقتراح من الخريطة، تحقق من الاسم':'',x.d,dist+(gps?' من موقعك':' من مركز الخريطة'),bearing,x.remote?'OpenStreetMap':x.shop?'Overture Maps':''].filter(Boolean).join(' · ');
       return '<button type="button" data-i="'+i+'">'+esc(x.n)+'<small>'+esc(label)+'</small></button>'
     };
-    R.innerHTML=fallbackNote+all.map(row).join('')+(pending?'<p>جارٍ البحث…</p>':all.length?'':'<p>لم تظهر نتائج. جرّب اسمًا أقصر أو حرّك الخريطة إلى الحي المطلوب.</p>');
+    R.innerHTML=fallbackNote+all.map(row).join('')+(pending?'<p>جارٍ البحث…</p>':incomplete?'<p role="status">'+(all.length?'النتائج جزئية.':'تعذّر إكمال البحث.')+' تحقق من الاتصال أو أعد المحاولة.</p>':all.length?'':'<p>لم تظهر نتائج. جرّب اسمًا أقصر أو حرّك الخريطة إلى الحي المطلوب.</p>');
     R.querySelectorAll('button').forEach(b=>b.onclick=()=>{const x=all[+b.dataset.i];rafiqSearchTurn++;P.cancel();showFound(x.lat,x.lng,x.n)});
+    if(!pending&&incomplete&&typeof f.requestSubmit==='function'){
+      const retry=document.createElement('button');retry.type='button';retry.textContent='إعادة البحث';
+      retry.onclick=()=>{
+        if(!current()||$('q').value.trim()!==q)return;
+        if(tiles.length)OVT.retryFailed?.(tiles);
+        if(backup)f.dataset.rfLegacy=backup;
+        f.dataset.noai='1';f.requestSubmit()
+      };
+      R.append(retry)
+    }
     if(!pending&&RafiqConfig.profile==='pilot'){
       const link=document.createElement('a');
       link.href='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(q);
@@ -160,22 +171,26 @@ $('fSearch').onsubmit=async e=>{e.preventDefault();const turn=++rafiqSearchTurn,
     }
   };
   paint();
-  const jobs=[P.search('osm',{q,c}).then(rows=>{web=rows.map(x=>({...x,remote:true}));pending--;paint()})];
+  const jobs=[P.search('osm',{q,c},8000,()=>{incomplete=true}).then(rows=>{web=rows.map(x=>({...x,remote:true}));pending--;paint()})];
   if(tiles.length)jobs.push((async()=>{
     try{
-      const loaded=await OVT.get(tiles);
+      const request=OVT.get(tiles);
+      const loaded=await (P.loadShopTiles?P.loadShopTiles(request):request);
+      if(!Array.isArray(loaded)){incomplete=true;return}
+      if(loaded.length<tiles.length)incomplete=true;
       if(!current())return;
       const matches=[];
       for(const tile of loaded){
         if(!current())return;
-        for(const p of tile||[]){
+        if(!Array.isArray(tile)){incomplete=true;continue}
+        for(const p of tile){
         if(!Array.isArray(p))continue;
         const [lat,lng,n,k,category]=p;
         matches.push({n,lat,lng,d:k==='fuel'?'محطة وقود':OVC[category]||OVKL[k]||'',shop:true})
       }
       }
       local=P.rank(q,[...local,...matches],origin)
-    }finally{pending--;paint()}
+    }catch{incomplete=true}finally{pending--;paint()}
   })());
   await Promise.allSettled(jobs);
 };

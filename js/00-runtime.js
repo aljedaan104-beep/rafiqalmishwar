@@ -16,7 +16,7 @@ const RafiqRuntime=(()=>{
     function one(key){const v=read(key);if(v!==undefined)return Promise.resolve(v);
       if(pending.has(key))return pending.get(key).promise;if(pending.size>=maxPending)return Promise.resolve(null);
       let resolve;const promise=new Promise(r=>resolve=r),job={key,promise,resolve};pending.set(key,job);queue.push(job);schedule();return promise}
-    return Object.freeze({get:keys=>Promise.all(keys.map(one)),peek:key=>read(key)??null,
+    return Object.freeze({get:keys=>Promise.all(keys.map(one)),retryFailed(keys){for(const key of keys)if(records.get(key)?.value===null)remove(key)},peek:key=>read(key)??null,
       clear(){generation++;records.clear();total=0;queue.length=0;for(const j of pending.values())j.resolve(null);pending.clear()},
       stats:()=>({entries:records.size,weight:total,pending:pending.size,running})})
   }

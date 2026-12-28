@@ -6,14 +6,16 @@
   const providers=new Map();let active;
   function cancel(){active?.abort();active=null}
   function register(id,lookup){if(providers.has(id)||typeof lookup!=='function')throw Error('Invalid provider');providers.set(id,lookup)}
-  async function search(id,input,ms=8000){
+  async function search(id,input,ms=8000,onFailure){
    cancel();if(id==='osm'&&nearby(input?.q))return [];const controller=active=new AbortController(),signal=controller.signal;
-   let timer;
+   let timer,timedOut=false;
    try{
-    const stop=new Promise(resolve=>{signal.addEventListener('abort',()=>resolve([]),{once:true});timer=setTimeout(()=>controller.abort(),ms)});
+    const stop=new Promise(resolve=>{signal.addEventListener('abort',()=>resolve([]),{once:true});timer=setTimeout(()=>{timedOut=true;controller.abort()},ms)});
     const rows=await Promise.race([stop,providers.get(id)(input,signal)]);
-    return signal.aborted||!Array.isArray(rows)?[]:rows.filter(valid).slice(0,10)
-   }catch{return []}finally{clearTimeout(timer);if(active===controller)active=null}
+    if(signal.aborted)return [];
+    if(!Array.isArray(rows))throw Error();
+    return rows.filter(valid).slice(0,10)
+   }catch{if(!signal.aborted)onFailure?.();return []}finally{clearTimeout(timer);if(timedOut)onFailure?.();if(active===controller)active=null}
   }
   return {register,search,cancel}
  }
@@ -179,13 +181,18 @@
   if(req)flagConflicts(out);
   return out
  }
- const api={nearby,branchTiles,business,key,similar,normal,valid,create,rank,tiles,distance};
+ async function loadShopTiles(request,ms=10000){
+  let timer;
+  try{return await Promise.race([request,new Promise(resolve=>{timer=setTimeout(()=>resolve(null),ms)})])}
+  finally{clearTimeout(timer)}
+ }
+ const api={loadShopTiles,nearby,branchTiles,business,key,similar,normal,valid,create,rank,tiles,distance};
  if(typeof module==='object'){module.exports=api;return}
  const registry=create();
  registry.register('osm',async({q,c},signal)=>{
   const url='https://nominatim.openstreetmap.org/search?format=json&limit=8&accept-language=ar&q='+encodeURIComponent(q)+'&viewbox='+[c.lng-2,c.lat+2,c.lng+2,c.lat-2].join(',');
   const response=await nomFetch(url,signal);
-  if(!response.ok)return [];
+  if(!response.ok)throw Error();
   return (await response.json()).filter(x=>x&&x.lat!=null&&x.lon!=null&&String(x.lat).trim()&&String(x.lon).trim()).map(x=>{
    const [n,...parts]=String(x.display_name||'').split(/[،,]/).map(s=>s.trim());
    return {n,lat:+x.lat,lng:+x.lon,d:parts.slice(0,3).join('، ')}
