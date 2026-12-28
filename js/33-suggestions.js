@@ -43,18 +43,18 @@
        if(text||input===shop)for(const q of history)add(q,'بحث سابق',()=>{input.value=q;form.requestSubmit()});
        let rows=favorites;
        if(text){
-         const tiles=await OVT.get(P.tiles(center)).catch(()=>[]);
+         const tiles=await OVT.get(P.branchTiles(center,text)).catch(()=>[]);
          if(!current())return;
          rows=P.rank(text,[...favorites,...tiles.flatMap(catalog)],origin,5)
        }
        for(const p of rows.slice(0,text?5:3)){
          const meters=P.distance(origin,p);
          const dir=meters>=1?brgTxt([origin.lat,origin.lng],[p.lat,p.lng]):'';
-         const label=[p.fuzzy?'اسم مشابه':p.partial?'تطابق جزئي':'',p.d,meters<1?'هنا':fmtD(meters),dir,gps?'من موقعك':'من مركز الخريطة',p.shop?'Overture Maps':''].filter(Boolean).join(' · ');
+         const label=[p.branchLabel,p.fuzzy?'اسم مشابه':p.partial?'تطابق جزئي':'',p.d,meters<1?'هنا':fmtD(meters),dir,gps?'من موقعك':'من مركز الخريطة',p.shop?'Overture Maps':''].filter(Boolean).join(' · ');
          add(p.n,label,()=>{
            if(input===shop)dialog.close();
-           rafiqSearchTurn++;P.cancel();window.RafiqUnifiedSearch?.cancel();qhAdd(p.n);
-           main.value=p.n;input.blur();showFound(p.lat,p.lng,p.n)
+           rafiqSearchTurn++;P.cancel();window.RafiqUnifiedSearch?.cancel();qhAdd(p.branchLabel?text:p.n);
+           main.value=p.branchLabel?text:p.n;input.blur();showFound(p.lat,p.lng,p.n)
          })
        }
        if(!list.childElementCount)return;
