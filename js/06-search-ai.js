@@ -178,7 +178,7 @@ const here=()=>myPos?{lat:myPos[0],lng:myPos[1],src:'موقع المستخدم'}
 // يجيب موقع الجوال الحين إذا ما كان محدد (بدل ما نرجع لوسط الخريطة)
 function getFix(ms=15000){if(myPos)return Promise.resolve(myPos);if(!navigator.geolocation)return Promise.resolve(null);
   return new Promise(ok=>{let done=false;const fin=v=>{if(!done){done=true;ok(v)}};setTimeout(()=>fin(myPos||null),ms+500);
-    try{navigator.geolocation.getCurrentPosition(q=>{setMyDot([q.coords.latitude,q.coords.longitude],q.coords.accuracy);fin(myPos)},e=>{if(e.code===1)toast('اسمح للمتصفح باستخدام موقعك من الإعدادات',5000);fin(null)},{enableHighAccuracy:true,maximumAge:10000,timeout:ms})}catch(e){fin(null)}})}
+    try{navigator.geolocation.getCurrentPosition(q=>{setMyDot([q.coords.latitude,q.coords.longitude],q.coords.accuracy,q.timestamp);fin(myPos)},e=>{if(e.code===1)toast('اسمح للمتصفح باستخدام موقعك من الإعدادات',5000);fin(null)},{enableHighAccuracy:true,maximumAge:10000,timeout:ms})}catch(e){fin(null)}})}
 // تحديد المكان لأدوات رفيق: إحداثيات صريحة، أو واحد من الربع/نقطة التجمّع، أو اسم مكان، أو موقع المستخدم الفعلي (نحاول نجيبه قبل ما نرجع لوسط الخريطة)
 async function placeLL(a){if(a&&isFinite(a.lat)&&isFinite(a.lng))return{lat:+a.lat,lng:+a.lng,n:a.place||''};
   const q=a&&a.place?String(a.place).trim():'',k=normAr(q);

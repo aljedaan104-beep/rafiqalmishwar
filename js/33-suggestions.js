@@ -26,7 +26,7 @@
      timer=setTimeout(async()=>{
        const current=()=>seq===ticket&&document.activeElement===input&&input.value.trim()===text;
        if(!current())return;
-       const center=map.getCenter(),gps=Array.isArray(myPos),origin=gps?{lat:myPos[0],lng:myPos[1]}:center;
+       const center=map.getCenter(),gps=RafiqProviders.freshFix(typeof myPos==='undefined'?null:myPos,typeof myAcc==='undefined'?undefined:myAcc,typeof rfFixStamp==='undefined'?undefined:rfFixStamp),origin=gps?{lat:myPos[0],lng:myPos[1]}:center;
        const favorites=BS.pts.map(p=>({n:p.n,lat:p.ll?.[0],lng:p.ll?.[1],d:'★ أماكني'})).filter(P.valid);
        if(!text&&input===main){
          if(!favorites.length||ai.thread.length&&!box.hidden&&!box.querySelector('.qhl'))return;

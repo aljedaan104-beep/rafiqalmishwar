@@ -1,7 +1,7 @@
 // رفيق المشوار: الموقع، البوصلة، تنبيهات الطلعة، تسجيل المسار والرجوع، القياس، الطريق البري
 // ================= الموقع (متابعة واحدة لكل شي) =================
 let meMark=null,accCircle=null,myPos=null,myAcc=null,geoWatch=null,locWatch=null,locStop=null,bestAcc=Infinity,firstFix=true;
-function setMyDot(ll,acc){myPos=ll;myAcc=acc;window.__me=ll;
+let rfFixStamp=0;function setMyDot(ll,acc,stamp=Date.now()){rfFixStamp=stamp;myPos=ll;myAcc=acc;window.__me=ll;
   if(!meMark){meMark=L.marker(ll,{icon:L.divIcon({className:'',html:'<div class="me"></div>',iconSize:[20,20],iconAnchor:[10,10]}),zIndexOffset:900}).addTo(map);accCircle=L.circle(ll,{radius:acc,color:'#2a8cff',weight:1,fillOpacity:.1,interactive:false}).addTo(map);
     meMark.on('click',()=>L.popup().setLatLng(myPos).setContent(`<div class="pop"><b>أنت هنا</b><br>الدقة: ±${Math.round(myAcc)} م</div>`).openOn(map))}
   else{meMark.setLatLng(ll);accCircle.setLatLng(ll).setRadius(acc)}}
@@ -62,7 +62,7 @@ async function talCheck(){if(!talActive()||!myPos)return;const now=Date.now();
 setInterval(talCheck,60000);
 function geoMsg(){return GEO.err===1?(isIOS?'📍 سفاري مانع الموقع: الإعدادات ← التطبيقات ← Safari ← الموقع':'📍 الموقع مقفل: اسمح له من إعدادات المتصفح'):GEO.err&&Date.now()-GEO.start>15000?'📡 الإشارة ضعيفة، أعيد المحاولة… جرّب مكان مكشوف':'جاري تحديد موقعك…'}
 function drvPaintGeo(){const e=$('dvRoad');if(e&&!myPos)e.textContent=geoMsg()}
-function onPos(p){window.mySpd=p.coords.speed>0?p.coords.speed:0;window.__alt=p.coords.altitude!=null&&!isNaN(p.coords.altitude)?p.coords.altitude:window.__alt;if(talActive()&&!tal.first){tal.first=1;setTimeout(talCheck,3000)}if(drv.on)drvPos(p);else mvPos(p);if(cmp.on)cmpPos(p);setMyDot([p.coords.latitude,p.coords.longitude],p.coords.accuracy);
+function onPos(p){window.mySpd=p.coords.speed>0?p.coords.speed:0;window.__alt=p.coords.altitude!=null&&!isNaN(p.coords.altitude)?p.coords.altitude:window.__alt;if(talActive()&&!tal.first){tal.first=1;setTimeout(talCheck,3000)}if(drv.on)drvPos(p);else mvPos(p);if(cmp.on)cmpPos(p);setMyDot([p.coords.latitude,p.coords.longitude],p.coords.accuracy,p.timestamp);
   if(firstFix){firstFix=false;if(!live.dest&&!pts.length)map.setView(myPos,Math.max(map.getZoom(),14))}
   autoTrackCheck();recordTrack();if(bt.on)btPos();offWatch();maybeSend();refresh()}
 // تحديد الموقع: نراقب إن الإشارة توصل، وإذا وقفت (يصير في الآيفون بعد ما يروح التطبيق للخلفية) نعيد تشغيلها لحالنا
@@ -113,7 +113,7 @@ function locate(){
   if(![lat,lng,acc,p.timestamp].every(Number.isFinite)||Math.abs(lat)>90||Math.abs(lng)>180||acc<=0||
    acc>=bestAcc||p.timestamp<started||p.timestamp>Date.now()||Date.now()-p.timestamp>15000)return;
   const first=!Number.isFinite(bestAcc);bestAcc=acc;
-  setMyDot([lat,lng],acc);
+  setMyDot([lat,lng],acc,p.timestamp);
   if(first)map.setView(myPos,Math.max(map.getZoom(),16));else map.panTo(myPos);
   if(acc<=10)finish('دقة الموقع التقريبية ±'+Math.ceil(acc)+' م');
   refresh()

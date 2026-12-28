@@ -135,14 +135,15 @@ $('fSearch').onsubmit=async e=>{e.preventDefault();const turn=++rafiqSearchTurn,
   if(!backup&&await smartAsk(q))return;if(turn!==rafiqSearchTurn)return;
   if(!backup&&!noai&&window.RafiqUnifiedSearch?.search(q))return;
   const R=$('res');R.hidden=false;const reasons={empty:'لم يعثر قوقل على نتائج.',provider:'تعذّر الاتصال بقوقل.',timeout:'انتهت مهلة البحث في قوقل.',auth:'تعذر التحقق من مفتاح قوقل.',setup:'تعذر تهيئة قوقل.',manual:'تم اختيار البحث الاحتياطي.'};const label=reasons[backup]||'';const fallbackNote=backup==='store'?'<p class="rf-backup-note">نتائج بحث رفيق عن المنشآت</p>':backup?'<p class="rf-backup-note">'+label+' نتائج من بحث رفيق</p>':'';
-  const P=RafiqProviders,c=map.getCenter(),gps=typeof myPos!=='undefined'&&Array.isArray(myPos);
-  const origin=gps?{lat:myPos[0],lng:myPos[1]}:c;
+  const P=RafiqProviders,c=map.getCenter();let gps=RafiqProviders.freshFix(typeof myPos==='undefined'?null:myPos,typeof myAcc==='undefined'?undefined:myAcc,typeof rfFixStamp==='undefined'?undefined:rfFixStamp);
+  let origin=gps?{lat:myPos[0],lng:myPos[1]}:c;
   const store=backup==='store',tiles=(store||backup==='business'||!backup)&&typeof OVT!=='undefined'?P.branchTiles(c,q,origin):[];
   let local=store?[]:namesIdx.map(x=>({...x,d:KIND[x.k]})),web=[],pending=tiles.length?2:1;
   let incomplete=false;
   const current=()=>turn===rafiqSearchTurn&&!R.hidden;
   const paint=()=>{
     if(!current())return;
+    gps=RafiqProviders.freshFix(typeof myPos==='undefined'?null:myPos,typeof myAcc==='undefined'?undefined:myAcc,typeof rfFixStamp==='undefined'?undefined:rfFixStamp);origin=gps?{lat:myPos[0],lng:myPos[1]}:c;
     const all=P.rank(q,[...local,...web],origin);
     const row=(x,i)=>{
       const dist=x.meters<1000?Math.round(x.meters)+' م':(x.meters/1000).toFixed(1)+' كم';
@@ -413,13 +414,12 @@ const RafiqAlong=(()=>{
   const line=route&&A.path(route.geo,typeof myPos!=='undefined'&&Array.isArray(myPos)?myPos:null);
   if(!line){note.textContent='خطّط طريقًا بالسيارة أولًا ثم أعد البحث على مسارك.';return}
   if(!line.gps&&typeof drv!=='undefined'&&drv.on){note.textContent='تعذّر تحديد تقدّمك على المسار. حدّث موقعك أو أعد حساب الطريق.';return}
-  const weak=()=>typeof myAcc==='number'&&(!Number.isFinite(myAcc)||myAcc>100);
   const driving=()=>typeof drv!=='undefined'&&drv.on;
-  const lost=()=>line.gps&&(weak()||typeof myPos==='undefined'||!Array.isArray(myPos)||!Number.isFinite(myPos[0])||!Number.isFinite(myPos[1]));
+  const lost=()=>line.gps&&!RafiqProviders.freshFix(typeof myPos==='undefined'?null:myPos,typeof myAcc==='undefined'?undefined:myAcc,typeof rfFixStamp==='undefined'?undefined:rfFixStamp);
   const valid=()=>{
    if(turn!==rafiqSearchTurn||controller.signal.aborted||box.hidden||input.value.trim()!==text)return false;
    if(lost()||(!line.gps&&driving())){
-    box.replaceChildren(note);note.textContent='الموقع غير دقيق. حدّث موقعك ثم أعد البحث.';return false
+    box.replaceChildren(note);note.textContent='الموقع غير دقيق أو قديم. حدّث موقعك ثم أعد البحث.';return false
    }
    if(line.gps&&typeof myPos!=='undefined'&&Array.isArray(myPos)){
     const [lat,lng]=line.at(line.start);

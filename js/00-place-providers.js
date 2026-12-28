@@ -186,7 +186,12 @@
   try{return await Promise.race([request,new Promise(resolve=>{timer=setTimeout(()=>resolve(null),ms)})])}
   finally{clearTimeout(timer)}
  }
- const api={loadShopTiles,nearby,branchTiles,business,key,similar,normal,valid,create,rank,tiles,distance};
+ function freshFix(pos,acc,stamp,now=Date.now()){
+  return Array.isArray(pos)&&Number.isFinite(pos[0])&&Math.abs(pos[0])<=90&&Number.isFinite(pos[1])&&Math.abs(pos[1])<=180
+    &&(acc===undefined||(Number.isFinite(acc)&&acc>=0&&acc<=100))
+    &&(stamp===undefined||(Number.isFinite(stamp)&&stamp>0&&stamp<=now&&now-stamp<=60000));
+ }
+ const api={freshFix,loadShopTiles,nearby,branchTiles,business,key,similar,normal,valid,create,rank,tiles,distance};
  if(typeof module==='object'){module.exports=api;return}
  const registry=create();
  registry.register('osm',async({q,c},signal)=>{
