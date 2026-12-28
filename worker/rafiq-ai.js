@@ -8,7 +8,7 @@
 // الإصدار 6: حد يومي 60 سؤال لكل جوال (التطبيق نفسه يوقف عند 50)
 // الإصدار 7: GET /places يجيب المحلات القريبة من Google Places API (New) — مفتاحها Secret باسم GOOGLE_PLACES_KEY
 //   حد يومي عام (GP_DAY، الافتراضي 160 ≈ 5000 شهرياً = المجاني) وحد لكل جهاز 60 في اليوم. ما نخزّن نتائج قوقل (شروطهم)
-// الإصدار 8.1: مسار /status لشاشة «حالة الخدمات» (يذكر المهيأ فقط، بدون مفاتيح). الإصدار 8: نفس /places يستخدم TomTom Search إذا ما فيه مفتاح قوقل — مفتاحه Secret باسم TOMTOM_KEY (2,500 طلب مجاني يومياً، الحد هنا TT_DAY الافتراضي 2000)
+// الإصدار 8.2: مسار /air للطائرات. الإصدار 8.1: مسار /status لشاشة «حالة الخدمات» (يذكر المهيأ فقط، بدون مفاتيح). الإصدار 8: نفس /places يستخدم TomTom Search إذا ما فيه مفتاح قوقل — مفتاحه Secret باسم TOMTOM_KEY (2,500 طلب مجاني يومياً، الحد هنا TT_DAY الافتراضي 2000)
 
 const ALLOWED = ['https://rafiqalmishwar.com', 'https://www.rafiqalmishwar.com'];
 const MODEL = 'claude-haiku-5-5';
@@ -263,6 +263,31 @@ async function places(req, env, origin, ctx) {
   return json({ places: out, src: 'g' }, 200, origin);
 }
 
+// الإصدار 8.2: GET /air?lat=&lon=&dist= — الطائرات حول نقطة من adsb.lol (واحتياطي adsb.fi)، لأن المتصفح ما يقدر يوصلها مباشرة.
+//   بدون مفاتيح. نخزن النتيجة 10 ثواني لكل منطقة (0.1°) عشان ما نضغط المصدر.
+async function air(req, origin, ctx) {
+  if (req.method !== 'GET') return json({ error: 'method' }, 405, origin);
+  const u = new URL(req.url), la = +u.searchParams.get('lat'), lo = +u.searchParams.get('lon');
+  const dist = Math.max(5, Math.min(100, Math.round(+u.searchParams.get('dist') || 60)));
+  if (!isFinite(la) || !isFinite(lo) || Math.abs(la) > 90 || Math.abs(lo) > 180) return json({ error: 'bad' }, 400, origin);
+  const rl = la.toFixed(1), ro = lo.toFixed(1);
+  const key = new Request(`https://air.cache/${rl}/${ro}/${dist}`), cache = caches.default;
+  let hit = await cache.match(key);
+  if (!hit) {
+    const srcs = [`https://api.adsb.lol/v2/lat/${rl}/lon/${ro}/dist/${dist}`, `https://opendata.adsb.fi/api/v2/lat/${rl}/lon/${ro}/dist/${dist}`];
+    let data = null, src = '';
+    for (const s of srcs) {
+      try { const r = await fetch(s, { headers: { 'User-Agent': 'rafiqalmishwar.com (contact via site)' }, cf: { cacheTtl: 0 } }); if (r.ok) { const j = await r.json(); if (j && Array.isArray(j.ac)) { data = j; src = new URL(s).hostname; break; } } } catch (_) {}
+    }
+    if (!data) return json({ error: 'air' }, 502, origin);
+    const ac = data.ac.slice(0, 150).map(a => ({ hex: a.hex, flight: a.flight, r: a.r, t: a.t, lat: a.lat, lon: a.lon, alt_baro: a.alt_baro, alt_geom: a.alt_geom, gs: a.gs, track: a.track }));
+    hit = new Response(JSON.stringify({ ac, src, now: Date.now() }), { headers: { 'content-type': 'application/json', 'Cache-Control': 'max-age=10' } });
+    ctx.waitUntil(cache.put(key, hit.clone()));
+  }
+  const res = new Response(hit.body, { status: 200, headers: { ...cors(origin), 'content-type': 'application/json', 'Cache-Control': 'no-store' } });
+  return res;
+}
+
 export default {
   async fetch(req, env, ctx) {
     const origin = req.headers.get('Origin') || '';
@@ -286,6 +311,7 @@ export default {
     }
     if (new URL(req.url).pathname === '/gis') return req.method === 'GET' ? gis(env, origin, ctx) : gisAdd(req, env, origin);
     if (new URL(req.url).pathname === '/places') return places(req, env, origin, ctx);
+    if (new URL(req.url).pathname === '/air') return air(req, origin, ctx);
     if (new URL(req.url).pathname === '/vapid') { try { return json({ key: (await vapid(env)).pub }, 200, origin); } catch { return json({ error: 'vapid' }, 500, origin); } }
     if (req.method !== 'POST') return json({ error: 'method' }, 405, origin);
 

@@ -12,7 +12,9 @@ const SZ={3:'مطار دولي كبير',2:'مطار متوسط',1:'مطار ص�
 function nearest(ll,n){return(AIR.ap||[]).map(a=>({a,d:hav(ll,a.ll)})).sort((x,y)=>x.d-y.d).slice(0,n)}
 // ===== الطائرات حولك =====
 async function loadPlanes(force){if(AIR.acBusy||(!force&&Date.now()-AIR.acAt<12000))return;AIR.acBusy=true;const ll=spot();
-  try{const r=await fetch(`https://api.adsb.lol/v2/lat/${ll[0].toFixed(3)}/lon/${ll[1].toFixed(3)}/dist/60`,{cache:'no-store'});if(!r.ok)throw new Error(r.status);const j=await r.json();
+  // عن طريق خادم رفيق أول (المتصفح ما يوصل للمصدر مباشرة غالباً)، وبعدها مباشرة كاحتياط
+  const q=`lat=${ll[0].toFixed(3)}&lon=${ll[1].toFixed(3)}&dist=60`,tries=[()=>RafiqConfig.workerFetch('/air?'+q,{cache:'no-store'}),()=>fetch(`https://api.adsb.lol/v2/lat/${ll[0].toFixed(3)}/lon/${ll[1].toFixed(3)}/dist/60`,{cache:'no-store'})];
+  try{let j=null;for(const t of tries){try{const r=await t();if(r&&r.ok){const x=await r.json();if(x&&Array.isArray(x.ac)){j=x;break}}}catch(_){}}if(!j)throw new Error('air');
     AIR.ac=(j.ac||[]).filter(a=>isFinite(a.lat)&&isFinite(a.lon)).map(a=>({id:a.hex,cs:String(a.flight||'').trim(),reg:a.r||'',type:a.t||'',ll:[a.lat,a.lon],alt:a.alt_baro==='ground'?0:(+a.alt_baro||+a.alt_geom||0),gs:+a.gs||0,trk:+a.track||0,gnd:a.alt_baro==='ground'}))
       .map(a=>({...a,d:hav(ll,a.ll)})).sort((x,y)=>x.d-y.d);AIR.acErr='';AIR.acAt=Date.now()}
   catch(e){AIR.acErr='ما قدرت أجيب الطائرات الحين. تأكد من النت وجرّب بعد شوي.'}
