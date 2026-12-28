@@ -231,7 +231,7 @@ set:{html(){const t=themeGet(),bk=+LS.get('rafiq.bkAt','0'),seg=(id,cur,opts)=>`
     <p class="sub">${{solar:'يتبدّل المظهر حسب الشروق والغروب في موقعك.',day:'المظهر الافتراضي. تبقى الخريطة نهارية حتى بعد الغروب.',night:'داكن دائماً.',red:'كل الشاشة بالأحمر: ما يبهر عيونك بالليل في البر، وتبقى تشوف النجوم والطريق.'}[t]}</p>
     <h3 class="sh">🧭 اتجاه الخريطة وأنت تمشي</h3>
     ${seg('stHup',drv.hup?'1':'0',[['1','مع اتجاه سيرك'],['0','الشمال فوق']])}
-    <h3 class="sh">🎙️ الصوت</h3>
+    ${rfAdvice.settings()}<h3 class="sh">🎙️ الصوت</h3>
     <label class="tgl"><input type="checkbox" id="stVm"${VM.on?' checked':''}> الوضع الصوتي الدائم (قل «يا رفيق» وأمرك)</label>
     <h3 class="sh">💾 النسخة الاحتياطية</h3>
     <p class="sub">احفظ أماكنك ومساراتك وجهات الاتصال والإعدادات في ملف خاص. لا يشمل مفاتيح الرحلات والإشعارات أو الخرائط المنزّلة. احتفظ بالملف في مكان آمن، وأعد ربط الإشعارات بعد النقل.${isIOS&&!isStandalone()?' <b>مهم في الآيفون:</b> إذا التطبيق مو مضاف للشاشة الرئيسية، ممكن الجوال يمسح بياناته لو ما فتحته أسبوع.':''}</p>
@@ -256,7 +256,7 @@ set:{html(){const t=themeGet(),bk=+LS.get('rafiq.bkAt','0'),seg=(id,cur,opts)=>`
  bind(){$('stClose').onclick=()=>setView('home');
   $('stTheme').onclick=e=>{const b=e.target.closest('[data-v]');if(b)themeSet(b.dataset.v)};
   $('stHup').onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;drv.hup=b.dataset.v==='1';LS.set('rafiq.hup',drv.hup?'1':'0');hupApply();render()};
-  $('stVm').onchange=e=>vmSet(e.target.checked);
+  rfAdvice.bind();$('stVm').onchange=e=>vmSet(e.target.checked);
   RafiqServices.bind($('stServices'),$('stResults'));
   $('stBk').onclick=bkSave;$('stRs').onclick=bkRestore;if($('stKeep'))$('stKeep').onclick=restoreKeep;$('stImp').onclick=geoImport;
   $('stPos').onclick=()=>{if(window.resetPos)resetPos();toast('رجّعت الأزرار لمكانها')};

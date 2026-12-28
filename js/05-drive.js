@@ -166,7 +166,7 @@ function startDrive(){if(drv.on)return;use('drive');drv.on=true;drv.warned={};dr
   drvEl().hidden=false;document.body.classList.add('driving');startGeo(true);driveWake();{applyTheme(true)}
   if(myPos){map.setView(myPos,16);needWays(myPos);needCams(myPos)}
   beep('cam');say('تم تشغيل وضع القيادة. بنبهك قبل كاميرات ساهر وعند تجاوز السرعة');$('dvVoice').hidden=false;hupApply();paint()}
-function stopDrive(){resetGuide();drv.on=false;drvEl().hidden=true;$('dvVoice').hidden=!VM.on;document.body.classList.remove('driving');hupApply();applyTheme(true);try{speechSynthesis.cancel()}catch(e){}
+function stopDrive(){rfAdvice.end();resetGuide();drv.on=false;drvEl().hidden=true;$('dvVoice').hidden=!VM.on;document.body.classList.remove('driving');hupApply();applyTheme(true);try{speechSynthesis.cancel()}catch(e){}
   if(drv.wake){drv.wake.release().catch(()=>{});drv.wake=null}}
 map.on('dragstart',()=>{if(drv.on)drv.follow=Date.now()+10000});
 $('dvEnd').onclick=stopDrive;$('cmpX').onclick=cmpClose;$('dvVoice').onclick=()=>voiceOnce();{const D=$('drive');drv.mini=LS.get('rafiq.dvmini','0')==='1';D.classList.toggle('dvmini',drv.mini);
@@ -177,6 +177,34 @@ $('dvEnd').onclick=stopDrive;$('cmpX').onclick=cmpClose;$('dvVoice').onclick=()=
 drv.card=LS.get('rafiq.dvcard','1')==='1';
 
 ;const rfAdvice=(()=>{
+ const options=[['prayer','اقتراح مسجد قبل الأذان'],['break','اقتراح محطة إذا بقيت ساعتان أو أكثر']];
+ const prefix='rafiq.advice.',enabled={};
+ let quietUntil=0;
+ const unsaved=new Set();
+ function read(k){
+  try{return localStorage.getItem(prefix+k)!=='0'}catch{return true}
+ }
+ for(const [k] of options)enabled[k]=read(k);
+ function settings(){
+  return '<h3 class="sh">الرفيق الاستباقي</h3>'+options.map(([k,label])=>
+   '<label class="tgl"><input type="checkbox" id="rfTip-'+k+'"'+(enabled[k]?' checked':'')+'> '+label+'</label>').join('')+
+   '<p class="sub">اقتراحات صامتة عند التوقف. إذا اخترت «تجاهل»، لن يتكرر الاقتراح على المسار نفسه، وتتوقف كل الاقتراحات لمدة ١٥ دقيقة أو حتى إنهاء القيادة. تنبيهات الطريق والصلاة مستقلة.</p><p class="sub" role="status" id="rfTipStatus" hidden></p>'
+ }
+ function bind(){
+  for(const [k] of options){
+   const input=$('rfTip-'+k);
+   if(!input)continue;
+   input.checked=enabled[k];
+   input.onchange=()=>{
+    enabled[k]=input.checked;
+    const msg=$('rfTipStatus');
+    try{localStorage.setItem(prefix+k,enabled[k]?'1':'0');unsaved.delete(k);msg.hidden=!unsaved.size}
+    catch{unsaved.add(k);msg.textContent='تعذّر حفظ التغيير على الجهاز. يسري حتى إعادة تحميل الصفحة.';msg.hidden=false}
+    reset()
+   }
+  }
+ }
+ function end(){quietUntil=0;reset()}
  let last=null,shown=null;
  const hide=()=>{const box=$('dvAdvice');if(box)box.hidden=true;shown=null};
  function reset(){last=null;hide()}
@@ -194,16 +222,16 @@ drv.card=LS.get('rafiq.dvcard','1')==='1';
  }
  function pick(){
   const now=Date.now(),v=last;
-  if(!v||!drv.on||drv.mini||document.hidden||navigator.onLine===false||drv.over||drv.spd>0||
+  if(now<quietUntil||(!enabled.prayer&&!enabled.break)||!v||!drv.on||drv.mini||document.hidden||navigator.onLine===false||drv.over||drv.spd>0||
     drv.nc?.d<900||!$('dvTurn').hidden||v.state!==drv.guide||mode!=='car'||cur?.routes?.[cur.sel||0]!==v.state.route||
     now<v.time||now-v.time>=10000||v.time-v.since<5000||$('q').value.trim()||!$('res').hidden)return;
   const eta=v.time+v.seconds*1000;
   let prayer;
-  try{prayer=prNext(v.p,now)}catch{}
+  try{if(enabled.prayer)prayer=prNext(v.p,now)}catch{}
   if(prayer?.n&&Number.isFinite(prayer.t)&&prayer.t>now&&prayer.t<=eta&&prayer.t-now<=1800000){
    return {key:'prayer:'+prayer.k,query:'مسجد على طريقي قبل الأذان',text:'أذان '+prayer.n+' خلال نحو '+Math.ceil((prayer.t-now)/60000)+' د · ابحث عن مسجد على الطريق'};
   }
-  if(v.seconds>=7200)return {key:'break',query:'محطة وقود على طريقي',text:'باقي ساعتان أو أكثر · ابحث عن محطة للتوقف'};
+  if(enabled.break&&v.seconds>=7200)return {key:'break',query:'محطة وقود على طريقي',text:'باقي ساعتان أو أكثر · ابحث عن محطة للتوقف'};
  }
  function paint(){
   const box=$('dvAdvice');if(!box)return;
@@ -217,6 +245,7 @@ drv.card=LS.get('rafiq.dvcard','1')==='1';
  function act(search){
   const tip=pick();
   if(!tip||!shown||shown.state!==last.state||tip.key!==shown.key)return hide();
+  if(!search)quietUntil=Date.now()+900000;
   (last.state.dismissedTips??=new Set()).add(tip.key);
   hide();
   if(search){
@@ -231,7 +260,7 @@ drv.card=LS.get('rafiq.dvcard','1')==='1';
   document.addEventListener('visibilitychange',reset);
   window.addEventListener('pagehide',reset)
  }
- return {accept,paint,reset}
+ return {accept,paint,reset,settings,bind,end}
 })();
 function dvCardSync(){rfAdvice.paint();const has=typeof pts!=='undefined'&&pts.length>1,b=$('dvCard');if(b){b.hidden=!has;b.textContent='🗺️ مسار';b.setAttribute('aria-pressed',drv.card?'true':'false')}const on=drv.on&&has&&drv.card&&view==='measure',was=document.body.classList.contains('dvcard');document.body.classList.toggle('dvcard',on);
   // في الجوال: نبيّن المسافة والوقت أول ما تظهر البطاقة
