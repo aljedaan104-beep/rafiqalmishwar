@@ -815,9 +815,9 @@ setInterval(()=>{if(!live.room)return;maybeSend();for(const m of live.members.va
 'use strict';
 const key='rafiq.parking.v1';
 const valid=p=>p&&Number.isFinite(p.lat)&&Math.abs(p.lat)<=90&&Number.isFinite(p.lng)&&Math.abs(p.lng)<=180&&Number.isFinite(p.acc)&&p.acc>0;
-function best(old,geo){
- if(!geo?.coords||!Number.isFinite(geo.timestamp)||geo.timestamp>Date.now())return old;
- const c=geo.coords,p={lat:c.latitude,lng:c.longitude,acc:c.accuracy};
+function best(old,geo,start){
+ if(!geo?.coords||!Number.isFinite(geo.timestamp)||geo.timestamp<start||geo.timestamp>Date.now())return old;
+ const c=geo.coords,p={lat:c.latitude,lng:c.longitude,acc:c.accuracy,measured:geo.timestamp};
  return valid(p)&&Date.now()-geo.timestamp<30000&&(!old||old.acc>p.acc)?p:old;
 }
 let pin;
@@ -832,6 +832,7 @@ function openParking(){
  <label>الموقف أو العمود<input class="in" name="slot" maxlength="32" placeholder="مثلاً C-127"></label>
  <label>علامة قريبة<input class="in" name="note" maxlength="100" placeholder="مثلاً بجوار المصعد الأخضر"></label>
  <button type="button" class="btn ghost" data-locate>حدّد موقعي الآن</button>
+ <button type="button" class="btn ghost" data-manual>اكتفِ بتفاصيل اللوحة</button>
  <p aria-live="polite" data-status></p>
  <small>الطابق تسجّله بنفسك. تُحفظ التفاصيل على هذا الجهاز فقط. لحفظ موقف جديد استبدل بيانات الموقف السابق.</small>
  <button class="btn pri" data-save>حفظ الموقف</button>
@@ -839,15 +840,20 @@ function openParking(){
  document.body.append(d);
  const el=k=>d.querySelector('[data-'+k+']'),f=d.querySelector('form'),fields=['level','slot','note'];
  let point=valid(saved?.point)?saved.point:null,watch=null,timer,epoch=0,fresh=!saved;
+ let pending=false,failed=false;
+ const controls=()=>{
+  el('manual').hidden=!point;
+  el('show').hidden=!point||pending||fresh;
+ };
  const status=t=>el('status').textContent=t;
  const accuracy=()=>point?'نطاق الدقة المبلغ عنه نحو '+Math.ceil(point.acc)+' م'+(point.acc>25?'، الإشارة ضعيفة. تأكد من رقم العمود.':''):'يمكن حفظ تفاصيل اللوحة دون إحداثيات.';
  const stop=()=>{epoch++;clearTimeout(timer);if(watch!==null)navigator.geolocation.clearWatch(watch);watch=null;el('save').disabled=false;el('locate').disabled=false};
  const clearPin=()=>{if(pin){map.removeLayer(pin);pin=null}};
  function reset(data){
-  stop();fresh=!data;point=valid(data?.point)?data.point:null;
+  stop();pending=failed=false;fresh=!data;point=valid(data?.point)?data.point:null;
   fields.forEach(k=>f.elements[k].value=data?.[k]||'');
   el('info').textContent=data?'آخر حفظ '+new Date(data.at).toLocaleString('ar-SA'):'أدخل تفاصيل اللوحة أو حدّد موقع السيارة.';
-  el('show').hidden=!point;el('delete').hidden=!saved;el('new').hidden=!data;
+  controls();el('delete').hidden=!saved;el('new').hidden=!data;
   el('save').textContent=data?'تحديث الموقف':'حفظ الموقف';status(accuracy());
  }
  const pause=()=>{
@@ -863,14 +869,19 @@ function openParking(){
   stop();d.remove()
  };el('close').onclick=()=>d.close();
  el('new').onclick=()=>reset(null);
+ el('manual').onclick=()=>{
+  stop();point=null;pending=failed=false;controls();
+  status('اضغط حفظ لاعتماد تفاصيل اللوحة فقط دون إحداثيات.')
+ };
  el('locate').onclick=()=>{
+  failed=true;
   if(!navigator.geolocation)return status('الموقع غير متاح. أدخل بيانات اللوحة.');
-  stop();const token=epoch;let sample=null;
+  stop();const token=epoch,start=Date.now();let sample=null;
   el('save').disabled=el('locate').disabled=true;status('جارٍ تحسين الدقة لمدة تصل إلى ١٢ ثانية…');
-  const finish=()=>{if(epoch!==token)return;stop();if(sample){point=sample;status(accuracy()+' اضغط حفظ لاعتماد الموقع.')}else status('لم نحصل على موقع جديد. '+(point?'بقيت الإحداثيات السابقة.':'يمكن حفظ تفاصيل اللوحة.'))};
+  const finish=()=>{if(epoch!==token)return;stop();if(sample){failed=false;pending=true;point=sample;controls();status(accuracy()+' اضغط حفظ لاعتماد الموقع.')}else status('لم نحصل على موقع جديد. '+(point?'بقيت الإحداثيات السابقة.':'يمكن حفظ تفاصيل اللوحة.'))};
   timer=setTimeout(finish,12000);
   try{watch=navigator.geolocation.watchPosition(g=>{
-   if(epoch!==token)return;sample=best(sample,g);if(sample?.acc<=5)finish()
+   if(epoch!==token)return;sample=best(sample,g,start);if(sample?.acc<=5)finish()
   },e=>{if(e.code===1)finish()},{enableHighAccuracy:true,maximumAge:0,timeout:11000})}catch{finish()}
  };
  el('show').onclick=()=>{
@@ -879,6 +890,7 @@ function openParking(){
   const label=document.createElement('div');label.dir='rtl';
   label.textContent=['سيارتي',saved.level&&'الطابق '+saved.level,saved.slot,saved.note,'دقة تقريبية '+Math.ceil(acc)+' م'].filter(Boolean).join(' · ');
   const ll=[lat,lng];map.setView(ll,18);
+  if(acc>25&&map.fitBounds)map.fitBounds(L.circle(ll,{radius:acc}).getBounds(),{padding:[32,32],maxZoom:18});
   pin=L.layerGroup([L.circle(ll,{radius:acc,color:'#98701b',weight:1}),L.marker(ll).bindPopup(label)]).addTo(map);
   pin.getLayers()[1].openPopup();
  };
@@ -891,6 +903,11 @@ function openParking(){
   e.preventDefault();if(el('save').disabled)return;
   const data=Object.fromEntries(fields.map(k=>[k,f.elements[k].value.trim()]));
   if(!point&&!Object.values(data).some(Boolean))return status('أدخل تفاصيل الموقف أو حدّد الموقع أولًا.');
+  if(point&&failed&&!confirm('لم نحصل على موقع جديد. هل تريد الاحتفاظ بالإحداثيات السابقة مع هذه التفاصيل؟'))return;
+  if(point&&pending&&(point.acc>25||Date.now()-point.measured>60000||point.measured>Date.now())){
+   const warn=point.acc>25?'نطاق الدقة التقريبي '+Math.ceil(point.acc)+' م.':'مرّت أكثر من دقيقة أو تغيّر توقيت الجهاز.';
+   if(!confirm(warn+' هل تحفظ هذه النقطة؟ يمكنك الإلغاء وإعادة التحديد أو الاكتفاء بتفاصيل اللوحة.'))return;
+  }
   if(saved&&fresh&&!confirm('استبدال الموقف السابق؟'))return;
   const next={...data,point,at:Date.now()};
   try{localStorage.setItem(key,JSON.stringify(next))}catch{return status('تعذّر الحفظ. تحقق من مساحة الجهاز وإعدادات التخزين.')}
