@@ -392,6 +392,17 @@ const RafiqAlong=(()=>{
    const origin=line.gps?'من موضعك على الطريق':'من بداية المسار';
    note.textContent=(matches.length?'':'لم أجد نتائج في البيانات المتاحة. ')+origin+' · نطاق البحث '+A.meters(line.end-line.start)+' · حتى ١٫٢ كم جانبيًا'+(matches.length?' · حساب القيادة يرسل نقاط الطريق إلى OpenStreetMap':'');
    if(req.prayer&&matches.length)note.textContent+=' · اضغط حساب القيادة للتحقق من وقت الوصول قبل الأذان';
+   const estimates=new Map(),intro=note.textContent;
+   note.setAttribute?.('aria-live','polite');
+   function summarize(){
+    const ranked=[...estimates.values()].sort((a,b)=>a.time-b.time||a.distance-b.distance);
+    note.textContent=intro;
+    if(ranked.length<2)return;
+    const best=ranked[0],minutes=Math.ceil(best.time/60);
+    const tied=ranked.filter(x=>Math.ceil(x.time/60)===minutes);
+    const label=tied.length===1?best.name:'تعادل '+tied.map(x=>x.name).join(' و');
+    note.textContent='أقل وقت إضافي تقديري بين '+ranked.length+' من '+matches.length+' نتائج · '+label+' · '+minutes+' د تقريبًا، دون الزحام ومدة التوقف. '+intro;
+   }
    let busy=false;
    for(const r of matches){
     const item=document.createElement('button'),details=document.createElement('small'),calc=document.createElement('button');
@@ -401,6 +412,7 @@ const RafiqAlong=(()=>{
     calc.textContent='حساب القيادة عبر المكان';calc.style.cssText='color:#77540b;background:#fff5d6;font-size:14px;padding:10px;width:100%;white-space:normal';
     calc.onclick=async()=>{
      if(!valid()||busy)return;
+     estimates.delete(r);summarize();
      busy=true;calc.textContent='جارٍ حساب الفرق…';
      const sub=new AbortController(),abort=()=>sub.abort(),timer=setTimeout(abort,12000);
      controller.signal.addEventListener('abort',abort);
@@ -412,6 +424,10 @@ const RafiqAlong=(()=>{
       if(req.prayer){
        const now=Date.now();let p;try{p=prNext([r.lat,r.lng],now)}catch(_){}
        msg+=p&&Number.isFinite(p.t)?' · وصول تقديري '+(now+x.arrival*1000<p.t?'قبل ':'عند أو بعد ')+'أذان '+p.n:' · تعذّر تحديد الأذان'
+      }
+      if(x.time>=0&&x.distance>=0){
+       const name=matches.some(m=>m!==r&&m.n===r.n)?r.n+' (بعد '+A.meters(r.ahead)+')':r.n;
+       estimates.set(r,{name,time:x.time,distance:x.distance});summarize()
       }
       calc.textContent=msg
      }catch(_){if(valid())calc.textContent='تعذّر حساب القيادة · اضغط لإعادة المحاولة'}
