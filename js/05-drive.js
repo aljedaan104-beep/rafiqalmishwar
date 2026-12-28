@@ -177,7 +177,7 @@ $('dvEnd').onclick=stopDrive;$('cmpX').onclick=cmpClose;$('dvVoice').onclick=()=
 drv.card=LS.get('rafiq.dvcard','1')==='1';
 
 ;const rfAdvice=(()=>{
- const options=[['prayer','اقتراح مسجد قبل الأذان'],['break','اقتراح محطة بعد ٩٠ دقيقة من الحركة أو إذا بقيت ساعتان فأكثر']];
+ const options=[['prayer','اقتراح مسجد قبل الأذان'],['break','اقتراح محطات للاستراحة']];
  const prefix='rafiq.advice.',enabled={};
  let quietUntil=0;
  const unsaved=new Set();
@@ -185,28 +185,61 @@ drv.card=LS.get('rafiq.dvcard','1')==='1';
   try{return localStorage.getItem(prefix+k)!=='0'}catch{return true}
  }
  for(const [k] of options)enabled[k]=read(k);
+ const intervals=new Map([['60','٦٠'],['90','٩٠'],['120','١٢٠']]);
+ let minutes='90',early=read('early');
+ try{const stored=localStorage.getItem(prefix+'minutes');if(intervals.has(stored))minutes=stored}catch{}
+ const failure='تعذّر حفظ التغيير على الجهاز. يسري حتى إعادة تحميل الصفحة.';
  function settings(){
   return '<h3 class="sh">الرفيق الاستباقي</h3>'+options.map(([k,label])=>
    '<label class="tgl"><input type="checkbox" id="rfTip-'+k+'"'+(enabled[k]?' checked':'')+'> '+label+'</label>').join('')+
-   '<p class="sub">اقتراحات صامتة عند التوقف. يُقدّر وقت الحركة أثناء التوجيه فقط، ويبدأ من جديد بعد رصد توقف متواصل ١٥ دقيقة أو إنهاء القيادة. إذا اخترت «تجاهل»، لن يتكرر الاقتراح على المسار نفسه، وتتوقف كل الاقتراحات لمدة ١٥ دقيقة أو حتى إنهاء القيادة. تنبيهات الطريق والصلاة مستقلة.</p><p class="sub" role="status" id="rfTipStatus" hidden></p>'
+   '<fieldset id="rfRestOptions" style="border:0;margin:0;min-width:0;padding:6px 0"'+(enabled.break?'':' disabled')+'>'+
+   '<label for="rfRestMinutes">اقترح الاستراحة بعد حركة لمدة</label><select class="in" id="rfRestMinutes">'+
+   Array.from(intervals,([value,label])=>'<option value="'+value+'"'+(value===minutes?' selected':'')+'>'+label+' دقيقة'+(value==='90'?' (الافتراضي)':'')+'</option>').join('')+
+   '</select><label class="tgl"><input type="checkbox" id="rfRestEarly"'+(early?' checked':'')+'> اقترح محطة أيضًا إذا بقيت ساعتان أو أكثر على الوصول</label></fieldset>'+
+   '<p class="sub">تظهر الاقتراحات بصمت عند التوقف. يُحسب وقت الحركة أثناء التوجيه فقط. يبدأ العد من جديد بعد توقف متواصل ١٥ دقيقة أو إنهاء القيادة. تغيير المدة يحفظ وقت الحركة المحتسب.</p>'+
+   '<p class="sub">عند التجاهل لن يتكرر الاقتراح على المسار نفسه، وتتوقف الاقتراحات لمدة ١٥ دقيقة أو حتى إنهاء القيادة. تنبيهات الطريق والصلاة مستقلة.</p>'+
+   '<p class="sub" role="status" id="rfTipStatus"'+(unsaved.size?'':' hidden')+'>'+failure+'</p>'
+ }
+ function saveChoice(k,value){
+  const msg=$('rfTipStatus');
+  try{localStorage.setItem(prefix+k,value);unsaved.delete(k)}
+  catch{unsaved.add(k)}
+  if(msg){msg.textContent=failure;msg.hidden=!unsaved.size}
+  last=null;hide()
  }
  function bind(){
+  const group=$('rfRestOptions'),select=$('rfRestMinutes'),extra=$('rfRestEarly');
+  if(group)group.disabled=!enabled.break;
+  if(select){
+   select.value=minutes;
+   select.onchange=()=>{
+    if(!enabled.break||!intervals.has(select.value)){select.value=minutes;return}
+    minutes=select.value;saveChoice('minutes',minutes)
+   }
+  }
+  if(extra){
+   extra.checked=early;
+   extra.onchange=()=>{
+    if(!enabled.break){extra.checked=early;return}
+    early=extra.checked;saveChoice('early',early?'1':'0')
+   }
+  }
   for(const [k] of options){
    const input=$('rfTip-'+k);
    if(!input)continue;
    input.checked=enabled[k];
    input.onchange=()=>{
     enabled[k]=input.checked;
-    if(k==='break'&&!input.checked)clearMotion();
-    const msg=$('rfTipStatus');
-    try{localStorage.setItem(prefix+k,enabled[k]?'1':'0');unsaved.delete(k);msg.hidden=!unsaved.size}
-    catch{unsaved.add(k);msg.textContent='تعذّر حفظ التغيير على الجهاز. يسري حتى إعادة تحميل الصفحة.';msg.hidden=false}
-    reset()
+    if(k==='break'){
+     if(group)group.disabled=!input.checked;
+     if(!input.checked)clearMotion()
+    }
+    saveChoice(k,enabled[k]?'1':'0')
    }
   }
  }
  // Count adjacent reliable fixes only. No coordinates or trip history are stored.
- const breakAfter=90*60000,restAfter=15*60000;
+ const cap=120*60000,restAfter=15*60000;
  let movingMs=0,stoppedMs=0,previous=null;
  function interrupt(){previous=null;stoppedMs=0}
  function clearMotion(){movingMs=0;interrupt()}
@@ -219,7 +252,7 @@ drv.card=LS.get('rafiq.dvcard','1')==='1';
    stoppedMs+=dt;
    if(stoppedMs>=restAfter)movingMs=0
   }else stoppedMs=0;
-  if(dt>0&&dt<10000&&previous.moving&&moving)movingMs=Math.min(breakAfter,movingMs+dt);
+  if(dt>0&&dt<10000&&previous.moving&&moving)movingMs=Math.min(cap,movingMs+dt);
   previous={time,moving,stopped}
  }
  let last=null,shown=null;
@@ -251,8 +284,8 @@ drv.card=LS.get('rafiq.dvcard','1')==='1';
   if(prayer?.n&&Number.isFinite(prayer.t)&&prayer.t>now&&prayer.t<=eta&&prayer.t-now<=1800000){
    return {key:'prayer:'+prayer.k,query:'مسجد على طريقي قبل الأذان',text:'أذان '+prayer.n+' خلال نحو '+Math.ceil((prayer.t-now)/60000)+' د · ابحث عن مسجد على الطريق'};
   }
-  if(enabled.break&&movingMs>=breakAfter)return {key:'break',query:'محطة وقود على طريقي',text:'نحو ٩٠ دقيقة أو أكثر من الحركة · ابحث عن محطة للاستراحة'};
-  if(enabled.break&&v.seconds>=7200&&stoppedMs<restAfter)return {key:'break',query:'محطة وقود على طريقي',text:'باقي ساعتان أو أكثر · ابحث عن محطة للتوقف'};
+  if(enabled.break&&movingMs>=Number(minutes)*60000)return {key:'break',query:'محطة وقود على طريقي',text:'نحو '+intervals.get(minutes)+' دقيقة أو أكثر من الحركة · ابحث عن محطة للاستراحة'};
+  if(enabled.break&&early&&v.seconds>=7200&&stoppedMs<restAfter)return {key:'break',query:'محطة وقود على طريقي',text:'باقي ساعتان أو أكثر · ابحث عن محطة للتوقف'};
  }
  function paint(){
   const box=$('dvAdvice');if(!box)return;
