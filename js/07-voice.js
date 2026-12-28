@@ -137,7 +137,7 @@ $('fSearch').onsubmit=async e=>{e.preventDefault();const turn=++rafiqSearchTurn,
   const R=$('res');R.hidden=false;const reasons={empty:'لم يعثر قوقل على نتائج.',provider:'تعذّر الاتصال بقوقل.',timeout:'انتهت مهلة البحث في قوقل.',auth:'تعذر التحقق من مفتاح قوقل.',setup:'تعذر تهيئة قوقل.',manual:'تم اختيار البحث الاحتياطي.'};const label=reasons[backup]||'';const fallbackNote=backup==='store'?'<p class="rf-backup-note">نتائج بحث رفيق عن المنشآت</p>':backup?'<p class="rf-backup-note">'+label+' نتائج من بحث رفيق</p>':'';
   const P=RafiqProviders,c=map.getCenter(),gps=typeof myPos!=='undefined'&&Array.isArray(myPos);
   const origin=gps?{lat:myPos[0],lng:myPos[1]}:c;
-  const store=backup==='store',tiles=(store||backup==='business'||!backup)&&typeof OVT!=='undefined'?P.branchTiles(c,q):[];
+  const store=backup==='store',tiles=(store||backup==='business'||!backup)&&typeof OVT!=='undefined'?P.branchTiles(c,q,origin):[];
   let local=store?[]:namesIdx.map(x=>({...x,d:KIND[x.k]})),web=[],pending=tiles.length?2:1;
   const current=()=>turn===rafiqSearchTurn&&!R.hidden;
   const paint=()=>{

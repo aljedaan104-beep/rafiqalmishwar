@@ -7,7 +7,7 @@
   function cancel(){active?.abort();active=null}
   function register(id,lookup){if(providers.has(id)||typeof lookup!=='function')throw Error('Invalid provider');providers.set(id,lookup)}
   async function search(id,input,ms=8000){
-   cancel();const controller=active=new AbortController(),signal=controller.signal;
+   cancel();if(id==='osm'&&nearby(input?.q))return [];const controller=active=new AbortController(),signal=controller.signal;
    let timer;
    try{
     const stop=new Promise(resolve=>{signal.addEventListener('abort',()=>resolve([]),{once:true});timer=setTimeout(()=>controller.abort(),ms)});
@@ -47,7 +47,13 @@
  for(const hint of branchHints)for(const brand of hint.brands)for(const area of hint.areas)
   for(const prefix of ['','محطة ','محطة وقود '])aliases.set(key(prefix+brand+' '+area),hint);
  function branchHint(q){return aliases.get(key(q))}
- function branchTiles(c,q){
+ function nearby(q){
+  if(/[#\/]/.test(q))return;
+  const m=key(q).match(/^(?:(?:وين|ابي|ابغي|ودي|دلني علي|ابحث عن) )?(اقرب )?(صيدليه|كوفي|مقهي|محطه بنزين|محطه وقود|بقاله|مطعم|مخبز|مستشفي|فندق)( حولي| قريب مني| قريبه مني| جنبي| عندي| من موقعي| قريب| قريبه)?$/);
+  if(m&&(m[1]||m[3]))return ({كوفي:'مقهي','محطه بنزين':'محطه وقود'})[m[2]]||m[2]
+ }
+ function branchTiles(c,q,origin=c){
+  if(nearby(q))return tiles(origin);
   const list=tiles(c),hint=branchHint(q);
   if(hint&&distance(c,hint)<60000){
    const tile=Math.floor(hint.lat*10)+'_'+Math.floor(hint.lng*10);
@@ -89,6 +95,7 @@
   }
  }
  function business(q){
+  if(nearby(q))return true;
   if(!/[؟?#]/.test(q)&&branchHint(q))return true;
   const t=key(q).split(' ');
   if(t.length<2||t.length>10||/[؟?#]/.test(q))return false;
@@ -105,13 +112,18 @@
   return prepared.get(row)
  }
  function rank(q,rows,center,limit=12){
-  const query=key(q),tokens=query.split(' ').filter(Boolean),hits=[];
+  const category=nearby(q),query=category||key(q),tokens=query.split(' ').filter(Boolean),hits=[];
   if(!query||limit<=0)return [];
   const hint=aliases.get(query),req=branchRequest(query);
   const numbers=tokens.filter(t=>/^\d+$/.test(t));
   for(const row of rows){
    if(!valid(row))continue;
    const {name,detail,combined,words}=terms(row);
+   if(category){
+     if(detail===category||(category==='مطعم'&&detail==='وجبات سريعه'))
+       hits.push({...row,name,score:5,meters:distance(center,row),partial:false,fuzzy:false,branchLabel:'مطابقة النشاط'});
+     continue
+   }
    if(hint&&row.shop&&!row.remote&&name===hint.name&&row.d===hint.category&&distance(hint,row)<15){
     hits.push({...row,name,branchLabel:hint.label,partial:false,fuzzy:false,score:4.5,meters:distance(center,row)});
     continue
@@ -150,13 +162,13 @@
   const out=[];
   for(const x of hits){
    if(!out.some(y=>y.name===x.name&&distance(x,y)<25&&
-     !(x.shop&&y.shop&&x.d&&y.d&&x.d!==y.d)))out.push(x);
+     !(x.shop&&y.shop&&x.d&&y.d&&key(x.d)!==key(y.d))))out.push(x);
    if(out.length>=limit)break
   }
   if(req)flagConflicts(out);
   return out
  }
- const api={branchTiles,business,key,similar,normal,valid,create,rank,tiles,distance};
+ const api={nearby,branchTiles,business,key,similar,normal,valid,create,rank,tiles,distance};
  if(typeof module==='object'){module.exports=api;return}
  const registry=create();
  registry.register('osm',async({q,c},signal)=>{

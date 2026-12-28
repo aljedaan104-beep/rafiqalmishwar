@@ -43,7 +43,7 @@
        if(text||input===shop)for(const q of history)add(q,'بحث سابق',()=>{input.value=q;form.requestSubmit()});
        let rows=favorites;
        if(text){
-         const tiles=await OVT.get(P.branchTiles(center,text)).catch(()=>[]);
+         const tiles=await OVT.get(P.branchTiles(center,text,origin)).catch(()=>[]);
          if(!current())return;
          rows=P.rank(text,[...favorites,...tiles.flatMap(catalog)],origin,5)
        }
