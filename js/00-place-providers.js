@@ -55,10 +55,17 @@
   'مسجد':/(?:^| )(?:ال)?(?:مسجد|جامع|مصلي|mosque|masjid)(?: |$)/,
   'صراف الي':/(?:^| )(?:ال)?(?:صراف|صرافه اليه|atm)(?: |$)/
  };
+ // Normalize only short place requests. Keep names and extra constraints intact.
+ function placeWords(q){
+  if(typeof q!=='string'||q.length>160||/[#/:=]/.test(q))return '';
+  return key(q).replace(/^يا رفيق /,'').replace(/^(?:لو سمحت|تكفي|الله يعافيك) /,'')
+   .replace(/ (?:لو سمحت|تكفي|الله يعافيك)$/,'')
+   .replace(/^(?:وين فيه|وين في|وين القي|وين احصل|وين الاقي|وين|ابي|ابغي|ابغا|ودي|دلني علي|ابحث عن|دور لي علي|دور لي|دورلي|شف لي|شوف لي|طلع لي) /,'')
+   .replace(/^اقرب لي /,'اقرب ');
+ }
  function nearby(q){
-  if(/[#\/]/.test(q))return;
-  const m=key(q).match(/^(?:(?:وين|ابي|ابغي|ودي|دلني علي|ابحث عن) )?(اقرب )?(مسجد|صراف الي|صراف|صيدليه|كوفي|مقهي|محطه بنزين|محطه وقود|بقاله|مطعم|مخبز|مستشفي|فندق)( حولي| قريب مني| قريبه مني| جنبي| عندي| من موقعي| قريب| قريبه)?$/);
-  if(m&&(m[1]||m[3]))return ({صراف:'صراف الي',كوفي:'مقهي','محطه بنزين':'محطه وقود'})[m[2]]||m[2]
+  const m=placeWords(q).match(/^(اقرب )?(مسجد|جامع|صراف الي|صراف|صيدليه|كوفي|مقهي|محطه بنزين|محطه وقود|محطه|بقاله|مطعم|مخبز|مستشفي|فندق)( حولي| حولنا| قريب مني| قريبه مني| قريب من موقعي| قريبه من موقعي| جنبي| بجنبي| عندي| من موقعي| قريب| قريبه)?$/);
+  if(m&&(m[1]||m[3]))return ({صراف:'صراف الي',كوفي:'مقهي',جامع:'مسجد',محطه:'محطه وقود','محطه بنزين':'محطه وقود'})[m[2]]||m[2]
  }
  function branchTiles(c,q,origin=c){
   if(nearby(q))return tiles(origin);
@@ -200,7 +207,7 @@
     &&(acc===undefined||(Number.isFinite(acc)&&acc>=0&&acc<=100))
     &&(stamp===undefined||(Number.isFinite(stamp)&&stamp>0&&stamp<=now&&now-stamp<=60000));
  }
- const api={freshFix,loadShopTiles,nearby,branchTiles,business,key,similar,normal,valid,create,rank,tiles,distance};
+ const api={placeWords,freshFix,loadShopTiles,nearby,branchTiles,business,key,similar,normal,valid,create,rank,tiles,distance};
  if(typeof module==='object'){module.exports=api;return}
  const registry=create();
  registry.register('osm',async({q,c},signal)=>{

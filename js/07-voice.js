@@ -66,13 +66,13 @@ function routeToMember(name){if(!live.joined)return{ok:false,err:'ما أنت ف
   routeTo(me,t.ll,'طريقي إلى '+t.n);if(drv.on||(typeof mv!=='undefined'&&mv.on))setMode('car');toast('🧭 الطريق إلى '+t.n,3500);return{ok:true,n:t.n,km:Math.round(hav(me,t.ll)/100)/10}}
 function voiceInvParse(n){const m=n.match(/(?:ارسل|ابعث|ادع|ادعي|شارك|رسل)(?:ه|ها|هم)?\s*(?:له|لهم)?\s*(?:ال)?(?:رابط|دعوه|رحله|طلعه|موقعي|مباشر|لايف)?\s*(?:ال)?(?:رابط|دعوه|رحله|طلعه|مباشر)?\s*(?:ل\s*|الي\s+|علي\s+)(.+)$/)||n.match(/^(?:ادع|ادعي|اعزم)\s+(.+)$/);
   if(!m||/^(ي|نا)(\s|$)/.test(m[1]))return null;const names=m[1].replace(/^(كل من|كلا من)\s+/,'').split(/\s+و\s*|\s+ثم\s+/).map(x=>x.replace(/^(الي|ل\s)\s*/,'').trim()).filter(x=>x&&x.length<=24&&!/^(الربع|الكل|الجميع)$/.test(x)&&!(typeof cityHit==='function'&&(cityHit(x)||cityHit('ال'+x))));return names.length?names:null}
-function voiceCmd(t){if(RafiqAlong.parse(t)){if(drv.on&&!drv.mini)$('dvMin').click();$('q').value=t;$('fSearch').requestSubmit();return true}const n=normAr(t);if(!n)return false;
+function voiceCmd(t){if(RafiqAlong.parse(t)||RafiqProviders.nearby(t)){if(drv.on&&!drv.mini)$('dvMin').click();$('q').value=t;$('fSearch').requestSubmit();return true}const n=normAr(t);if(!n)return false;
   if(/(كلم|نادي|ارسل\s*(رساله\s*)?(صوتيه\s*)?(لل|ل|الي\s*ال)|رساله\s*(صوتيه\s*)?(لل|ل))\s*ربع|(ابي|ابغي)\s*اكلم\s*الربع/.test(n))return runAction('wt_talk');
   {const ga=n.match(/^(?:ابي\s*|ابغي\s*)?(?:اضف|ضيف|اضيف|دخل)\s+(.+?)\s+(?:لل|ل|الي\s*ال|في\s*ال)?مجموعه(?:ي|تي)?$/);if(ga){grpAdd(ga[1]);speak('جهّزت رابط المجموعة ل'+ga[1]);return true}}
   if(/^(افتح|وريني|اعرض)\s*(ال)?مجموع(ه|تي)/.test(n)){setView('grp',true);return true}
   if(/^(افتح|وريني)\s*(شاشه\s*)?(ال)?بوصله$/.test(n)){setView('bsl',true);return true}
   if(/^(افتح|وريني)\s*(ال)?اماكن(ي)?$/.test(n)){PL.tab=/اماكني$/.test(n)?'mine':'near';setView('plc',true);return true}
-  {const pm=n.match(/^(وين|ابي|دلني\s*علي|دور\s*لي)?\s*(اقرب)\s*(محطه|بنزين|وقود|ماء|موي[هة]|بير|بئر|صيانه|ورشه|بنشر|مسجد|جامع|بقاله|سوبرماركت|تموين)/);
+  {const pm=n.match(/^(وين|ابي|دلني\s*علي|دور\s*لي)?\s*(اقرب)\s*(محطه|بنزين|وقود|ماء|موي[هة]|بير|بئر|صيانه|ورشه|بنشر|مسجد|جامع|بقاله|سوبرماركت|تموين)$/);
    if(pm&&!drv.on&&!/طريق|زحم/.test(n)){const w=pm[3];PL.f=/محط|بنزين|وقود/.test(w)?'fuel':/ماء|موي|بير|بئر/.test(w)?'water':/صيان|ورش|بنشر/.test(w)?'fix':/مسجد|جامع/.test(w)?'mosque':'shop';PL.tab='near';PL.near=null;setView('plc',true);plLoadNear();return true}}
   if(/(احفظ|سجل)\s*(مكان|موقع)\s*(ال)?سياره/.test(n)){carSave();return true}
   if(/(وين|ودني|وديني|رجعني)\s*(لل|ل|الي\s*ال)?سيار(ه|تي)/.test(n)){if(BS.car){bsTarget(BS.car.ll,'السيارة','car');return true}speak('ما حفظت مكان السيارة. قل احفظ مكان السيارة');return true}
@@ -328,8 +328,10 @@ const RafiqAlong=(()=>{
  const P=RafiqProviders,limit=20000,band=1200;
  function parse(text){
   if(!text||/[#/:]/.test(text))return;
-  const q=P.key(text),m=q.match(/^(?:(?:وين|ابي|ابغي|ودي|دلني علي|ابحث عن) )?(?:اقرب )?(محطه بنزين|محطه وقود|محطه|مسجد|صراف الي|صراف|مطعم|مقهي|كوفي|صيدليه|بقاله|مخبز|مستشفي) (علي طريقي|بطريقي|علي الطريق|علي مساري|قدامي|باتجاه وجهتي|ما يبعدني عن مساري)( قبل الاذان)?$/);
-  if(!m||(m[3]&&m[1]!=='مسجد'))return;
+  const q=P.placeWords(text),m=q.match(/^(?:اقرب )?(محطه بنزين|محطه وقود|محطه|مسجد|جامع|صراف الي|صراف|مطعم|مقهي|كوفي|صيدليه|بقاله|مخبز|مستشفي) (علي طريقي|بطريقي|في طريقي|علي دربي|بدربي|علي الطريق|علي مساري|قدامي|باتجاه وجهتي|ما يبعدني عن مساري)( قبل الاذان)?$/);
+  if(!m)return;
+  if(m[1]==='جامع')m[1]='مسجد';
+  if(m[3]&&m[1]!=='مسجد')return;
   return {q:'اقرب '+(m[1]==='محطه'?'محطه وقود':m[1]),prayer:!!m[3],nearLine:m[2].startsWith('ما ')}
  }
  function path(geo,location){
