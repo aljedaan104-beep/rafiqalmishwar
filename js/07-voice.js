@@ -6,7 +6,7 @@ var SPG=0;// رقم الجلسة: أي «أوقف» يرفعه، فما يكمل
 function arVoice(){const L=speechSynthesis.getVoices().filter(v=>/^ar/i.test(v.lang));if(!L.length)return null;const sc=v=>(/premium|enhanced|neural|natural|online|wavenet/i.test(v.name)?100:0)+(/maged|majed|hamed|zariyah|laila|google/i.test(v.name)?20:0)+(/ar[-_]SA/i.test(v.lang)?10:0)+(v.localService?0:3);return L.sort((a,b)=>sc(b)-sc(a))[0]}
 try{speechSynthesis.onvoiceschanged=()=>{}}catch(e){}
 // مستوى صوت رفيق (كلامه واللاسلكي والفيديو). المنبهات ما تتأثر عشان ما تفوتك
-var VOL=Math.min(1,Math.max(.1,+(LS.get('rafiq.vol','1'))||1));const SPC={u:null,t:'',i:0,done:null};
+const RAFIQ_LOW_VOLUME=0.05;var VOL=RAFIQ_LOW_VOLUME;const SPC={u:null,t:'',i:0,done:null};
 function spUtt(t,done){const g=SPG;const d0=done;done=d0&&(()=>{if(g===SPG)d0()});const u=new SpeechSynthesisUtterance(t);u.lang='ar-SA';u.volume=VOL;u.__done=done;SPC.u=u;SPC.t=t;SPC.i=0;u.onstart=()=>{SPC.u=u;SPC.t=t;SPC.i=0};u.onboundary=e=>{if(SPC.u===u)SPC.i=e.charIndex||0};const v=arVoice();if(v)u.voice=v;
   u.onend=u.onerror=()=>{if(u.__dead)return;if(SPC.u===u)SPC.u=null;try{done&&done()}catch(e){}if(window.vmLater)vmLater(700)};return u}
 function speak(t,done){if(!('speechSynthesis' in window)||(drv.on&&drv.mute)){done&&done();return}try{if(window.vmStop)vmStop();speechSynthesis.cancel();speechSynthesis.speak(spUtt(spClean(t),done))}catch(e){done&&done()}}
@@ -230,10 +230,25 @@ function shh(){SPG++;try{speechSynthesis.cancel()}catch(e){}if(voiceOnce.r){cons
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('button[aria-label^="إغلاق"],#dvEnd');if(b)shh()},true);
 document.addEventListener('keydown',e=>{if(e.key==='Escape')shh()});
 // شريط الصوت: يطلع وقت ما رفيق يتكلم أو يشغّل اللاسلكي: خفض ورفع وإيقاف
+
+function resetRafiqVolume(){
+ if(SPC.u){
+   SPC.u.__dead=true;
+   SPC.u=null;
+   SPG++;
+   try{speechSynthesis.cancel()}catch(_){}
+ }
+ volSet(RAFIQ_LOW_VOLUME,true);
+ const slider=$('volR');
+ if(slider)slider.value=String(Math.round(RAFIQ_LOW_VOLUME*100));
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)resetRafiqVolume()});
+window.addEventListener('pagehide',resetRafiqVolume);
+window.addEventListener('pageshow',event=>{if(event.persisted)resetRafiqVolume()});
 function volSet(v,live){v=Math.round(Math.min(1,Math.max(0,v))*100)/100;
   if(v<=0){// للآخر = يسكت الحين، والمرة الجاية يرجع لآخر مستوى مسموع
     shh();try{if(WT.playing){WT.q.length=0;WT.playing.onended=null;WT.playing.stop();WT.playing=null;WT.now='';wtPaint()}}catch(_){}volPaint(0);return}
-  VOL=v;LS.set('rafiq.vol',String(VOL));try{if(WT.outG)WT.outG.gain.value=1.4*VOL}catch(e){}try{const vv=$('wvV');if(vv)vv.volume=VOL}catch(e){}
+  VOL=document.hidden?RAFIQ_LOW_VOLUME:v;try{if(WT.outG)WT.outG.gain.value=1.4*VOL}catch(e){}try{const vv=$('wvV');if(vv)vv.volume=VOL}catch(e){}
   // الجملة اللي تنقال الحين: نكمّلها من مكانها بالمستوى الجديد (لما تترك الزر)
   if(!live)try{const u=SPC.u;if(u&&speechSynthesis.speaking&&Math.abs((u.volume||1)-VOL)>.01){const rest=SPC.t.slice(SPC.i).trim();u.__dead=true;speechSynthesis.cancel();if(rest){const n=spUtt(rest,u.__done);SPC.u=n;SPC.t=rest;SPC.i=0;speechSynthesis.speak(n)}else{SPC.u=null;u.__done&&u.__done()}}}catch(e){}
   volPaint()}
