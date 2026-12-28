@@ -304,7 +304,7 @@ body.playing #card,body.playing .fabs{opacity:0;pointer-events:none;transition:o
 </svg><img src="falcon-sticker.svg" alt="" draggable="false"></label>
     <input id="q" type="search" enterkeyhint="search" placeholder="ابحث أو اسأل رفيق…" aria-label="بحث" autocomplete="off">
     <button type="button" class="mic" id="bMic" aria-label="اسأل بصوتك" title="اسأل بصوتك"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3.5"/><path d="M8.5 21.5h7"/></svg></button>
-    <button type="button" class="ib rf-check" aria-label="التحقق من تحديث رفيق" aria-describedby="rfVersion" title="التحقق من تحديث رفيق"><span aria-hidden="true">↻</span><bdi id="rfVersion" dir="ltr">24.0</bdi></button><button type="button" id="rfStore" aria-label="متجر، بحث المنشآت" aria-haspopup="dialog" aria-controls="rfShop"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 10v11h18V10M2 8l2-5h16l2 5v1a2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0V8ZM2 8h20M9 21v-6h6v6"/></svg><span>متجر</span></button>
+    <button type="button" class="ib rf-check" aria-label="التحقق من تحديث رفيق" aria-describedby="rfVersion" title="التحقق من تحديث رفيق"><span aria-hidden="true">↻</span><bdi id="rfVersion" dir="ltr">24.1</bdi></button><button type="button" id="rfStore" aria-label="متجر، بحث المنشآت" aria-haspopup="dialog" aria-controls="rfShop"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 10v11h18V10M2 8l2-5h16l2 5v1a2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0V8ZM2 8h20M9 21v-6h6v6"/></svg><span>متجر</span></button>
     <button type="submit" aria-label="بحث"><svg class="i"><use href="#i-search"/></svg></button>
   </form>
   <dialog id="rfShop" aria-labelledby="rfShopTitle" dir="rtl">
@@ -1716,20 +1716,24 @@ width:min(94vw,460px)!important;max-height:calc(90dvh - var(--tb))!important;ove
    const box=key.getBoundingClientRect();
    if(!box.width||!box.height)return;
    const x=box.left+box.width/2,y=box.top+box.height/2;
-   const dx=Math.max(-104,Math.min(104,innerWidth/2-x)),dy=y<100?110:-115;
+   const v=window.visualViewport;
+   const w=v?.width||innerWidth,h=v?.height||innerHeight;
+   const width=Math.min(w,h*430/280),height=width*280/430;
+   const cx=(v?.offsetLeft||0)+w/2,cy=(v?.offsetTop||0)+h/2;
    stop();
    const el=document.createElement('img');
    if(!el.animate)return;
-   el.alt='';el.setAttribute('aria-hidden','true');el.src='falcon-flight.svg';
-   el.style.cssText='position:fixed;pointer-events:none;z-index:2147483646;width:104px;height:70px;object-fit:contain;filter:drop-shadow(0 4px 5px #10183042);left:'+(x-52)+'px;top:'+(y-35)+'px';
+   el.alt='';el.setAttribute('aria-hidden','true');el.src='falcon-wide.svg';
+   el.style.cssText='position:fixed;pointer-events:none;z-index:2147483646;max-width:none;max-height:none;object-fit:contain;width:'+width+'px;height:'+height+'px;left:'+(cx-width/2)+'px;top:'+(cy-height/2)+'px';
    bird=el;
    (key.closest('dialog[open]')||document.body).append(el);
-   const frame=(t,s,opacity,angle)=>({transform:'translate('+dx*t+'px,'+dy*t+'px) rotate('+angle+'deg) scale('+s+')',opacity});
-   const anim=el.animate([frame(0,.22,.8,0),{...frame(.3,1,1,-5),offset:.32},frame(.7,.92,.95,3),frame(1,.48,0,-6)],{duration:660,easing:'ease-out',fill:'both'});
+   const frame=(t,scale,opacity,offset)=>({transform:'translate('+(x-cx)*(1-t)+'px,'+(y-cy)*(1-t)+'px) scale('+scale+')',opacity,offset});
+   const anim=el.animate([frame(0,Math.min(1,24/width),.85,0),frame(1,1,1,.55),frame(1,1,.96,.70),{transform:'translateY(-12%) scale(.84)',opacity:0,offset:1}],{duration:850,easing:'cubic-bezier(.3,0,.35,1)',fill:'both'});
    anim.onfinish=anim.oncancel=()=>{if(bird===el)stop()};
  },{capture:true,passive:true});
  new MutationObserver(()=>{if(paused())stop()}).observe(document.body,{attributes:true,attributeFilter:['class']});
  document.addEventListener('visibilitychange',stop);
+ window.addEventListener('resize',stop);
  reduced.addEventListener?.('change',stop);
 })();
 </script></body>
