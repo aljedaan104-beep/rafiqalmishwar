@@ -304,7 +304,7 @@ body.playing #card,body.playing .fabs{opacity:0;pointer-events:none;transition:o
 </svg><img src="falcon-sticker.svg" alt="" draggable="false"></label>
     <input id="q" type="search" enterkeyhint="search" placeholder="ابحث أو اسأل رفيق…" aria-label="بحث" autocomplete="off">
     <button type="button" class="mic" id="bMic" aria-label="اسأل بصوتك" title="اسأل بصوتك"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3.5"/><path d="M8.5 21.5h7"/></svg></button>
-    <button type="button" class="ib rf-check" aria-label="التحقق من تحديث رفيق" aria-describedby="rfVersion" title="التحقق من تحديث رفيق"><span aria-hidden="true">↻</span><bdi id="rfVersion" dir="ltr">24.1</bdi></button><button type="button" id="rfStore" aria-label="متجر، بحث المنشآت" aria-haspopup="dialog" aria-controls="rfShop"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 10v11h18V10M2 8l2-5h16l2 5v1a2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0V8ZM2 8h20M9 21v-6h6v6"/></svg><span>متجر</span></button>
+    <button type="button" class="ib rf-check" aria-label="التحقق من تحديث رفيق" aria-describedby="rfVersion" title="التحقق من تحديث رفيق"><span aria-hidden="true">↻</span><bdi id="rfVersion" dir="ltr">24.2</bdi></button><button type="button" id="rfStore" aria-label="متجر، بحث المنشآت" aria-haspopup="dialog" aria-controls="rfShop"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 10v11h18V10M2 8l2-5h16l2 5v1a2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0V8ZM2 8h20M9 21v-6h6v6"/></svg><span>متجر</span></button>
     <button type="submit" aria-label="بحث"><svg class="i"><use href="#i-search"/></svg></button>
   </form>
   <dialog id="rfShop" aria-labelledby="rfShopTitle" dir="rtl">
@@ -1728,7 +1728,7 @@ width:min(94vw,460px)!important;max-height:calc(90dvh - var(--tb))!important;ove
    bird=el;
    (key.closest('dialog[open]')||document.body).append(el);
    const frame=(t,scale,opacity,offset)=>({transform:'translate('+(x-cx)*(1-t)+'px,'+(y-cy)*(1-t)+'px) scale('+scale+')',opacity,offset});
-   const anim=el.animate([frame(0,Math.min(1,24/width),.85,0),frame(1,1,1,.55),frame(1,1,.96,.70),{transform:'translateY(-12%) scale(.84)',opacity:0,offset:1}],{duration:850,easing:'cubic-bezier(.3,0,.35,1)',fill:'both'});
+   const anim=el.animate([frame(0,Math.min(1,24/width),.85,0),frame(1,1,1,.55),frame(1,1,.96,.70),{transform:'translateY(-12%) scale(.84)',opacity:0,offset:1}],{duration:1250,easing:'cubic-bezier(.3,0,.35,1)',fill:'both'});
    anim.onfinish=anim.oncancel=()=>{if(bird===el)stop()};
  },{capture:true,passive:true});
  new MutationObserver(()=>{if(paused())stop()}).observe(document.body,{attributes:true,attributeFilter:['class']});
