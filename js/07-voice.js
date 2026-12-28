@@ -66,7 +66,7 @@ function routeToMember(name){if(!live.joined)return{ok:false,err:'ما أنت ف
   routeTo(me,t.ll,'طريقي إلى '+t.n);if(drv.on||(typeof mv!=='undefined'&&mv.on))setMode('car');toast('🧭 الطريق إلى '+t.n,3500);return{ok:true,n:t.n,km:Math.round(hav(me,t.ll)/100)/10}}
 function voiceInvParse(n){const m=n.match(/(?:ارسل|ابعث|ادع|ادعي|شارك|رسل)(?:ه|ها|هم)?\s*(?:له|لهم)?\s*(?:ال)?(?:رابط|دعوه|رحله|طلعه|موقعي|مباشر|لايف)?\s*(?:ال)?(?:رابط|دعوه|رحله|طلعه|مباشر)?\s*(?:ل\s*|الي\s+|علي\s+)(.+)$/)||n.match(/^(?:ادع|ادعي|اعزم)\s+(.+)$/);
   if(!m||/^(ي|نا)(\s|$)/.test(m[1]))return null;const names=m[1].replace(/^(كل من|كلا من)\s+/,'').split(/\s+و\s*|\s+ثم\s+/).map(x=>x.replace(/^(الي|ل\s)\s*/,'').trim()).filter(x=>x&&x.length<=24&&!/^(الربع|الكل|الجميع)$/.test(x)&&!(typeof cityHit==='function'&&(cityHit(x)||cityHit('ال'+x))));return names.length?names:null}
-function voiceCmd(t){const n=normAr(t);if(!n)return false;
+function voiceCmd(t){if(RafiqAlong.parse(t)){if(drv.on&&!drv.mini)$('dvMin').click();$('q').value=t;$('fSearch').requestSubmit();return true}const n=normAr(t);if(!n)return false;
   if(/(كلم|نادي|ارسل\s*(رساله\s*)?(صوتيه\s*)?(لل|ل|الي\s*ال)|رساله\s*(صوتيه\s*)?(لل|ل))\s*ربع|(ابي|ابغي)\s*اكلم\s*الربع/.test(n))return runAction('wt_talk');
   {const ga=n.match(/^(?:ابي\s*|ابغي\s*)?(?:اضف|ضيف|اضيف|دخل)\s+(.+?)\s+(?:لل|ل|الي\s*ال|في\s*ال)?مجموعه(?:ي|تي)?$/);if(ga){grpAdd(ga[1]);speak('جهّزت رابط المجموعة ل'+ga[1]);return true}}
   if(/^(افتح|وريني|اعرض)\s*(ال)?مجموع(ه|تي)/.test(n)){setView('grp',true);return true}
@@ -278,4 +278,147 @@ function shhPaint(){const b=$('sndBar');if(!b)return;let on=false;try{on=speechS
     form.dataset.rfLegacy='store';
     form.requestSubmit();
   };
+})();
+
+;
+// Route-aware search 25.3
+const RafiqAlong=(()=>{
+ const P=RafiqProviders,limit=20000,band=1200;
+ function parse(text){
+  if(!text||/[#/:]/.test(text))return;
+  const q=P.key(text),m=q.match(/^(?:(?:وين|ابي|ابغي|ودي|دلني علي|ابحث عن) )?(?:اقرب )?(محطه بنزين|محطه وقود|محطه|مسجد|صراف الي|صراف|مطعم|مقهي|كوفي|صيدليه|بقاله|مخبز|مستشفي) (علي طريقي|بطريقي|علي الطريق|علي مساري|قدامي|باتجاه وجهتي|ما يبعدني عن مساري)( قبل الاذان)?$/);
+  if(!m||(m[3]&&m[1]!=='مسجد'))return;
+  return {q:'اقرب '+(m[1]==='محطه'?'محطه وقود':m[1]),prayer:!!m[3],nearLine:m[2].startsWith('ما ')}
+ }
+ function path(geo,location){
+  if(!Array.isArray(geo)||geo.length<2||geo.some(p=>!Array.isArray(p)||!Number.isFinite(p[0])||!Number.isFinite(p[1])))return;
+  const k=111195,l=k*Math.cos(geo[0][0]*Math.PI/180),parts=[];
+  let total=0;
+  for(let i=1;i<geo.length;i++){
+   const a=geo[i-1],b=geo[i],x=(b[1]-a[1])*l,y=(b[0]-a[0])*k,len=Math.hypot(x,y);
+   if(len<.01)continue;
+   parts.push({a,x,y,len,s:total});total+=len
+  }
+  if(!parts.length)return;
+  function project(ll,segs){
+   let best=Infinity,s=0;
+   for(const p of segs){
+    const x=(ll[1]-p.a[1])*l,y=(ll[0]-p.a[0])*k,t=Math.min(1,Math.max(0,(x*p.x+y*p.y)/(p.len*p.len)));
+    const d=(x-t*p.x)**2+(y-t*p.y)**2;
+    if(d<best){best=d;s=p.s+p.len*t}
+   }
+   return {s,side:Math.sqrt(best)}
+  }
+  const here=location&&project(location,parts),gps=!!here&&here.side<=250;
+  const start=gps?here.s:0,end=Math.min(total,start+limit);
+  function at(s){
+   const p=parts.find(p=>p.s+p.len>=s)||parts.at(-1),t=Math.min(1,Math.max(0,(s-p.s)/p.len));
+   return [p.a[0]+p.y*t/k,p.a[1]+p.x*t/l]
+  }
+  const keys=new Set();
+  for(let i=start;;i+=2500){
+   const [lat,lng]=at(Math.min(i,end));for(const id of P.tiles({lat,lng}))keys.add(id);
+   if(i>=end)break
+  }
+  const range=parts.filter(p=>p.s<=end+band&&p.s+p.len>=start-band);
+  return {gps,start,end,at,total,tiles:[...keys],locate(ll){
+   const {s,side}=project(ll,range);
+   if(s<=start+5||s>end||side>band||(s>=total-.01&&side>20))return;
+   return {s,side,ahead:s-start}
+  }}
+ }
+ function find(req,line,rows){
+  const [lat,lng]=line.at(line.start),out=[];
+  for(const r of P.rank(req.q,rows,{lat,lng},rows.length)){
+   const pos=line.locate([r.lat,r.lng]);if(pos)out.push({...pos,n:r.n,lat:r.lat,lng:r.lng})
+  }
+  return out.sort((a,b)=>req.nearLine?a.side-b.side||a.ahead-b.ahead:a.ahead-b.ahead||a.side-b.side).slice(0,6)
+ }
+ const meters=n=>n<1000?Math.round(n)+' م':(n/1000).toFixed(1)+' كم';
+ async function road(points,signal){
+  const coords=points.map(([a,b])=>b.toFixed(6)+','+a.toFixed(6)).join(';');
+  const response=await fetch('https://routing.openstreetmap.de/routed-car/route/v1/driving/'+coords+'?overview=false&steps=false',{signal});
+  if(!response.ok)throw Error();
+  const j=await response.json(),r=j.routes?.[0];
+  if(j.code!=='Ok'||r?.legs?.length!==points.length-1||![r.distance,r.duration,r.legs[0].duration].every(v=>Number.isFinite(v)&&v>=0)||j.waypoints?.some(w=>w.distance>120))throw Error();
+  return r
+ }
+ async function compare(line,r,signal){
+  const a=line.at(line.start),b=line.at(Math.min(line.total,r.s+1500));
+  const direct=await road([a,b],signal),via=await road([a,[r.lat,r.lng],b],signal);
+  return {distance:via.distance-direct.distance,time:via.duration-direct.duration,arrival:via.legs[0].duration}
+ }
+ return {parse,path,find,compare,meters}
+})();
+;(()=>{
+ const A=RafiqAlong,form=$('fSearch'),input=$('q'),box=$('res'),legacy=form.onsubmit;
+ let job;
+ function stop(){job?.abort();job=null}
+ input.addEventListener('input',stop);
+ window.addEventListener('pagehide',stop);
+ function current(){return mode==='car'?cur?.routes?.[cur.sel||0]:null}
+ form.onsubmit=async function(e){
+  stop();
+  const text=input.value.trim(),req=A.parse(text);
+  if(!req)return legacy.call(this,e);
+  e.preventDefault();delete form.dataset.rfLegacy;delete form.dataset.noai;
+  const turn=++rafiqSearchTurn;
+  RafiqProviders.cancel();window.RafiqUnifiedSearch?.cancel();qhAdd(text);
+  const controller=job=new AbortController(),route=current();
+  box.hidden=false;box.classList.remove('mzd');box.replaceChildren();
+  const note=document.createElement('p');note.className='rf-backup-note';box.append(note);
+  const line=route&&A.path(route.geo,typeof myPos!=='undefined'&&Array.isArray(myPos)?myPos:null);
+  if(!line){note.textContent='خطّط طريقًا بالسيارة أولًا ثم أعد البحث على مسارك.';return}
+  if(!line.gps&&typeof drv!=='undefined'&&drv.on){note.textContent='تعذّر تحديد تقدّمك على المسار. حدّث موقعك أو أعد حساب الطريق.';return}
+  const valid=()=>{
+   if(turn!==rafiqSearchTurn||controller.signal.aborted||box.hidden||input.value.trim()!==text)return false;
+   if(line.gps&&typeof myPos!=='undefined'&&Array.isArray(myPos)){
+    const [lat,lng]=line.at(line.start);
+    if(RafiqProviders.distance({lat,lng},{lat:myPos[0],lng:myPos[1]})>350){box.replaceChildren(note);note.textContent='تغيّر موقعك، أعد البحث لتحديث النتائج.';return false}
+   }
+   if(current()!==route){box.replaceChildren(note);note.textContent='تغيّر المسار، أعد البحث.';return false}
+   return true
+  };
+  note.textContent='أبحث أمامك على المسار…';
+  try{
+   const data=await OVT.get(line.tiles);if(!valid())return;
+   if(!data?.some(Array.isArray))throw Error();
+   const rows=[];
+   for(const tile of data)for(const p of tile||[]){
+    if(!Array.isArray(p))continue;
+    const [lat,lng,n,k,c]=p;rows.push({lat,lng,n,shop:true,d:k==='fuel'?'محطة وقود':OVC[c]||OVKL[k]||''})
+   }
+   const matches=A.find(req,line,rows);
+   const origin=line.gps?'من موضعك على الطريق':'من بداية المسار';
+   note.textContent=(matches.length?'':'لم أجد نتائج في البيانات المتاحة. ')+origin+' · نطاق البحث '+A.meters(line.end-line.start)+' · حتى ١٫٢ كم جانبيًا'+(matches.length?' · حساب القيادة يرسل نقاط الطريق إلى OpenStreetMap':'');
+   if(req.prayer&&matches.length)note.textContent+=' · اضغط حساب القيادة للتحقق من وقت الوصول قبل الأذان';
+   let busy=false;
+   for(const r of matches){
+    const item=document.createElement('button'),details=document.createElement('small'),calc=document.createElement('button');
+    item.type=calc.type='button';item.textContent=r.n;
+    details.textContent='بعد '+A.meters(r.ahead)+' على المسار · البعد الجانبي '+A.meters(r.side)+' · Overture Maps';
+    item.append(details);item.onclick=()=>{if(valid()){stop();box.hidden=true;showFound(r.lat,r.lng,r.n)}};
+    calc.textContent='حساب القيادة عبر المكان';calc.style.cssText='color:#77540b;background:#fff5d6;font-size:14px;padding:10px;width:100%;white-space:normal';
+    calc.onclick=async()=>{
+     if(!valid()||busy)return;
+     busy=true;calc.textContent='جارٍ حساب الفرق…';
+     const sub=new AbortController(),abort=()=>sub.abort(),timer=setTimeout(abort,12000);
+     controller.signal.addEventListener('abort',abort);
+     try{
+      const x=await A.compare(line,r,sub.signal);if(!valid())return;
+      const minutes=s=>Math.ceil(Math.abs(s)/60)+' د';
+      let msg='الوصول خلال نحو '+minutes(x.arrival)+' · ';
+      msg+=x.distance<0||x.time<0?'اختلف الطريق، لا تتوفر مقارنة موثوقة':'زيادة تقريبية '+A.meters(x.distance)+' و'+minutes(x.time)+' مقارنة برحلة مباشرة إلى نقطة المقارنة على المسار، دون التوقف أو الزحام';
+      if(req.prayer){
+       const now=Date.now();let p;try{p=prNext([r.lat,r.lng],now)}catch(_){}
+       msg+=p&&Number.isFinite(p.t)?' · وصول تقديري '+(now+x.arrival*1000<p.t?'قبل ':'عند أو بعد ')+'أذان '+p.n:' · تعذّر تحديد الأذان'
+      }
+      calc.textContent=msg
+     }catch(_){if(valid())calc.textContent='تعذّر حساب القيادة · اضغط لإعادة المحاولة'}
+     finally{clearTimeout(timer);controller.signal.removeEventListener('abort',abort);busy=false}
+    };
+    box.append(item,calc)
+   }
+  }catch(_){if(valid())note.textContent='تعذّر تحميل بيانات الطريق، أعد البحث عند توفر الاتصال.'}
+ }
 })();
