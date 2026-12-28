@@ -47,10 +47,16 @@
  for(const hint of branchHints)for(const brand of hint.brands)for(const area of hint.areas)
   for(const prefix of ['','محطة ','محطة وقود '])aliases.set(key(prefix+brand+' '+area),hint);
  function branchHint(q){return aliases.get(key(q))}
+ const categoryNames={
+  'صيدليه':/(?:^| )(?:ال)?(?:صيدليه|صيدليات|pharmacy|pharmacies)(?: |$)/,
+  'مستشفي':/(?:^| )(?:ال)?(?:مستشفي|مستشفيات|hospital|hospitals)(?: |$)/,
+  'مسجد':/(?:^| )(?:ال)?(?:مسجد|جامع|مصلي|mosque|masjid)(?: |$)/,
+  'صراف الي':/(?:^| )(?:ال)?(?:صراف|صرافه اليه|atm)(?: |$)/
+ };
  function nearby(q){
   if(/[#\/]/.test(q))return;
-  const m=key(q).match(/^(?:(?:وين|ابي|ابغي|ودي|دلني علي|ابحث عن) )?(اقرب )?(صيدليه|كوفي|مقهي|محطه بنزين|محطه وقود|بقاله|مطعم|مخبز|مستشفي|فندق)( حولي| قريب مني| قريبه مني| جنبي| عندي| من موقعي| قريب| قريبه)?$/);
-  if(m&&(m[1]||m[3]))return ({كوفي:'مقهي','محطه بنزين':'محطه وقود'})[m[2]]||m[2]
+  const m=key(q).match(/^(?:(?:وين|ابي|ابغي|ودي|دلني علي|ابحث عن) )?(اقرب )?(مسجد|صراف الي|صراف|صيدليه|كوفي|مقهي|محطه بنزين|محطه وقود|بقاله|مطعم|مخبز|مستشفي|فندق)( حولي| قريب مني| قريبه مني| جنبي| عندي| من موقعي| قريب| قريبه)?$/);
+  if(m&&(m[1]||m[3]))return ({صراف:'صراف الي',كوفي:'مقهي','محطه بنزين':'محطه وقود'})[m[2]]||m[2]
  }
  function branchTiles(c,q,origin=c){
   if(nearby(q))return tiles(origin);
@@ -120,9 +126,13 @@
    if(!valid(row))continue;
    const {name,detail,combined,words}=terms(row);
    if(category){
-     if(category==='صيدليه'&&!/(?:^| )(?:ال)?(?:صيدليه|صيدليات|pharmacy|pharmacies)(?: |$)/i.test(name))continue;
-     if(detail===category||(category==='مطعم'&&detail==='وجبات سريعه'))
-       hits.push({...row,name,score:5,meters:distance(center,row),partial:false,fuzzy:false,branchLabel:category==='صيدليه'?'تطابق الاسم والنشاط' : 'مطابقة النشاط'});
+     let matched=detail===category||(category==='مطعم'&&detail==='وجبات سريعه');
+     if(category==='صراف الي'&&detail==='بنك او صراف')matched=true;
+     if(!matched)continue;
+     const rule=categoryNames[category];
+     if(rule&&!rule.test(name))continue;
+     if(category==='مستشفي'&&/(?:^| )(?:عياده|عيادات|مجمع|clinic|clinics|pharmacy|صيدليه|مختبر|مواقف|بوابه|parking|gate)(?: |$)/.test(name))continue;
+     hits.push({...row,name,d:category==='صراف الي'?'صراف آلي':row.d,score:5,meters:distance(center,row),partial:false,fuzzy:false,branchLabel:rule?'تطابق الاسم والنشاط':'مطابقة النشاط'});
      continue
    }
    if(hint&&row.shop&&!row.remote&&name===hint.name&&row.d===hint.category&&distance(hint,row)<15){
