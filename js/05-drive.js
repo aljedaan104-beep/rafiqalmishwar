@@ -177,7 +177,7 @@ $('dvEnd').onclick=stopDrive;$('cmpX').onclick=cmpClose;$('dvVoice').onclick=()=
 drv.card=LS.get('rafiq.dvcard','1')==='1';
 
 ;const rfAdvice=(()=>{
- const options=[['prayer','اقتراح مسجد قبل الأذان'],['break','اقتراح محطة إذا بقيت ساعتان أو أكثر']];
+ const options=[['prayer','اقتراح مسجد قبل الأذان'],['break','اقتراح محطة بعد ٩٠ دقيقة من الحركة أو إذا بقيت ساعتان فأكثر']];
  const prefix='rafiq.advice.',enabled={};
  let quietUntil=0;
  const unsaved=new Set();
@@ -188,7 +188,7 @@ drv.card=LS.get('rafiq.dvcard','1')==='1';
  function settings(){
   return '<h3 class="sh">الرفيق الاستباقي</h3>'+options.map(([k,label])=>
    '<label class="tgl"><input type="checkbox" id="rfTip-'+k+'"'+(enabled[k]?' checked':'')+'> '+label+'</label>').join('')+
-   '<p class="sub">اقتراحات صامتة عند التوقف. إذا اخترت «تجاهل»، لن يتكرر الاقتراح على المسار نفسه، وتتوقف كل الاقتراحات لمدة ١٥ دقيقة أو حتى إنهاء القيادة. تنبيهات الطريق والصلاة مستقلة.</p><p class="sub" role="status" id="rfTipStatus" hidden></p>'
+   '<p class="sub">اقتراحات صامتة عند التوقف. يُقدّر وقت الحركة أثناء التوجيه فقط، ويبدأ من جديد بعد رصد توقف متواصل ١٥ دقيقة أو إنهاء القيادة. إذا اخترت «تجاهل»، لن يتكرر الاقتراح على المسار نفسه، وتتوقف كل الاقتراحات لمدة ١٥ دقيقة أو حتى إنهاء القيادة. تنبيهات الطريق والصلاة مستقلة.</p><p class="sub" role="status" id="rfTipStatus" hidden></p>'
  }
  function bind(){
   for(const [k] of options){
@@ -197,6 +197,7 @@ drv.card=LS.get('rafiq.dvcard','1')==='1';
    input.checked=enabled[k];
    input.onchange=()=>{
     enabled[k]=input.checked;
+    if(k==='break'&&!input.checked)clearMotion();
     const msg=$('rfTipStatus');
     try{localStorage.setItem(prefix+k,enabled[k]?'1':'0');unsaved.delete(k);msg.hidden=!unsaved.size}
     catch{unsaved.add(k);msg.textContent='تعذّر حفظ التغيير على الجهاز. يسري حتى إعادة تحميل الصفحة.';msg.hidden=false}
@@ -204,18 +205,37 @@ drv.card=LS.get('rafiq.dvcard','1')==='1';
    }
   }
  }
- function end(){quietUntil=0;reset()}
+ // Count adjacent reliable fixes only. No coordinates or trip history are stored.
+ const breakAfter=90*60000,restAfter=15*60000;
+ let movingMs=0,stoppedMs=0,previous=null;
+ function interrupt(){previous=null;stoppedMs=0}
+ function clearMotion(){movingMs=0;interrupt()}
+ function end(){quietUntil=0;clearMotion();reset()}
+ function measure(time,speed){
+  if(!enabled.break||!drv.on){clearMotion();return}
+  const dt=previous?time-previous.time:0;
+  const moving=speed>=1.5,stopped=speed<=0.1;
+  if(dt>0&&dt<10000&&previous.stopped&&stopped){
+   stoppedMs+=dt;
+   if(stoppedMs>=restAfter)movingMs=0
+  }else stoppedMs=0;
+  if(dt>0&&dt<10000&&previous.moving&&moving)movingMs=Math.min(breakAfter,movingMs+dt);
+  previous={time,moving,stopped}
+ }
  let last=null,shown=null;
  const hide=()=>{const box=$('dvAdvice');if(box)box.hidden=true;shown=null};
- function reset(){last=null;hide()}
+ function reset(){interrupt();last=null;hide()}
  function accept(state,p,c,time,fix){
   const now=Date.now();
   if(
-     !Number.isFinite(time)||time>now||now-time>=10000||!Number.isFinite(c.speed)||c.speed<0||c.speed>0.1||
+     !Number.isFinite(time)||time>now||now-time>=10000||!Number.isFinite(c.speed)||c.speed<0||
      !Number.isFinite(c.accuracy)||c.accuracy<=0||c.accuracy>25||document.hidden)return reset();
+  if(fix?.off||fix?.weak)return reset();
+  measure(time,c.speed);
+  if(c.speed>0.1){last=null;hide();return}
   // The route tracker deliberately skips fixes less than two seconds apart.
   if(!fix)return;
-  if(fix.off||fix.weak||!Number.isFinite(fix.seconds)||fix.seconds<300)return reset();
+  if(!Number.isFinite(fix.seconds)||fix.seconds<300)return reset();
   const same=last&&last.state===state&&time>=last.time&&time-last.time<10000&&hav(last.anchor,p)<=12;
   if(!same)hide();
   last={state,p,time,seconds:fix.seconds,since:same?last.since:time,anchor:same?last.anchor:p};
@@ -231,7 +251,8 @@ drv.card=LS.get('rafiq.dvcard','1')==='1';
   if(prayer?.n&&Number.isFinite(prayer.t)&&prayer.t>now&&prayer.t<=eta&&prayer.t-now<=1800000){
    return {key:'prayer:'+prayer.k,query:'مسجد على طريقي قبل الأذان',text:'أذان '+prayer.n+' خلال نحو '+Math.ceil((prayer.t-now)/60000)+' د · ابحث عن مسجد على الطريق'};
   }
-  if(enabled.break&&v.seconds>=7200)return {key:'break',query:'محطة وقود على طريقي',text:'باقي ساعتان أو أكثر · ابحث عن محطة للتوقف'};
+  if(enabled.break&&movingMs>=breakAfter)return {key:'break',query:'محطة وقود على طريقي',text:'نحو ٩٠ دقيقة أو أكثر من الحركة · ابحث عن محطة للاستراحة'};
+  if(enabled.break&&v.seconds>=7200&&stoppedMs<restAfter)return {key:'break',query:'محطة وقود على طريقي',text:'باقي ساعتان أو أكثر · ابحث عن محطة للتوقف'};
  }
  function paint(){
   const box=$('dvAdvice');if(!box)return;
