@@ -59,18 +59,19 @@
   }
   // Monitor a visible tile batch, not cumulative error counts. A hung initial
   // load also fails; no background retries or prefetch are performed here.
-  function watchRaster(layer,{active,loading,success,failure,timeout=12000,timers=globalThis}){
-    let count=0,errors=0,timer=null,failed=false;
+  function watchRaster(layer,{active,loading,success,failure,partial=()=>{},timeout=12000,timers=globalThis}){
+    let count=0,errors=0,timer=null,late=false,failed=false;
     function stop(){timers.clearTimeout(timer);timer=null}
     function fail(){stop();if(!failed&&active()){failed=true;failure()}}
-    function start(){stop();count=0;errors=0;failed=false;if(!active())return;
-      loading();timer=timers.setTimeout(()=>{if(!count)fail()},timeout)}
+    function start(){stop();count=0;errors=0;late=false;failed=false;if(!active())return;
+      loading();timer=timers.setTimeout(()=>{if(active()){if(count){late=true;partial()}else fail()}},timeout)}
     layer.on('loading',start);
-    layer.on('tileload',()=>{if(!active())return;count++;failed=false;stop();success()});
+    layer.on('tileload',()=>{if(!active())return;count++;failed=false;if(!late)success()});
     layer.on('tileerror',()=>{if(active())errors++});
-    layer.on('load',()=>{stop();if(active()&&!count&&errors)fail()});
-    layer.on('remove',()=>{stop();count=0;errors=0;failed=false});
+    layer.on('load',()=>{stop();if(active()&&errors){if(count)partial();else fail()}else if(active()&&count&&late)success()});
+    layer.on('remove',()=>{stop();count=0;errors=0;late=false;failed=false});
     return layer;
   }
   return Object.freeze({guardGL,vectorController,watchRaster});
 });
+

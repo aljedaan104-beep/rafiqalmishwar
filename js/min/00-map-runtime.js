@@ -1,1 +1,72 @@
-!function(t){const e=function(){"use strict";const t=t=>{try{return t()}catch(t){return}};function e(e){const n=e.onRemove;return e.onRemove=function(e){try{return n.call(this,e)}catch(e){t(()=>this._glMap?.remove()),t(()=>this._container?.remove())}finally{this._glMap=null,this._container=null}},e}function n({prepare:e,attach:n,promote:o,dispose:r,failure:i,timeout:c=16e3,timers:l=globalThis}){let u=null;function a(){const e=u;u=null,e&&(l.clearTimeout(e.timer),t(()=>e.disconnect?.()),t(()=>r(e)))}function s(){a();const r={ready:!1,disconnect:null};u=r;const s=()=>u===r,m=t=>{s()&&(a(),i(t))},f=()=>{if(s()&&!r.ready){r.ready=!0,l.clearTimeout(r.timer);try{o(r)}catch(t){m(t)}}};r.timer=l.setTimeout(()=>m(new Error("vector-timeout")),c),Promise.resolve().then(()=>s()?e():null).then(()=>{if(!s())return;const e=n(r,{ready:f,fail:m});s()?r.disconnect=e:t(()=>e?.())}).catch(m)}return{start:s,cancel:a,pending:()=>!!u&&!u.ready,active:()=>!!u}}function o(t,{active:e,loading:n,success:o,failure:r,timeout:i=12e3,timers:c=globalThis}){let l=0,u=0,a=null,s=!1;function m(){c.clearTimeout(a),a=null}function f(){m(),!s&&e()&&(s=!0,r())}function d(){m(),l=0,u=0,s=!1,e()&&(n(),a=c.setTimeout(()=>{l||f()},i))}return t.on("loading",d),t.on("tileload",()=>{e()&&(l++,s=!1,m(),o())}),t.on("tileerror",()=>{e()&&u++}),t.on("load",()=>{m(),e()&&!l&&u&&f()}),t.on("remove",()=>{m(),l=0,u=0,s=!1}),t}return Object.freeze({guardGL:e,vectorController:n,watchRaster:o})}();"object"==typeof module&&module.exports?module.exports=e:t.RafiqMapRuntime=e}("object"==typeof globalThis?globalThis:this);
+/* Base-map lifecycle — independent of Leaflet and of external map providers. */
+(function(root,factory){
+const api=factory();
+if(typeof module==='object'&&module.exports)module.exports=api;
+else root.RafiqMapRuntime=api;
+})(typeof globalThis==='object'?globalThis:this,function(){
+'use strict';
+const attempt=fn=>{try{return fn()}catch(_){return undefined}};
+function guardGL(layer){
+const remove=layer.onRemove;
+layer.onRemove=function(map){
+try{return remove.call(this,map)}
+catch(_){
+attempt(()=>this._glMap?.remove());
+attempt(()=>this._container?.remove());
+}finally{
+this._glMap=null;
+this._container=null;
+}
+};
+return layer;
+}
+function vectorController({prepare,attach,promote,dispose,failure,timeout=16000,timers=globalThis}){
+let current=null;
+function cancel(){
+const job=current;current=null;
+if(!job)return;
+timers.clearTimeout(job.timer);
+attempt(()=>job.disconnect?.());
+attempt(()=>dispose(job));
+}
+function start(){
+cancel();
+const job={ready:false,disconnect:null};
+current=job;
+const active=()=>current===job;
+const fail=reason=>{
+if(!active())return;
+cancel();
+failure(reason);
+};
+const ready=()=>{
+if(!active()||job.ready)return;
+job.ready=true;
+timers.clearTimeout(job.timer);
+try{promote(job)}catch(e){fail(e)}
+};
+job.timer=timers.setTimeout(()=>fail(new Error('vector-timeout')),timeout);
+Promise.resolve().then(()=>active()?prepare():null).then(()=>{
+if(!active())return;
+const disconnect=attach(job,{ready,fail});
+if(active())job.disconnect=disconnect;
+else attempt(()=>disconnect?.());
+}).catch(fail);
+}
+return {start,cancel,pending:()=>!!current&&!current.ready,active:()=>!!current};
+}
+function watchRaster(layer,{active,loading,success,failure,partial=()=>{},timeout=12000,timers=globalThis}){
+let count=0,errors=0,timer=null,late=false,failed=false;
+function stop(){timers.clearTimeout(timer);timer=null}
+function fail(){stop();if(!failed&&active()){failed=true;failure()}}
+function start(){stop();count=0;errors=0;late=false;failed=false;if(!active())return;
+loading();timer=timers.setTimeout(()=>{if(active()){if(count){late=true;partial()}else fail()}},timeout)}
+layer.on('loading',start);
+layer.on('tileload',()=>{if(!active())return;count++;failed=false;if(!late)success()});
+layer.on('tileerror',()=>{if(active())errors++});
+layer.on('load',()=>{stop();if(active()&&errors){if(count)partial();else fail()}else if(active()&&count&&late)success()});
+layer.on('remove',()=>{stop();count=0;errors=0;late=false;failed=false});
+return layer;
+}
+return Object.freeze({guardGL,vectorController,watchRaster});
+});

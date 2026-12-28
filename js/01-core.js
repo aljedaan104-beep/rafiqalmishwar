@@ -55,8 +55,8 @@ function mapStatus(kind,state){
   const el=$('mapStatus'),msg=$('mapStatusText');
   if(!el||!msg)return;
   el.hidden=!state;
-  msg.textContent=state==='loading'?'جاري تحميل الخريطة…':state==='error'?'تعذّر تحميل صور الخريطة. تحقق من الاتصال أو اختر نوعًا آخر.':'';
-  $('mapRetry').hidden=state!=='error';
+  msg.textContent=state==='partial'?'بعض أجزاء الخريطة لم تظهر. أعد المحاولة أو اختر خريطة أخرى.':state==='loading'?'جاري تحميل الخريطة…':state==='error'?'تعذّر تحميل صور الخريطة. تحقق من الاتصال أو اختر نوعًا آخر.':'';
+  $('mapRetry').hidden=state!=='error'&&state!=='partial';
 }
 function rasterShown(kind){return activeBase===kind||(kind==='gen'&&activeBase==='vec'&&map.hasLayer(generic))}
 function makeRaster(kind,provider){
@@ -69,6 +69,7 @@ function makeRaster(kind,provider){
     active:()=>map.hasLayer(l)&&rasterShown(kind),
     loading:()=>{if(mapStatusState==='error'||mapStatusKind!==kind||!l.rafiqReady)mapStatus(kind,'loading')},
     success:()=>{l.rafiqReady=true;if(mapStatusKind===kind)mapStatus(kind,'')},
+    partial:()=>mapStatus(kind,'partial'),
     failure:()=>{l.rafiqReady=false;
       if(primary){setTimeout(()=>{if(map.hasLayer(l)&&rasterShown(kind)&&!l.rafiqReady)replaceRaster(kind,'esri')},0);return}
       mapStatus(kind,'error')
@@ -230,4 +231,5 @@ $('gSeg').querySelectorAll('button').forEach(b=>b.onclick=async()=>{if(await use
  });
 }
 {if(!LS.get('rafiq.d2','')){LS.set('rafiq.d2','1');if(LS.get('rafiq.base','topo')==='topo')LS.set('rafiq.base','vec')}if(!LS.get('rafiq.d3','')){LS.set('rafiq.d3','1');if(LS.get('rafiq.base','vec')==='vec'&&gKey)LS.set('rafiq.base','goo')}const b=LS.get('rafiq.base','vec');if(b==='hud'&&hudKey)useHudhud(hudKey);else if(b==='goo'){showBase('vec');if(gKey)useGoogle(gType).then(ok=>ok&&showBase('goo'))}else showBase(bases[b]?b:'topo')}
+
 
