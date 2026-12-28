@@ -684,12 +684,12 @@ measure:{html(){const d=cur.dist||cur.line,has=pts.length>1;return`<div class="v
   $('bGpx').onclick=()=>pts.length<2?toast('حدد نقطتين على الأقل'):saveGpx(mname||((endName('a')||'')+' - '+(endName('b')||'')),curGeo(),ptsWpts());
   $('bOffR').onclick=()=>{if(pts.length<2)return toast('حدد الطريق أول');off.layer=null;off.est=offPlan('route');off.from='measure';setView('offline',true)}}},
 
-offline:{html(){const p=off.est||(!offLocked()?(off.est=offPlan('area')):null),mb=offMB(p),L0={gen:'عادية',topo:'تضاريس',sat:'قمر صناعي'};
+offline:{html(){const p=off.est||(!offLocked()?(off.est=offPlan('area')):null),mb=offMB(p),L0={gen:'عادية',topo:'تضاريس',sat:'قمر صناعي',sea:'بحرية'};
   return`<div class="v">
     <div class="thead"><div class="ttl2">خرائط بدون إنترنت</div><button class="ib" id="ofClose" aria-label="إغلاق">${ico('x')}</button></div>
     <p class="sub">احفظ الخريطة وأنت متصل، وتظهر لك في البر حتى لو انقطعت الشبكة. تأكد من اكتمال الحفظ وجرب الخريطة قبل مغادرة الشبكة. تحديد الموقع يعتمد على توفر GPS.</p>
     ${off.mutating?`<p class="fine" role="status">جارٍ تحديث الخرائط المحفوظة…</p>`:off.busy?`<div class="ofp"><div class="ofbar"><i id="ofBar" style="width:${off.total?off.done/off.total*100:0}%"></i></div><small id="ofTxt">حُفظت ${off.saved||0} من ${off.total} · تعذّر ${off.fail}</small></div><button class="btn danger" id="ofStop">${ico('x')}وقّف الحفظ</button>`:`
-    <div class="galr"><span>نوع الخريطة</span><div class="seg">${['gen','topo','sat'].map(k=>`<button data-ol="${k}" aria-pressed="${(off.layer||curBase())===k}">${L0[k]}</button>`).join('')}</div></div>
+    <div class="galr"><span>نوع الخريطة</span><div class="seg">${['gen','topo','sat','sea'].map(k=>`<button data-ol="${k}" aria-pressed="${(off.layer||curBase())===k}">${L0[k]}</button>`).join('')}</div></div>
     ${p&&p.keys?`<button class="btn pri big" id="ofGo">${ico('save')}${p.kind==='route'?'احفظ الطريق':'احفظ المنطقة الظاهرة'}<small class="ofs">${p.keys.size*OFF_URL[p.layer].length} صورة · حوالي ${mb} ميجا · تفاصيل حتى تقريب ${p.z1}</small></button>`
       :`<div class="empty">${p&&p.kind==='route'?'الطريق طويل مرة، قسّمه لجزئين واحفظ كل جزء.':'المنطقة الظاهرة كبيرة، قرّب الخريطة على المكان اللي بتروحه وارجع هنا.'}</div>`}
     ${p&&p.kind==='route'?`<button class="btn ghost" id="ofArea">بدلها احفظ المنطقة الظاهرة</button>`:jRoute()||pts.length>1?`<button class="btn ghost" id="ofRoute">احفظ على طول طريق المشوار</button>`:''}

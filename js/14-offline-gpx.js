@@ -1,8 +1,10 @@
 // رفيق المشوار: الخرائط بدون نت، GPX، نقاط وتنبيهات الربع
 // ================= خرائط بدون إنترنت =================
 const TILES='rafiq-tiles-v1',TILE_MAX=9000;
-const OFF_URL={gen:[ESRI+'World_Street_Map/MapServer/tile/{z}/{y}/{x}'],topo:[ESRI+'World_Topo_Map/MapServer/tile/{z}/{y}/{x}'],sat:[ESRI+'World_Imagery/MapServer/tile/{z}/{y}/{x}',ESRI+'Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}']};
-const OFF_KB={gen:16,topo:20,sat:30};
+const OFF_URL={gen:[ESRI+'World_Street_Map/MapServer/tile/{z}/{y}/{x}'],topo:[ESRI+'World_Topo_Map/MapServer/tile/{z}/{y}/{x}'],sat:[ESRI+'World_Imagery/MapServer/tile/{z}/{y}/{x}',ESRI+'Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}'],
+  // البحرية: أساس المحيطات وأسماؤه (أقصى دقة 13). علامات OpenSeaMap ما تنحفظ احتراماً لسيرفرهم التطوعي
+  sea:[ESRI+'Ocean/World_Ocean_Base/MapServer/tile/{z}/{y}/{x}',ESRI+'Ocean/World_Ocean_Reference/MapServer/tile/{z}/{y}/{x}']};
+const OFF_KB={gen:16,topo:20,sat:30,sea:14};const OFF_ZMAX={sea:13};
 let offAreas=LSj('rafiq.offAreas',[]);if(!Array.isArray(offAreas))offAreas=[];
 const off={busy:false,mutating:false,done:0,total:0,fail:0,layer:null,est:null};
 const offLocked=()=>off.busy||off.mutating;
@@ -16,11 +18,11 @@ function offPlan(kind){
   if(kind==='route'){
     const r=jRoute(),geo=r?r.geo:(poly?poly.getLatLngs().map(l=>[l.lat,l.lng]):null);
     if(!geo||geo.length<2)return null;
-    for(let z1=15;z1>=10;z1--){const keys=RafiqTiles.route(geo,8,z1,limit);if(keys)return{kind,layer,keys,z0:8,z1,geo,name:'طريق '+(endName('a')||'')+' ← '+(endName('b')||'')}}
+    for(let z1=Math.min(15,OFF_ZMAX[layer]||15);z1>=10;z1--){const keys=RafiqTiles.route(geo,8,z1,limit);if(keys)return{kind,layer,keys,z0:8,z1,geo,name:'طريق '+(endName('a')||'')+' ← '+(endName('b')||'')}}
     return {kind,layer,keys:null};
   }
-  const B=map.getBounds(),box=[B.getSouth(),B.getWest(),B.getNorth(),B.getEast()],z=Math.round(map.getZoom()),z0=Math.max(5,Math.min(16,z-2));
-  for(let z1=Math.min(16,z+4);z1>=Math.max(z0,Math.min(16,z));z1--){
+  const zc=OFF_ZMAX[layer]||16,B=map.getBounds(),box=[B.getSouth(),B.getWest(),B.getNorth(),B.getEast()],z=Math.round(map.getZoom()),z0=Math.max(5,Math.min(OFF_ZMAX[layer]?zc-3:zc,z-2));
+  for(let z1=Math.min(zc,z+4);z1>=Math.max(z0,Math.min(zc,z));z1--){
     const keys=RafiqTiles.box(box,z0,z1,limit);if(keys)return{kind,layer,keys,z0,z1,box,name:nearName([map.getCenter().lat,map.getCenter().lng])||'منطقة '+new Date().toLocaleDateString('ar-SA-u-nu-latn')};
   }
   return{kind,layer,keys:null,box};
