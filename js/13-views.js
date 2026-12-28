@@ -805,6 +805,7 @@ map.on('click',e=>{if(!$('lay').hidden){$('lay').hidden=true;return}$('res').hid
   // الخريطة الرئيسية: ضغطة أولى تقفل أي بطاقة مفتوحة، والضغطة على مكان فاضي تفتح بطاقة النقطة
   if(view==='home'&&!document.body.classList.contains('driving')&&window.mpCard){const q=$('qkInfo');if(q&&!q.hidden)return;setTimeout(()=>mpCard(ll),0)}});
 
+$('fSea').onclick=()=>{$('lay').hidden=true;if(VIEWS.sea)setView('sea',true);else toast('حدّث التطبيق عشان تفتح أدوات البحر')};
 $('fFit').onclick=()=>{const all=[...pts];for(const m of live.members.values())all.push([m.la,m.ln]);if(myPos)all.push(myPos);if(live.dest)all.push([live.dest.la,live.dest.ln]);for(const p of track.pts)all.push([p[0],p[1]]);
   if(!all.length)return toast('ما فيه شي أعرضه للحين');if(all.length===1)map.setView(all[0],15);else map.fitBounds(L.latLngBounds(all).pad(.25))};
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){if(live.joined){maybeSend(true);wake()}}else saveTrack(true)});

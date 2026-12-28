@@ -11,6 +11,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)useFlush()}
 addEventListener('online',()=>useFlush(true));
 function toast(m,ms){try{if(VM&&VM.on&&!/^🎙/.test(m))speakQ(m)}catch(e){}const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),ms||2800)}
 const seaUnits=()=>document.body&&document.body.dataset.base==='sea';
+const wsp=v=>seaUnits()?Math.round(v/1.852)+' عقدة':Math.round(v)+' كم/س';
 const fmtD=m=>!m?'—':seaUnits()?(m<370?Math.round(m)+' م':(m/1852).toFixed(m<18520?2:1)+' ميل بحري'):m<1000?Math.round(m)+' م':(m/1000).toFixed(m<10000?2:1)+' كم';
 const fmtDh=m=>{const t=fmtD(m).split(' ');return esc(t[0])+(t[1]?'<small> '+esc(t[1])+'</small>':'')};
 function fmtT(s){if(!s)return'—';const mi=Math.round(s/60);if(mi<60)return mi+' د';const h=Math.floor(mi/60),r=mi%60;return h+' س'+(r?' '+r+' د':'')}

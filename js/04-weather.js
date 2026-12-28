@@ -47,9 +47,9 @@ function ajRain(P){const M=P.mod,d=P.day,ar=P.around.filter(x=>x.mm!=null),wet=a
 const windArr=(d,z)=>`<svg viewBox="0 0 24 24" width="${z}" height="${z}" aria-hidden="true" style="transform:rotate(${(d+180)%360}deg)"><path d="M12 2l6.5 19L12 16.5 5.5 21z" fill="currentColor"/></svg>`;
 function ajWind(){const[ll]=wxSpot(),w=WXC.peek(wxKey(ll));if(!w)return'<div class="empty">تعذّر تحميل الرياح أو لم تصل بعد؛ جرّب التحديث ↻</div>';const now=Date.now(),x=wxAt(w,now);if(!x)return'';
   const hs=[];for(let k=0;k<24;k+=2){const y=wxAt(w,now+k*3600000);if(y)hs.push(y)}const d=x.dir!=null?x.dir:0;
-  return`<div class="ajwind"><div class="ajrose"><span>ش</span>${windArr(d,40)}</div><div><b>${Math.round(x.wind)} كم/س</b><small>من ${x.dir!=null?dir8(d)+' ('+Math.round(d)+'°)':'—'}</small><small>هبات ${Math.round(x.gust)} كم/س</small></div></div>
-    <div class="wxh">${hs.map(y=>`<div><small>${hr(y.t)}</small><i>${windArr(y.dir||0,18)}</i><b>${Math.round(y.wind)}</b><em class="${y.gust>=45?'hot':''}">${Math.round(y.gust)}</em></div>`).join('')}</div>
-    <p class="sub">السهم يأشر للجهة اللي رايحة لها الريح. الرقم السفلي هبات الرياح، والأحمر فوق 45 كم/س (تثير الغبار وتتعب الخيمة).</p>`}
+  return`<div class="ajwind"><div class="ajrose"><span>ش</span>${windArr(d,40)}</div><div><b>${wsp(x.wind)}</b><small>من ${x.dir!=null?dir8(d)+' ('+Math.round(d)+'°)':'—'}</small><small>هبات ${wsp(x.gust)}</small></div></div>
+    <div class="wxh">${hs.map(y=>`<div><small>${hr(y.t)}</small><i>${windArr(y.dir||0,18)}</i><b>${seaUnits()?Math.round(y.wind/1.852):Math.round(y.wind)}</b><em class="${y.gust>=45?'hot':''}">${seaUnits()?Math.round(y.gust/1.852):Math.round(y.gust)}</em></div>`).join('')}</div>
+    <p class="sub">السهم يأشر للجهة اللي رايحة لها الريح. الرقم السفلي هبات الرياح، والأحمر فوق 45 كم/س (تثير الغبار وتتعب الخيمة).${seaUnits()?' الأرقام بالعقدة لأن الخريطة البحرية شغّالة.':''}</p>`}
 function ajDust(){const[ll]=wxSpot(),w=WXC.peek(wxKey(ll));if(!w||!w.dust)return'';const now=Date.now(),x=wxAt(w,now);if(!x)return'';let mx=0,at=0;for(let k=1;k<=24;k++){const y=wxAt(w,now+k*3600000);if(y&&y.dust>mx){mx=y.dust;at=y.t}}
   const lv=v=>v>=700?['عالي','hot']:v>=250?['متوسط','mid']:['خفيف',''];const a=lv(x.dust),b=lv(mx);
   return`<div class="ajbox ${a[1]}">🌪️ الغبار الحين: <b>${Math.round(x.dust)}</b> ميكروغرام/م³ (${a[0]})${mx>x.dust*1.3&&b[1]?` · يزيد لـ ${Math.round(mx)} الساعة ${hr(at)}`:''}</div>`}
