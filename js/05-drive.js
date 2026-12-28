@@ -179,7 +179,19 @@ function dvCardSync(){const has=typeof pts!=='undefined'&&pts.length>1,b=$('dvCa
   // في الجوال: نبيّن المسافة والوقت أول ما تظهر البطاقة
   if(on&&!was&&innerWidth<=700)setTimeout(()=>{try{const c=$('card'),h=$('hint');if(c&&h)c.scrollTop+=h.getBoundingClientRect().top-c.getBoundingClientRect().top-90}catch(e){}},250)}
 $('dvCard').onclick=e=>{e.stopPropagation();drv.card=!drv.card;LS.set('rafiq.dvcard',drv.card?'1':'0');if(drv.card&&view!=='measure'&&pts.length>1)setView('measure',false);dvCardSync()};
-setInterval(dvCardSync,1000);
+(function visiblePulse(draw,delay){
+ let timer=null;
+ function pause(){if(timer!==null)clearInterval(timer);timer=null}
+ function sync(){
+  if(document.hidden){pause();return}
+  if(timer!==null)return;
+  timer=setInterval(draw,delay);draw()
+ }
+ document.addEventListener('visibilitychange',sync);
+ window.addEventListener('pagehide',pause);
+ window.addEventListener('pageshow',sync);
+ if(!document.hidden)timer=setInterval(draw,delay)
+})(dvCardSync,1000);
 $('dvMute').onclick=()=>{drv.mute=!drv.mute;LS.set('rafiq.mute',drv.mute?'1':'0');if(drv.mute)try{speechSynthesis.cancel()}catch(e){};paint()};
 $('dvMe').onclick=()=>{drv.follow=0;if(myPos)map.setView(myPos,16)};
 $('dvNight').onclick=()=>themeSet(drv.night?'day':'night');

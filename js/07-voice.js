@@ -201,16 +201,30 @@ let OVERPASS=['https://overpass-api.de/api/interpreter','https://overpass.openst
 {const g=LS.get('rafiq.ovp','');if(g&&OVERPASS.includes(g))OVERPASS=[g,...OVERPASS.filter(u=>u!==g)]}
 // الخرائط اللي فيها أسماء أصلاً (حديثة، عامة، قوقل، هدهد) ما نكرر عليها أسماء الجبال والأودية
 const NAMED_BASES=['vec','gen','goo','hud'];
+let rfNamesDeferred=false;
+function rfNamesResume(){
+ if(!document.hidden&&rfNamesDeferred){
+  rfNamesDeferred=false;
+  clearTimeout(namesTimer);namesTimer=setTimeout(loadNames,700)
+ }
+}
+document.addEventListener('visibilitychange',rfNamesResume);
+window.addEventListener('pageshow',rfNamesResume);
+map.on('movestart',()=>{namesTok++;clearTimeout(namesTimer)});
 async function loadNames(){
+ ++namesTok;
+ if(document.hidden){rfNamesDeferred=namesOn;return}
+ rfNamesDeferred=false;
+
   if(!namesOn)return;
   if(NAMED_BASES.includes(document.body.dataset.base||LS.get('rafiq.base','vec'))){namesLayer.clearLayers();lastBox='';$('nmInfo').textContent='هذي الخريطة فيها الأسماء أصلاً. تظهر الأسماء الإضافية مع «برّية» و«تضاريس» و«فضائية».';return}
   if(map.getZoom()<10){namesLayer.clearLayers();lastBox='';$('nmInfo').textContent='قرّب الخريطة عشان تظهر الأسماء.';return}
   const b=map.getBounds().pad(.15);const box=[b.getSouth(),b.getWest(),b.getNorth(),b.getEast()].map(x=>x.toFixed(3)).join(',');
-  if(box===lastBox)return;const my=++namesTok;$('nmInfo').textContent='جاري تحميل الأسماء…';
+  if(box===lastBox)return;const my=namesTok;$('nmInfo').textContent='جاري تحميل الأسماء…';
   const q=`[out:json][timeout:25];(node["natural"~"^(peak|hill|volcano|saddle|valley|ridge|cliff|rock|stone|sand|dune|plateau|spring)$"]["name"](${box});way["waterway"~"^(wadi|stream|river)$"]["name"](${box});way["natural"~"^(valley|ridge|cliff|sand|dune)$"]["name"](${box});node["place"~"^(locality|hamlet|village|isolated_dwelling)$"]["name"](${box}););out geom 500;`;
   let els=null;
   els=await overpass(q);
-  if(my!==namesTok)return;
+  if(my!==namesTok||!namesOn)return;if(document.hidden){rfNamesDeferred=true;return}
   if(!els){$('nmInfo').textContent='تعذّر تحميل الأسماء الحين، حرّك الخريطة وبحاول مرة ثانية.';return}
   lastBox=box;namesLayer.clearLayers();namesIdx=[];const seen=new Set();let n=0;
   for(const e of els){const t=e.tags||{},nm=t['name:ar']||t.name;if(!nm)continue;let k,lat,lng;
@@ -258,7 +272,19 @@ function shhPaint(){const b=$('sndBar');if(!b)return;let on=false;try{on=speechS
  w.innerHTML='<span id="volI" aria-hidden="true">🔊</span><input type="range" id="volR" min="0" max="100" step="5" aria-label="مستوى صوت رفيق. للآخر يسكت">';
  document.body.appendChild(w);const r=$('volR');['pointerdown','touchstart','click'].forEach(ev=>r.addEventListener(ev,e=>e.stopPropagation()));
  r.addEventListener('input',()=>{const v=r.value/100;r.style.setProperty('--p',r.value+'%');if(v>0)volSet(v,true);else volPaint(0)});
- r.addEventListener('change',()=>{volSet(r.value/100);r.blur()});volPaint();setInterval(shhPaint,400)}
+ r.addEventListener('change',()=>{volSet(r.value/100);r.blur()});volPaint();(function visiblePulse(draw,delay){
+ let timer=null;
+ function pause(){if(timer!==null)clearInterval(timer);timer=null}
+ function sync(){
+  if(document.hidden){pause();return}
+  if(timer!==null)return;
+  timer=setInterval(draw,delay);draw()
+ }
+ document.addEventListener('visibilitychange',sync);
+ window.addEventListener('pagehide',pause);
+ window.addEventListener('pageshow',sync);
+ if(!document.hidden)timer=setInterval(draw,delay)
+})(shhPaint,400)}
 
 ;(()=>{
   const dialog=$('rfShop'),field=$('rfShopName'),form=$('fSearch');
