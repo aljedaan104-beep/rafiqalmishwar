@@ -120,8 +120,9 @@
    if(!valid(row))continue;
    const {name,detail,combined,words}=terms(row);
    if(category){
+     if(category==='صيدليه'&&!/(?:^| )(?:ال)?(?:صيدليه|صيدليات|pharmacy|pharmacies)(?: |$)/i.test(name))continue;
      if(detail===category||(category==='مطعم'&&detail==='وجبات سريعه'))
-       hits.push({...row,name,score:5,meters:distance(center,row),partial:false,fuzzy:false,branchLabel:'مطابقة النشاط'});
+       hits.push({...row,name,score:5,meters:distance(center,row),partial:false,fuzzy:false,branchLabel:category==='صيدليه'?'تطابق الاسم والنشاط' : 'مطابقة النشاط'});
      continue
    }
    if(hint&&row.shop&&!row.remote&&name===hint.name&&row.d===hint.category&&distance(hint,row)<15){
