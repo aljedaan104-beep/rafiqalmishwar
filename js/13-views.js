@@ -149,7 +149,7 @@ wx:{html(){const[ll,where]=wxSpot(),P=ajCurrent(),T=WXT,w=WXC.peek(wxKey(ll)),ht
     <div class="wxplace"><span>📍 ${esc(wxSpot()[1].replace(/^(عند|في) /,''))}</span>${WXP?'<button class="btn sm" id="wxMe">◎ موقعي</button>':''}<button class="btn sm" id="wxOther">🗺️ مكان ثاني</button></div>
     <div class="seg sset" id="wxTabs">${tb.map(([k,n])=>`<button type="button" data-v="${k}" class="${T===k?'on':''}" aria-pressed="${T===k}">${n}</button>`).join('')}</div>
     ${T==='now'?`<div class="wxb" id="wxBox"${html?'':' hidden'}>${html}</div><div id="wxStatus" class="empty"${html?' hidden':''}>${WXX.failed===ajIdentity()?'تعذّر تحميل الطقس؛ جرّب التحديث ↻':'جاري تحميل الطقس…'}</div>
-      ${ajDust()}`
+      ${ajDust()}<div id="wxSea" class="wxsea" hidden></div>`
      :T==='wind'?ajWind():!P?`<div class="empty">${WXX.failed===ajIdentity()?'ما قدرت أجيب التوقعات، تأكد من النت واضغط ↻':'جاري تحميل التوقعات…'}</div>`
      :T==='days'?ajDays(P):ajRain(P)}
     <p class="src">المصدر: Open-Meteo (نماذج ECMWF و GFS و ICON) وجودة الهواء من Copernicus CAMS. توقعات وليست رصد مباشر.</p>
@@ -159,7 +159,7 @@ wx:{html(){const[ll,where]=wxSpot(),P=ajCurrent(),T=WXT,w=WXC.peek(wxKey(ll)),ht
   $('wxOther').onclick=()=>{const c=map.getCenter(),ll=[c.lat,c.lng];WXP={ll,n:nearName(ll)||'وسط الخريطة'};toast('🗺️ هذا طقس وسط الخريطة. حرّك الخريطة واضغط «مكان ثاني» لمكان غيره');render()};
   if($('wxMe'))$('wxMe').onclick=()=>{WXP=null;render()};
   if($('wxAsk'))$('wxAsk').onclick=()=>aiAsk('وش رأيك بالأجواء اليوم وبكرة عند '+(WXP?WXP.n:'موقعي')+' للطلعة البرية؟ اذكر المطر والغبار والرياح والبرد');
-  ajLoad()}},
+  ajLoad();if($('wxSea'))seaWx(wxSpot()[0])}},
 
 
 pray:{html(){const[ll,where]=prSpot(),now=Date.now(),p=prayers(ll[0],ll[1],now),nx=prNext(ll,now),A=prCfg(),K=[21.422487,39.826206],qb=Math.round(brg(ll,K)),qd=hav(ll,K);

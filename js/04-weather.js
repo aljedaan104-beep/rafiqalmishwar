@@ -180,3 +180,17 @@ function bindEnd(w){const inp=$(w==='a'?'fromIn':'toIn'),box=$(w==='a'?'fromRes'
 function gmapsDrive(){const f=x=>x[0].toFixed(5)+','+x[1].toFixed(5);return'https://www.google.com/maps/dir/?api=1&origin='+f(pts[0])+'&destination='+f(pts[pts.length-1])+'&travelmode=driving'}
 function saveDraft(){LS.set('rafiq.draft',JSON.stringify({n:mname,m:mode,p:pts.map(p=>[+p[0].toFixed(6),+p[1].toFixed(6)])}))}
 
+
+// ===== حالة البحر: الموج وحرارة الماء من Open-Meteo Marine. تطلع بس إذا المكان قريب من البحر (≤ 30 كم) =====
+const SEAW={};
+async function seaWx(ll){const el=$('wxSea');if(!el||!ll)return;const key=(+ll[0]).toFixed(2)+','+(+ll[1]).toFixed(2);
+  let c=SEAW[key];
+  if(!c||Date.now()-c.at>30*60e3){c=SEAW[key]={at:Date.now(),d:null};
+    try{const j=await wxJSON(`https://marine-api.open-meteo.com/v1/marine?latitude=${ll[0].toFixed(3)}&longitude=${ll[1].toFixed(3)}&current=wave_height,wave_direction,wave_period,sea_surface_temperature&cell_selection=sea&timezone=auto`);
+      const x=j&&j.current;if(x&&x.wave_height!=null&&isFinite(j.latitude)&&hav(ll,[j.latitude,j.longitude])<=30000)c.d=x}catch(_){c.at=0}}
+  const el2=$('wxSea');if(!el2)return;const x=c.d;if(!x){el2.hidden=true;return}
+  const h=+x.wave_height,lv=h<.5?['هادئ','ok']:h<1.25?['موج خفيف','ok']:h<2?['موج متوسط: انتبه للقوارب الصغيرة','warn']:['موج عالي: ما يُنصح بالإبحار للقوارب الصغيرة','bad'];
+  el2.innerHTML=`<h3 class="sh">🌊 حالة البحر</h3><div class="wxsea-r ${lv[1]}"><b>${lv[0]}</b>
+    <span>ارتفاع الموج <b class="num">${h.toFixed(1)}</b> م${x.wave_period!=null?` · كل <b class="num">${Math.round(x.wave_period)}</b> ث`:''}${x.wave_direction!=null?` · جاي من ${dir8(x.wave_direction)}`:''}</span>
+    ${x.sea_surface_temperature!=null?`<span>حرارة الماء <b class="num">${Math.round(x.sea_surface_temperature)}°</b></span>`:''}</div>
+    <p class="src">حالة البحر من Open-Meteo Marine. توقعات تقريبية، تأكد من حرس الحدود والأرصاد قبل الإبحار.</p>`;el2.hidden=false}

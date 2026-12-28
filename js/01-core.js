@@ -10,7 +10,8 @@ function useFlush(force){return RafiqIngest.flush(force)}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)useFlush()});
 addEventListener('online',()=>useFlush(true));
 function toast(m,ms){try{if(VM&&VM.on&&!/^🎙/.test(m))speakQ(m)}catch(e){}const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),ms||2800)}
-const fmtD=m=>!m?'—':m<1000?Math.round(m)+' م':(m/1000).toFixed(m<10000?2:1)+' كم';
+const seaUnits=()=>document.body&&document.body.dataset.base==='sea';
+const fmtD=m=>!m?'—':seaUnits()?(m<370?Math.round(m)+' م':(m/1852).toFixed(m<18520?2:1)+' ميل بحري'):m<1000?Math.round(m)+' م':(m/1000).toFixed(m<10000?2:1)+' كم';
 const fmtDh=m=>{const t=fmtD(m).split(' ');return esc(t[0])+(t[1]?'<small> '+esc(t[1])+'</small>':'')};
 function fmtT(s){if(!s)return'—';const mi=Math.round(s/60);if(mi<60)return mi+' د';const h=Math.floor(mi/60),r=mi%60;return h+' س'+(r?' '+r+' د':'')}
 function ago(t){const s=Math.max(0,(Date.now()-t)/1000);if(s<30)return'الحين';if(s<90)return'قبل دقيقة';if(s<3600)return'قبل '+Math.round(s/60)+' د';return'قبل '+Math.round(s/3600)+' س'}
@@ -164,9 +165,13 @@ const vector=RafiqMapRuntime.vectorController({
     toast('تعذّرت الخريطة الحديثة؛ اخترنا الخريطة العامة بدلًا منها')
   }
 });
-const bases={vec:()=>vec,gen:()=>generic,sat:()=>sat,topo:()=>topo,ter:()=>ter,goo:()=>gLayer};
+// الخريطة «البحرية»: أساس المحيطات من Esri (العمق ملوّن) + العلامات البحرية من OpenSeaMap. للاسترشاد فقط
+const sea=L.layerGroup([L.tileLayer(ESRI+'Ocean/World_Ocean_Base/MapServer/tile/{z}/{y}/{x}',{maxNativeZoom:13,maxZoom:18,attribution:'&copy; Esri, GEBCO · للاسترشاد فقط'}),
+  L.tileLayer(ESRI+'Ocean/World_Ocean_Reference/MapServer/tile/{z}/{y}/{x}',{maxNativeZoom:13,maxZoom:18}),
+  L.tileLayer('https://tiles.openseamap.org/seamark/{z}/{x}/{y}.png',{maxZoom:18,attribution:'&copy; <a href="https://www.openseamap.org" target="_blank" rel="noopener">OpenSeaMap</a> CC BY-SA'})]);
+const bases={vec:()=>vec,gen:()=>generic,sat:()=>sat,topo:()=>topo,ter:()=>ter,sea:()=>sea,goo:()=>gLayer};
 let hudLayer=null,hudKey=RafiqConfig.manualMapKeys?LS.get('rafiq.hudhud',''):'';
-function setBase(b){for(const[k,id]of[['hud','tHud'],['gen','tGen'],['sat','tSat'],['topo','tTopo'],['ter','tTer'],['goo','tGoo'],['vec','tVec']])$(id).setAttribute('aria-pressed',b===k);if(b!=='goo'){$('gSeg').hidden=true;$('gooBox').hidden=true;if(gLogo)gLogo.hidden=true;if(gAttr.last){map.attributionControl.removeAttribution(gAttr.last);gAttr.last=''}}}
+function setBase(b){for(const[k,id]of[['hud','tHud'],['gen','tGen'],['sat','tSat'],['topo','tTopo'],['ter','tTer'],['sea','tSea'],['goo','tGoo'],['vec','tVec']])$(id).setAttribute('aria-pressed',b===k);if(b!=='goo'){$('gSeg').hidden=true;$('gooBox').hidden=true;if(gLogo)gLogo.hidden=true;if(gAttr.last){map.attributionControl.removeAttribution(gAttr.last);gAttr.last=''}}}
 function publishBase(b){activeBase=b;setBase(b);LS.set('rafiq.base',b);document.body.dataset.base=b;setTimeout(()=>{try{lastBox='';loadNames()}catch(e){}},0)
   const mz=BASE_MAXZ[b]||19;map.setMaxZoom(mz);if(map.getZoom()>mz){map.setZoom(mz);toast('هذي أقصى دقة لهالخريطة. للتفاصيل الأدق اختر «عامة» أو «فضائية»')}}
 function activateBase(b){
@@ -192,7 +197,7 @@ function showBase(b){
   if(b==='vec')vector.start()
 }
 $('mapRetry').onclick=()=>{const kind=mapStatusKind;if(kind!=='gen'&&kind!=='topo')return;const old=bases[kind]();replaceRaster(kind,old.rafiqProvider)};
-const BASE_MAXZ={vec:20,topo:17,ter:15,gen:19,sat:19,goo:21,hud:20};
+const BASE_MAXZ={vec:20,topo:17,ter:15,gen:19,sat:19,sea:18,goo:21,hud:20};
 async function useHudhud(key){if(!RafiqConfig.manualMapKeys)return toast('هدهد غير متاح في بيئة المعاينة');toast('جاري تحميل خريطة هدهد…');
   const url=`https://b.hudhud.sa/v1/maps/styles?variant=${typeof themeNight==='function'&&themeNight()?'dark':'light'}&lang=ar&api_key=${encodeURIComponent(key)}`;
   try{const r=await fetch(url);if(!r.ok)throw new Error(r.status===401||r.status===403?'key':'net');
@@ -204,7 +209,7 @@ async function useHudhud(key){if(!RafiqConfig.manualMapKeys)return toast('هده
 $('hudKey').value=hudKey;
 $('tHud').onclick=()=>{if(!RafiqConfig.manualMapKeys)return toast('هدهد غير متاح في بيئة المعاينة');if(hudKey)useHudhud(hudKey);else{$('hudBox').hidden=false;$('hudKey').focus()}};
 $('bHud').onclick=()=>{const k=$('hudKey').value.trim();if(!k)return toast('الصق المفتاح أولاً');useHudhud(k)};
-for(const[k,id]of[['vec','tVec'],['gen','tGen'],['sat','tSat'],['topo','tTopo'],['ter','tTer']])$(id).onclick=()=>{$('hudBox').hidden=true;showBase(k)};
+for(const[k,id]of[['vec','tVec'],['gen','tGen'],['sat','tSat'],['topo','tTopo'],['ter','tTer'],['sea','tSea']])$(id).onclick=()=>{$('hudBox').hidden=true;showBase(k);if(k==='sea')toast('⚓ الخريطة البحرية للاسترشاد فقط: العمق تقريبي والشعاب الصغيرة ما تبان. مو بديل عن الخرائط الملاحية الرسمية',7000)};
 $('tGoo').onclick=async()=>{$('hudBox').hidden=true;if(!gKey){$('lay').hidden=true;gEmbed('m');return}if(await useGoogle(gType))showBase('goo');else{$('gooBox').hidden=true;$('lay').hidden=true;toast('تعذّر تشغيل قوقل كخريطة أساسية، فتحتها لك كنافذة');gEmbed('m')}};
 // عرض خرائط قوقل بدون مفتاح: نافذة قوقل الرسمية للتضمين على نفس المكان
 let gvT='m';

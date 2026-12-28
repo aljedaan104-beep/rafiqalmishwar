@@ -104,7 +104,7 @@ function drvPos(pos){const c=pos.coords,p=[c.latitude,c.longitude],now=pos.times
 function paint(){const el=drvEl();if(!el||!drv.on)return;
   const s=Math.round(drv.spd),lim=drv.limit,nc=drv.nc;
   el.classList.toggle('over',!!drv.over);
-  $('dvSpd').textContent=s;
+  {const kn=seaUnits();$('dvSpd').textContent=kn?Math.round(drv.spd/1.852):s;const u=$('dvSpd').nextElementSibling;if(u)u.textContent=kn?'عقدة':'كم/س'}
   $('dvLim').innerHTML=lim?`<b>${lim}</b>`:'<b class="q">؟</b>';
   $('dvLimL').textContent=lim?'حد السرعة':'حد السرعة غير مسجّل';
   $('dvRoad').textContent=drv.road||(myPos?'':geoMsg());
