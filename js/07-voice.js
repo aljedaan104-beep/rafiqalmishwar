@@ -291,7 +291,7 @@ const RafiqAlong=(()=>{
   return {q:'اقرب '+(m[1]==='محطه'?'محطه وقود':m[1]),prayer:!!m[3],nearLine:m[2].startsWith('ما ')}
  }
  function path(geo,location){
-  if(!Array.isArray(geo)||geo.length<2||geo.some(p=>!Array.isArray(p)||!Number.isFinite(p[0])||!Number.isFinite(p[1])))return;
+  if(!Array.isArray(geo)||geo.length<2||geo.some(p=>!Array.isArray(p)||!Number.isFinite(p[0])||!Number.isFinite(p[1])||Math.abs(p[0])>90||Math.abs(p[1])>180))return;
   const k=111195,l=k*Math.cos(geo[0][0]*Math.PI/180),parts=[];
   let total=0;
   for(let i=1;i<geo.length;i++){
@@ -340,12 +340,14 @@ const RafiqAlong=(()=>{
   const response=await fetch('https://routing.openstreetmap.de/routed-car/route/v1/driving/'+coords+'?overview=false&steps=false',{signal});
   if(!response.ok)throw Error();
   const j=await response.json(),r=j.routes?.[0];
-  if(j.code!=='Ok'||r?.legs?.length!==points.length-1||![r.distance,r.duration,r.legs[0].duration].every(v=>Number.isFinite(v)&&v>=0)||j.waypoints?.some(w=>w.distance>120))throw Error();
+  if(j.code!=='Ok'||r?.legs?.length!==points.length-1||![r.distance,r.duration,r.legs[0].duration].every(v=>Number.isFinite(v)&&v>=0)||(j.waypoints!=null&&(!Array.isArray(j.waypoints)||j.waypoints.length!==points.length||j.waypoints.some(w=>!Number.isFinite(w?.distance)||w.distance<0||w.distance>120))))throw Error();
   return r
  }
- async function compare(line,r,signal){
-  const a=line.at(line.start),b=line.at(Math.min(line.total,r.s+1500));
-  const direct=await road([a,b],signal),via=await road([a,[r.lat,r.lng],b],signal);
+ async function compare(line,r,signal,baseline={}){
+  const a=line.at(line.start),b=line.at(baseline.end??Math.min(line.total,r.s+1500));
+  const direct=baseline.direct??=await road([a,b],signal);
+  if(signal.aborted)throw Error();
+  const via=await road([a,[r.lat,r.lng],b],signal);
   return {distance:via.distance-direct.distance,time:via.duration-direct.duration,arrival:via.legs[0].duration}
  }
  return {parse,path,find,compare,meters}
@@ -370,8 +372,14 @@ const RafiqAlong=(()=>{
   const line=route&&A.path(route.geo,typeof myPos!=='undefined'&&Array.isArray(myPos)?myPos:null);
   if(!line){note.textContent='خطّط طريقًا بالسيارة أولًا ثم أعد البحث على مسارك.';return}
   if(!line.gps&&typeof drv!=='undefined'&&drv.on){note.textContent='تعذّر تحديد تقدّمك على المسار. حدّث موقعك أو أعد حساب الطريق.';return}
+  const weak=()=>typeof myAcc==='number'&&(!Number.isFinite(myAcc)||myAcc>100);
+  const driving=()=>typeof drv!=='undefined'&&drv.on;
+  const lost=()=>line.gps&&(weak()||typeof myPos==='undefined'||!Array.isArray(myPos)||!Number.isFinite(myPos[0])||!Number.isFinite(myPos[1]));
   const valid=()=>{
    if(turn!==rafiqSearchTurn||controller.signal.aborted||box.hidden||input.value.trim()!==text)return false;
+   if(lost()||(!line.gps&&driving())){
+    box.replaceChildren(note);note.textContent='الموقع غير دقيق. حدّث موقعك ثم أعد البحث.';return false
+   }
    if(line.gps&&typeof myPos!=='undefined'&&Array.isArray(myPos)){
     const [lat,lng]=line.at(line.start);
     if(RafiqProviders.distance({lat,lng},{lat:myPos[0],lng:myPos[1]})>350){box.replaceChildren(note);note.textContent='تغيّر موقعك، أعد البحث لتحديث النتائج.';return false}
@@ -379,6 +387,7 @@ const RafiqAlong=(()=>{
    if(current()!==route){box.replaceChildren(note);note.textContent='تغيّر المسار، أعد البحث.';return false}
    return true
   };
+  if(!valid())return;
   note.textContent='أبحث أمامك على المسار…';
   try{
    const data=await OVT.get(line.tiles);if(!valid())return;
@@ -392,6 +401,9 @@ const RafiqAlong=(()=>{
    const origin=line.gps?'من موضعك على الطريق':'من بداية المسار';
    note.textContent=(matches.length?'':'لم أجد نتائج في البيانات المتاحة. ')+origin+' · نطاق البحث '+A.meters(line.end-line.start)+' · حتى ١٫٢ كم جانبيًا'+(matches.length?' · حساب القيادة يرسل نقاط الطريق إلى OpenStreetMap':'');
    if(req.prayer&&matches.length)note.textContent+=' · اضغط حساب القيادة للتحقق من وقت الوصول قبل الأذان';
+   const baseline={end:Math.min(line.total,Math.max(...matches.map(r=>r.s),line.start)+1500)};
+   if(matches.length)note.textContent+=' · مقارنة إلى نقطة واحدة بعد '+A.meters(baseline.end-line.start);
+   if(data.some(tile=>!Array.isArray(tile)))note.textContent='بعض بيانات الطريق غير متاحة، النتائج جزئية. '+note.textContent;
    const estimates=new Map(),intro=note.textContent;
    note.setAttribute?.('aria-live','polite');
    function summarize(){
@@ -417,7 +429,7 @@ const RafiqAlong=(()=>{
      const sub=new AbortController(),abort=()=>sub.abort(),timer=setTimeout(abort,12000);
      controller.signal.addEventListener('abort',abort);
      try{
-      const x=await A.compare(line,r,sub.signal);if(!valid())return;
+      const x=await A.compare(line,r,sub.signal,baseline);if(!valid())return;
       const minutes=s=>Math.ceil(Math.abs(s)/60)+' د';
       let msg='الوصول خلال نحو '+minutes(x.arrival)+' · ';
       msg+=x.distance<0||x.time<0?'اختلف الطريق، لا تتوفر مقارنة موثوقة':'زيادة تقريبية '+A.meters(x.distance)+' و'+minutes(x.time)+' مقارنة برحلة مباشرة إلى نقطة المقارنة على المسار، دون التوقف أو الزحام';
