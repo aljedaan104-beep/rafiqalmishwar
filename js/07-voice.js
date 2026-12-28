@@ -433,10 +433,10 @@ const RafiqAlong=(()=>{
   if(!valid())return;
   note.textContent='أبحث أمامك على المسار…';
   try{
-   const data=await OVT.get(line.tiles);if(!valid())return;
+   const data=await RafiqProviders.loadShopTiles(OVT.get(line.tiles),10000,controller.signal);if(!valid())return;
    if(!data?.some(Array.isArray))throw Error();
    const rows=[];
-   for(const tile of data)for(const p of tile||[]){
+   for(const tile of data)for(const p of Array.isArray(tile)?tile:[]){
     if(!Array.isArray(p))continue;
     const [lat,lng,n,k,c]=p;rows.push({lat,lng,n,shop:true,d:k==='fuel'?'محطة وقود':OVC[c]||OVKL[k]||''})
    }

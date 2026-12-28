@@ -121,10 +121,18 @@
   return !t.some(w=>['وين','كيف','متي','هل','اقرب','قريب','قريبه','عندي','حولي','تفتح','يفتح','مفتوح','مفتوحه','الان','كم','طريقي','بطريقي','احتاج','ابي','في'].includes(w))
  }
  const prepared=new WeakMap();
- function terms(row){
-  if(!prepared.has(row)){
-   const name=key(row.n),detail=key(row.d||''),combined=name+' '+detail;
-   prepared.set(row,{name,detail,combined,words:combined.split(' ')})
+ function detailKey(row,cache){
+  const raw=row.d||'';
+  if(cache.has(raw))return cache.get(raw);
+  const detail=key(raw);
+  if(cache.size<256)cache.set(raw,detail);
+  return detail
+ }
+ function terms(row,cache){
+  const cached=prepared.get(row);
+  if(!cached||cached.rawName!==row.n||cached.rawDetail!==row.d){
+   const name=key(row.n),detail=detailKey(row,cache),combined=name+' '+detail;
+   prepared.set(row,{rawName:row.n,rawDetail:row.d,name,detail,combined,words:combined.split(' ')})
   }
   return prepared.get(row)
  }
@@ -132,20 +140,23 @@
   const category=nearby(q),query=category||key(q),tokens=query.split(' ').filter(Boolean),hits=[];
   if(!query||limit<=0)return [];
   const hint=aliases.get(query),req=branchRequest(query);
+  const categories=new Map();
   const numbers=tokens.filter(t=>/^\d+$/.test(t));
   for(const row of rows){
    if(!valid(row))continue;
-   const {name,detail,combined,words}=terms(row);
    if(category){
+     const detail=detailKey(row,categories);
      let matched=detail===category||(category==='مطعم'&&detail==='وجبات سريعه');
      if(category==='صراف الي'&&detail==='بنك او صراف')matched=true;
      if(!matched)continue;
+     const name=key(row.n);
      const rule=categoryNames[category];
      if(rule&&!rule.test(name))continue;
      if(category==='مستشفي'&&/(?:^| )(?:عياده|عيادات|مجمع|clinic|clinics|pharmacy|صيدليه|مختبر|مواقف|بوابه|parking|gate)(?: |$)/.test(name))continue;
      hits.push({...row,name,d:category==='صراف الي'?'صراف آلي':row.d,score:5,meters:distance(center,row),partial:false,fuzzy:false,branchLabel:rule?'تطابق الاسم والنشاط':'مطابقة النشاط'});
      continue
    }
+   const {name,detail,combined,words}=terms(row,categories);
    if(hint&&row.shop&&!row.remote&&name===hint.name&&row.d===hint.category&&distance(hint,row)<15){
     hits.push({...row,name,branchLabel:hint.label,partial:false,fuzzy:false,score:4.5,meters:distance(center,row)});
     continue
@@ -188,19 +199,30 @@
   // المطابقة قبل القرب، والمسافة تفصل بين النتائج المتساوية
   const tier=x=>x.score>=1?5-x.score:x.fuzzy?5:x.partial?6:7;
   hits.sort((a,b)=>tier(a)-tier(b)||a.meters-b.meters);
-  const out=[];
+  const out=[],groups=new Map();
   for(const x of hits){
-   if(!out.some(y=>y.name===x.name&&distance(x,y)<25&&
-     !(x.shop&&y.shop&&x.d&&y.d&&key(x.d)!==key(y.d))))out.push(x);
+   let group=groups.get(x.name);
+   if(!group)groups.set(x.name,group=[]);
+   if(group.some(y=>distance(x,y)<25&&
+     !(x.shop&&y.shop&&x.d&&y.d&&key(x.d)!==key(y.d))))continue;
+   group.push(x);out.push(x);
    if(out.length>=limit)break
   }
   if(!category)flagConflicts(out);
   return out
  }
- async function loadShopTiles(request,ms=10000){
-  let timer;
-  try{return await Promise.race([request,new Promise(resolve=>{timer=setTimeout(()=>resolve(null),ms)})])}
-  finally{clearTimeout(timer)}
+ async function loadShopTiles(request,ms=10000,signal){
+  let timer,stop;
+  try{
+   const timeout=new Promise(resolve=>{
+    stop=()=>resolve(null);
+    if(signal?.aborted)return stop();
+    signal?.addEventListener('abort',stop,{once:true});
+    timer=setTimeout(stop,ms)
+   });
+   const data=await Promise.race([request,timeout]);
+   return signal?.aborted?null:data
+  }finally{clearTimeout(timer);signal?.removeEventListener('abort',stop)}
  }
  function freshFix(pos,acc,stamp,now=Date.now()){
   return Array.isArray(pos)&&Number.isFinite(pos[0])&&Math.abs(pos[0])<=90&&Number.isFinite(pos[1])&&Math.abs(pos[1])<=180
