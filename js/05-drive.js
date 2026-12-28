@@ -175,7 +175,65 @@ $('dvEnd').onclick=stopDrive;$('cmpX').onclick=cmpClose;$('dvVoice').onclick=()=
   D.addEventListener('click',e=>{if(drv.mini){e.preventDefault();e.stopPropagation();setMini(false)}},true)}$('dvHup').onclick=()=>{drv.hup=!drv.hup;LS.set('rafiq.hup',drv.hup?'1':'0');hupApply();toast(drv.hup?'🧭 الخريطة تدور مع اتجاه سيرك':'⬆ الشمال فوق دائماً')};$('fDrive').onclick=()=>drv.on?stopDrive():startDrive();
 // خيار: بطاقة المسار تظهر أثناء القيادة (يتذكّره)
 drv.card=LS.get('rafiq.dvcard','1')==='1';
-function dvCardSync(){const has=typeof pts!=='undefined'&&pts.length>1,b=$('dvCard');if(b){b.hidden=!has;b.textContent='🗺️ مسار';b.setAttribute('aria-pressed',drv.card?'true':'false')}const on=drv.on&&has&&drv.card&&view==='measure',was=document.body.classList.contains('dvcard');document.body.classList.toggle('dvcard',on);
+
+;const rfAdvice=(()=>{
+ let last=null,shown=null;
+ const hide=()=>{const box=$('dvAdvice');if(box)box.hidden=true;shown=null};
+ function reset(){last=null;hide()}
+ function accept(state,p,c,time,fix){
+  const now=Date.now();
+  if(
+     !Number.isFinite(time)||time>now||now-time>=10000||!Number.isFinite(c.speed)||c.speed<0||c.speed>0.1||
+     !Number.isFinite(c.accuracy)||c.accuracy<=0||c.accuracy>25||document.hidden)return reset();
+  // The route tracker deliberately skips fixes less than two seconds apart.
+  if(!fix)return;
+  if(fix.off||fix.weak||!Number.isFinite(fix.seconds)||fix.seconds<300)return reset();
+  const same=last&&last.state===state&&time>=last.time&&time-last.time<10000&&hav(last.anchor,p)<=12;
+  if(!same)hide();
+  last={state,p,time,seconds:fix.seconds,since:same?last.since:time,anchor:same?last.anchor:p};
+ }
+ function pick(){
+  const now=Date.now(),v=last;
+  if(!v||!drv.on||drv.mini||document.hidden||navigator.onLine===false||drv.over||drv.spd>0||
+    drv.nc?.d<900||!$('dvTurn').hidden||v.state!==drv.guide||mode!=='car'||cur?.routes?.[cur.sel||0]!==v.state.route||
+    now<v.time||now-v.time>=10000||v.time-v.since<5000||$('q').value.trim()||!$('res').hidden)return;
+  const eta=v.time+v.seconds*1000;
+  let prayer;
+  try{prayer=prNext(v.p,now)}catch{}
+  if(prayer?.n&&Number.isFinite(prayer.t)&&prayer.t>now&&prayer.t<=eta&&prayer.t-now<=1800000){
+   return {key:'prayer:'+prayer.k,query:'مسجد على طريقي قبل الأذان',text:'أذان '+prayer.n+' خلال نحو '+Math.ceil((prayer.t-now)/60000)+' د · ابحث عن مسجد على الطريق'};
+  }
+  if(v.seconds>=7200)return {key:'break',query:'محطة وقود على طريقي',text:'باقي ساعتان أو أكثر · ابحث عن محطة للتوقف'};
+ }
+ function paint(){
+  const box=$('dvAdvice');if(!box)return;
+  const tip=pick();
+  if(!tip||last.state.dismissedTips?.has(tip.key))return hide();
+  shown={...tip,state:last.state};
+  const action=$('dvAdviceGo');
+  if(action.textContent!==tip.text)action.textContent=tip.text;
+  box.hidden=false;
+ }
+ function act(search){
+  const tip=pick();
+  if(!tip||!shown||shown.state!==last.state||tip.key!==shown.key)return hide();
+  (last.state.dismissedTips??=new Set()).add(tip.key);
+  hide();
+  if(search){
+   $('q').value=tip.query;
+   $('dvMin').click();
+   $('fSearch').requestSubmit()
+  }
+ }
+ const go=$('dvAdviceGo'),skip=$('dvAdviceSkip');
+ if(go&&skip){
+  go.onclick=()=>act(true);skip.onclick=()=>act(false);
+  document.addEventListener('visibilitychange',reset);
+  window.addEventListener('pagehide',reset)
+ }
+ return {accept,paint,reset}
+})();
+function dvCardSync(){rfAdvice.paint();const has=typeof pts!=='undefined'&&pts.length>1,b=$('dvCard');if(b){b.hidden=!has;b.textContent='🗺️ مسار';b.setAttribute('aria-pressed',drv.card?'true':'false')}const on=drv.on&&has&&drv.card&&view==='measure',was=document.body.classList.contains('dvcard');document.body.classList.toggle('dvcard',on);
   // في الجوال: نبيّن المسافة والوقت أول ما تظهر البطاقة
   if(on&&!was&&innerWidth<=700)setTimeout(()=>{try{const c=$('card'),h=$('hint');if(c&&h)c.scrollTop+=h.getBoundingClientRect().top-c.getBoundingClientRect().top-90}catch(e){}},250)}
 $('dvCard').onclick=e=>{e.stopPropagation();drv.card=!drv.card;LS.set('rafiq.dvcard',drv.card?'1':'0');if(drv.card&&view!=='measure'&&pts.length>1)setView('measure',false);dvCardSync()};
@@ -207,7 +265,7 @@ function cancelGuideRequest(state){
   state.pending.controller.abort();
   state.pending=null;
 }
-function resetGuide(){
+function resetGuide(){rfAdvice.reset();
   cancelGuideRequest(drv.guide);
   clearTimeout(drv.guide?.expiry);
   drv.guide=null;
@@ -225,6 +283,7 @@ function guideDrive(p,c,time){
   const state=drv.guide,online=navigator.onLine!==false;
   const ready=!!state.started&&online&&!state.pending&&pts.length===2;
   const now=Date.now(),fix=state.track(p,c.accuracy,time,now,ready);
+  rfAdvice.accept(state,p,c,time,fix);
   if(!fix)return;
   el.hidden=false;
   clearTimeout(state.expiry);

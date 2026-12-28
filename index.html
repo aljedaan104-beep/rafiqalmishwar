@@ -90,6 +90,11 @@ button,input,textarea{font:inherit;color:inherit}
 .dvcam .ct b{display:block;font:700 30px/1.1 "Readex Pro",sans-serif}
 .dvcam .bar{height:6px;border-radius:6px;background:rgba(255,255,255,.15);margin-top:6px;overflow:hidden}
 .dvcam .bar i{display:block;height:100%;background:linear-gradient(90deg,#f5aa28,#ff3b4f);border-radius:6px}
+#dvAdvice:not([hidden]){display:flex;gap:6px;align-items:stretch;margin:6px 0}
+#drive.dvmini #dvAdvice,#dvAdvice[hidden]{display:none}
+#dvAdvice button{font:inherit;font-size:14px;line-height:1.45;min-height:44px;border:0;border-radius:13px;padding:6px 10px;color:#101932;background:#ffe6a2;cursor:pointer}
+#dvAdviceGo{flex:1;text-align:right}
+#dvAdvice #dvAdviceSkip{background:#273756;color:#fff}
 .dvfoot{display:flex;align-items:center;gap:10px;margin-top:10px}
 .dvfoot span{font-size:11px;color:#8d9ab0;line-height:1.5}
 .dvfoot .dvb{flex:none}
@@ -304,7 +309,7 @@ body.playing #card,body.playing .fabs{opacity:0;pointer-events:none;transition:o
 </svg><img src="falcon-sticker.svg" alt="" draggable="false"></label>
     <input id="q" type="search" enterkeyhint="search" placeholder="ابحث أو اسأل رفيق…" aria-label="بحث" autocomplete="off">
     <button type="button" class="mic" id="bMic" aria-label="اسأل بصوتك" title="اسأل بصوتك"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3.5"/><path d="M8.5 21.5h7"/></svg></button>
-    <button type="button" class="ib rf-check" aria-label="التحقق من تحديث رفيق" aria-describedby="rfVersion" title="التحقق من تحديث رفيق"><span aria-hidden="true">↻</span><bdi id="rfVersion" dir="ltr">26.9</bdi></button><button type="button" id="rfStore" aria-label="متجر، بحث المنشآت" aria-haspopup="dialog" aria-controls="rfShop"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 10v11h18V10M2 8l2-5h16l2 5v1a2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0V8ZM2 8h20M9 21v-6h6v6"/></svg><span>متجر</span></button>
+    <button type="button" class="ib rf-check" aria-label="التحقق من تحديث رفيق" aria-describedby="rfVersion" title="التحقق من تحديث رفيق"><span aria-hidden="true">↻</span><bdi id="rfVersion" dir="ltr">27.0</bdi></button><button type="button" id="rfStore" aria-label="متجر، بحث المنشآت" aria-haspopup="dialog" aria-controls="rfShop"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 10v11h18V10M2 8l2-5h16l2 5v1a2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0V8ZM2 8h20M9 21v-6h6v6"/></svg><span>متجر</span></button>
     <button type="submit" aria-label="بحث"><svg class="i"><use href="#i-search"/></svg></button>
   </form>
   <dialog id="rfShop" aria-labelledby="rfShopTitle" dir="rtl">
@@ -534,6 +539,10 @@ details summary{cursor:pointer;color:var(--mut);font-weight:700;min-height:40px;
   <div class="dvroad" id="dvRoad"></div>
   <div class="dvroad" id="dvGuide" hidden></div>
   <div class="dvcam" id="dvCam"></div>
+  <div id="dvAdvice" dir="rtl" hidden>
+    <button type="button" id="dvAdviceGo"></button>
+    <button type="button" id="dvAdviceSkip" aria-label="تجاهل الاقتراح لهذا المسار">تجاهل</button>
+  </div>
   <div class="dvfoot"><button id="dvAdd" class="dvb">📷 أضف كاميرا هنا</button><span>البيانات من OpenStreetMap وقد لا تشمل كل الكاميرات. ثبّت الجوال على حامل ولا تلمسه وأنت تسوق.</span></div>
   <button id="dvMin" class="dvmin" aria-label="صغّر لوحة القيادة"><span>صغّر اللوحة</span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg></button>
 </div>
@@ -561,7 +570,7 @@ details summary{cursor:pointer;color:var(--mut);font-weight:700;min-height:40px;
 <script defer src="js/min/02-location.js?v=ac7ef799"></script>
 <script defer src="js/min/03-fuel-route.js?v=90efdb08"></script>
 <script defer src="js/min/04-weather.js?v=a24a4b29"></script>
-<script defer src="js/min/05-drive.js?v=f26d3a56"></script>
+<script defer src="js/min/05-drive.js?v=3e87b6d0"></script>
 <script defer src="js/min/06-search-ai.js?v=9ebb9fd8"></script>
 <script defer src="js/min/07-voice.js?v=d434a6a4"></script>
 <script defer src="js/min/08-saved-barr.js?v=710011be"></script>
