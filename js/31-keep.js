@@ -36,6 +36,9 @@ const RafiqKeep=(()=>{
       if(clean===undefined)return Promise.resolve(false);
       return enqueue(async()=>{await mirror.put(key,{v:2,value:clean,uid:scoped.includes(key)?owner:null});return true}).catch(()=>false);
     }
+    async function clear(){
+      return enqueue(async()=>{await mirror.clear();return true}).catch(()=>false);
+    }
     async function snapshot(){
       try{for(const key of allowed){const value=storage.getItem(key);if(value!==null)await save(key,value)}}catch(_){}
     }
@@ -65,7 +68,7 @@ const RafiqKeep=(()=>{
       try{if(!Array.isArray(entries)||entries.length>allowed.length||new Set(entries.map(x=>x[0])).size!==entries.length||entries.some(([key,v])=>!allowed.includes(key)||storage.getItem(key)!==null||(scoped.includes(key)&&owner!==uid())||normalise(key,v,uid(),validate)!==v))return{ok:false,error:'changed'}}catch(_){return{ok:false,error:'storage'}}
       return writeAtomic(storage,entries);
     }
-    return Object.freeze({save,snapshot,plan,restore});
+    return Object.freeze({save,snapshot,plan,restore,clear});
   }
   function indexedMirror(indexedDB){
     let dbPromise;
@@ -87,12 +90,12 @@ const RafiqKeep=(()=>{
         tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||Error('aborted'));
       });
     }
-    return {get:k=>transact('readonly',s=>s.get(k)),put:(k,v)=>transact('readwrite',s=>s.put(v,k))};
+    return {get:k=>transact('readonly',s=>s.get(k)),put:(k,v)=>transact('readwrite',s=>s.put(v,k)),clear:()=>transact('readwrite',s=>s.clear())};
   }
   return Object.freeze({create,indexedMirror});
 })();
 let rafiqKeepLocal=null;
-if(['production','pilot'].includes(RafiqConfig.profile)&&typeof indexedDB!=='undefined'){
+try{if(['production','pilot'].includes(RafiqConfig.profile)&&typeof indexedDB!=='undefined'){
   rafiqKeepLocal=RafiqKeep.create({storage:localStorage,mirror:RafiqKeep.indexedMirror(indexedDB),validate:RafiqData.backupPlan,writeAtomic:RafiqData.writeAtomic,
     uid:()=>LS.get('rafiq.uid',''),includeScoped:RafiqConfig.profile==='production'});
   const oldSet=LS.set.bind(LS),oldDel=LS.del.bind(LS);
@@ -100,7 +103,7 @@ if(['production','pilot'].includes(RafiqConfig.profile)&&typeof indexedDB!=='und
   LS.del=key=>{const ok=oldDel(key);if(ok)rafiqKeepLocal.save(key,null);return ok};
   addEventListener('storage',e=>{if(e.key&&e.storageArea===localStorage)rafiqKeepLocal.save(e.key,e.newValue)});
   rafiqKeepLocal.snapshot();
-}
+}}catch(_){rafiqKeepLocal=null}
 async function restoreKeep(){
   if(!rafiqKeepLocal)return toast('النسخة المحلية غير متاحة في هذه البيئة');
   if(restoreBlocked())return toast('أنه النشاط الحالي قبل استعادة المجموعة');
@@ -120,6 +123,7 @@ async function restoreKeep(){
 if(rafiqKeepLocal)setTimeout(async()=>{try{
   if(restoreBlocked())return;
   const p=await rafiqKeepLocal.plan();if(!p.ok||!p.entries.length)return;
+  if(restoreBlocked())return;
   const r=rafiqKeepLocal.restore(p.entries,p.owner);if(!r||!r.ok)return;
   await rafiqKeepLocal.snapshot();
   try{const c=JSON.parse(localStorage.getItem('rafiq.crew')||'[]');if(Array.isArray(c)&&c.length&&!crew.length)crew.push(...c)}catch(_){}

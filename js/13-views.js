@@ -756,7 +756,7 @@ saved:{html(){const a=loadR();return`<div class="v">
     else if(c==='off'){toast(await offClearAll()?'حذفت الخرائط المحفوظة بدون نت':'تعذّر حذف الخرائط أو يوجد حفظ جارٍ')}
     else if(c==='qhist'){qhClear();toast('مسحت سجل البحث')}
     else if(c==='names'){LS.del('rafiq.names');toast('مسحت أسماء الأماكن المخزنة، وبتنزل من جديد')}
-    else if(c==='all'){if(offLocked())return toast('أنهِ حفظ الخرائط أو أوقفه قبل مسح البيانات');if(live.room)closeRoom();try{const ks=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith('rafiq.'))ks.push(k)}ks.forEach(k=>localStorage.removeItem(k));for(const k of await caches.keys())await caches.delete(k)}catch(e){}track={on:false,pts:[]};
+    else if(c==='all'){if(offLocked())return toast('أنهِ حفظ الخرائط أو أوقفه قبل مسح البيانات');if(typeof rafiqKeepLocal!=='undefined'&&rafiqKeepLocal&&!(await rafiqKeepLocal.clear()))return toast('تعذّر مسح النسخة المحلية، لم نكمل حذف البيانات');if(live.room)closeRoom();try{const ks=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith('rafiq.'))ks.push(k)}ks.forEach(k=>localStorage.removeItem(k));for(const k of await caches.keys())if(k.startsWith('rafiq-'))await caches.delete(k)}catch(e){return toast('تعذّر إكمال المسح؛ قد تكون بعض البيانات حُذفت')}track={on:false,pts:[]};
       toast('مسحت كل شي، وبتنفتح الصفحة من جديد');setTimeout(()=>location.replace(location.pathname),1200);return}
     render()});
   $('cv').querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{const a=loadR(),r=a.find(x=>x.id===b.dataset.id);if(!r)return;

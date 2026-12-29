@@ -302,7 +302,7 @@ try{if(localStorage.getItem('rafiq.owner')==='1'&&!localStorage.getItem('rafiq.o
 (()=>{const m=/[#&]owner=([A-Za-z0-9_-]{8,64})/.exec(location.hash);if(!m)return;try{history.replaceState(null,'',location.pathname)}catch(e){}
   const code=m[1];setTimeout(async()=>{let ok=false;try{const r=await RafiqConfig.workerFetch('/status',{cache:'no-store',headers:{'X-Rafiq-Owner':code}});const j=await r.json();ok=!!j&&j.owner===true}catch(e){}
     try{if(ok){localStorage.setItem('rafiq.owner','1');localStorage.setItem('rafiq.ownerCode',code);RQ.max=100000;toast('👑 تم التحقق: هذا جوال صاحب التطبيق، بدون حد يومي',6000)}else{localStorage.removeItem('rafiq.owner');localStorage.removeItem('rafiq.ownerCode');toast('رمز المالك غير صحيح أو الخادم ما يرد',5000)}}catch(e){}},1500)})();
-const RQ={max:localStorage.getItem('rafiq.owner')==='1'?100000:50,dev:(()=>{let d=LS.get('rafiq.anon','');if(!/^[a-z0-9]{12}$/.test(d)){const A='abcdefghijkmnpqrstuvwxyz23456789',b=crypto.getRandomValues(new Uint8Array(12));d='';for(const x of b)d+=A[x%A.length];LS.set('rafiq.anon',d)}return d})()};
+const RQ={max:LS.get('rafiq.owner','')==='1'?100000:50,dev:(()=>{let d=LS.get('rafiq.anon','');if(!/^[a-z0-9]{12}$/.test(d)){const A='abcdefghijkmnpqrstuvwxyz23456789',b=crypto.getRandomValues(new Uint8Array(12));d='';for(const x of b)d+=A[x%A.length];LS.set('rafiq.anon',d)}return d})()};
 const rqDay=()=>{const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
 function rqGet(){const o=LSj('rafiq.rq',{});return o.d===rqDay()?o:{d:rqDay(),n:0}}
 function rqLeft(){return Math.max(0,RQ.max-rqGet().n)}
