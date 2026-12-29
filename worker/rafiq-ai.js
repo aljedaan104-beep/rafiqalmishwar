@@ -8,7 +8,7 @@
 // الإصدار 6: حد يومي 60 سؤال لكل جوال (التطبيق نفسه يوقف عند 50)
 // الإصدار 7: GET /places يجيب المحلات القريبة من Google Places API (New) — مفتاحها Secret باسم GOOGLE_PLACES_KEY
 //   حد يومي عام (GP_DAY، الافتراضي 160 ≈ 5000 شهرياً = المجاني) وحد لكل جهاز 60 في اليوم. ما نخزّن نتائج قوقل (شروطهم)
-// الإصدار 8.7: /airroute يجرّب adsbdb إذا ما رد adsb.lol، وما يخزّن النتيجة الفاضية. الإصدار 8.6: GET /airroute مسار الرحلة (من وين لوين) من adsb.lol routeset (ODbL)، و/air يرجع معدل الصعود والنزول ورمز الطوارئ. الإصدار 8.5: GET /esri يعطي التطبيق مفتاح Esri (Secret باسم ESRI_KEY، مقيّد على نطاق الموقع وخرائط الأساس). الإصدار 8.4: GET /link يفك روابط قوقل ماب القصيرة (maps.app.goo.gl) ويرجع الإحداثيات. الإصدار 8.3: /usage و /feedback ورمز المالك السري (OWNER_CODE). الإصدار 8.2: مسار /air للطائرات. الإصدار 8.1: مسار /status لشاشة «حالة الخدمات» (يذكر المهيأ فقط، بدون مفاتيح). الإصدار 8: نفس /places يستخدم TomTom Search إذا ما فيه مفتاح قوقل — مفتاحه Secret باسم TOMTOM_KEY (2,500 طلب مجاني يومياً، الحد هنا TT_DAY الافتراضي 2000)
+// الإصدار 8.8: كل مسار يقبل طرقه بس، وحد لحجم الطلب لكل مسار، ورد 502 مرتب إذا صار خطأ. الإصدار 8.7: /airroute يجرّب adsbdb إذا ما رد adsb.lol، وما يخزّن النتيجة الفاضية. الإصدار 8.6: GET /airroute مسار الرحلة (من وين لوين) من adsb.lol routeset (ODbL)، و/air يرجع معدل الصعود والنزول ورمز الطوارئ. الإصدار 8.5: GET /esri يعطي التطبيق مفتاح Esri (Secret باسم ESRI_KEY، مقيّد على نطاق الموقع وخرائط الأساس). الإصدار 8.4: GET /link يفك روابط قوقل ماب القصيرة (maps.app.goo.gl) ويرجع الإحداثيات. الإصدار 8.3: /usage و /feedback ورمز المالك السري (OWNER_CODE). الإصدار 8.2: مسار /air للطائرات. الإصدار 8.1: مسار /status لشاشة «حالة الخدمات» (يذكر المهيأ فقط، بدون مفاتيح). الإصدار 8: نفس /places يستخدم TomTom Search إذا ما فيه مفتاح قوقل — مفتاحه Secret باسم TOMTOM_KEY (2,500 طلب مجاني يومياً، الحد هنا TT_DAY الافتراضي 2000)
 
 const ALLOWED = ['https://rafiqalmishwar.com', 'https://www.rafiqalmishwar.com'];
 const MODEL = 'claude-haiku-5-5';
@@ -306,7 +306,7 @@ async function air(req, origin, ctx) {
   if (req.method !== 'GET') return json({ error: 'method' }, 405, origin);
   const u = new URL(req.url), la = +u.searchParams.get('lat'), lo = +u.searchParams.get('lon');
   const dist = Math.max(5, Math.min(100, Math.round(+u.searchParams.get('dist') || 60)));
-  if (!isFinite(la) || !isFinite(lo) || Math.abs(la) > 90 || Math.abs(lo) > 180) return json({ error: 'bad' }, 400, origin);
+  if (!u.searchParams.get('lat')?.trim() || !u.searchParams.get('lon')?.trim() || !isFinite(la) || !isFinite(lo) || Math.abs(la) > 90 || Math.abs(lo) > 180) return json({ error: 'bad' }, 400, origin);
   const rl = la.toFixed(1), ro = lo.toFixed(1);
   const key = new Request(`https://air.cache/${rl}/${ro}/${dist}`), cache = caches.default;
   let hit = await cache.match(key);
@@ -317,7 +317,7 @@ async function air(req, origin, ctx) {
       try { const r = await fetch(s, { headers: { 'User-Agent': 'rafiqalmishwar.com (contact via site)' }, cf: { cacheTtl: 0 } }); if (r.ok) { const j = await r.json(); if (j && Array.isArray(j.ac)) { data = j; src = new URL(s).hostname; break; } } } catch (_) {}
     }
     if (!data) return json({ error: 'air' }, 502, origin);
-    const ac = data.ac.slice(0, 150).map(a => ({ hex: a.hex, flight: a.flight, r: a.r, t: a.t, lat: a.lat, lon: a.lon, alt_baro: a.alt_baro, alt_geom: a.alt_geom, gs: a.gs, track: a.track, baro_rate: a.baro_rate, geom_rate: a.geom_rate, squawk: a.squawk, emergency: a.emergency, category: a.category, dbFlags: a.dbFlags }));
+    const ac = data.ac.filter(a => Number.isFinite(a?.lat) && Math.abs(a.lat)<=90 && Number.isFinite(a.lon) && Math.abs(a.lon)<=180).slice(0, 150).map(a => ({ hex: a.hex, flight: a.flight, r: a.r, t: a.t, lat: a.lat, lon: a.lon, alt_baro: a.alt_baro, alt_geom: a.alt_geom, gs: a.gs, track: a.track, baro_rate: a.baro_rate, geom_rate: a.geom_rate, squawk: a.squawk, emergency: a.emergency, category: a.category, dbFlags: a.dbFlags }));
     hit = new Response(JSON.stringify({ ac, src, now: Date.now() }), { headers: { 'content-type': 'application/json', 'Cache-Control': 'max-age=10' } });
     ctx.waitUntil(cache.put(key, hit.clone()));
   }
@@ -424,11 +424,39 @@ async function link(req, origin, ctx) {
   return new Response(body, { status: 200, headers: { ...cors(origin), 'content-type': 'application/json', 'Cache-Control': 'no-store' } });
 }
 
+// Read at most the route budget, including requests without Content-Length.
+async function boundedRequest(req, limit) {
+  const declared = req.headers.get('Content-Length');
+  if (declared !== null && Number(declared) > limit) throw 413;
+  if (!req.body) return req;
+  const reader = req.body.getReader(), chunks = []; let size = 0;
+  try {
+    while (true) {
+      const {done, value} = await reader.read(); if (done) break;
+      size += value.byteLength;
+      if (size > limit) { reader.cancel().catch(() => {}); throw 413; }
+      chunks.push(value);
+    }
+  } finally { reader.releaseLock(); }
+  const bytes = new Uint8Array(size); let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+  return new Request(req.url, {method:req.method, headers:req.headers, body:bytes});
+}
 export default {
   async fetch(req, env, ctx) {
     const origin = req.headers.get('Origin') || '';
     if (!ALLOWED.includes(origin)) return new Response('forbidden', { status: 403 });
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(origin) });
+    const path = new URL(req.url).pathname;
+    const methods = {'/':['POST'], '/gis':['GET','POST'], '/status':['GET'], '/places':['GET'], '/air':['GET'], '/link':['GET'], '/airroute':['GET'], '/esri':['GET'], '/vapid':['GET'], '/push':['POST'], '/usage':['POST'], '/feedback':['POST']};
+    if (!Object.hasOwn(methods,path)) return json({error:'not_found'},404,origin);
+    if (!methods[path].includes(req.method)) return json({error:'method'},405,origin);
+    if (req.method === 'POST') {
+      const limit = ({'/gis':2000,'/usage':8000,'/feedback':6000,'/push':16000})[path] || MAX_BODY;
+      try { req = await boundedRequest(req,limit); }
+      catch (e) { return json({error:e===413?'size':'body'},e===413?413:400,origin); }
+    }
+    try {
     // Only report configuration. Do not call providers or disclose keys.
     if (new URL(req.url).pathname === '/status') {
       if (req.method !== 'GET') return new Response(null, {
@@ -469,6 +497,7 @@ export default {
     if (raw.length > MAX_BODY) return json({ error: 'size' }, 413, origin);
     let body;
     try { body = JSON.parse(raw); } catch { return json({ error: 'json' }, 400, origin); }
+    if (!body || typeof body !== 'object' || Array.isArray(body)) return json({error:'json'},400,origin);
     const messages = Array.isArray(body.messages) ? body.messages.slice(-MAX_TURN_MSGS) : null;
     const tools = Array.isArray(body.tools) ? body.tools.slice(0, 30) : [];
     if (!messages || !messages.length) return json({ error: 'messages' }, 400, origin);
@@ -508,5 +537,6 @@ export default {
       r = await call(payload); out = await r.text();
     }
     return new Response(out, { status: r.status, headers: { 'Content-Type': 'application/json; charset=utf-8', ...cors(origin) } });
+    } catch (_) { return json({error:'upstream'},502,origin); }
   },
 };

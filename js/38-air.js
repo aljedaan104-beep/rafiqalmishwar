@@ -34,7 +34,8 @@ async function loadPlanes(force){
   if(!j)throw new Error('air');
     AIR.source=j.source;AIR.ac=j.ac.map(a=>({id:a.hex,cs:String(a.flight||'').trim(),reg:a.r||'',type:a.t||'',ll:[a.lat,a.lon],alt:a.alt_baro==='ground'?0:(+a.alt_baro||+a.alt_geom||0),gs:+a.gs||0,trk:+a.track||0,gnd:a.alt_baro==='ground',vr:Number.isFinite(+a.baro_rate)&&a.baro_rate!=null?+a.baro_rate:(Number.isFinite(+a.geom_rate)&&a.geom_rate!=null?+a.geom_rate:null),sq:String(a.squawk||''),em:a.emergency&&a.emergency!=='none'?String(a.emergency):'',cat:String(a.category||''),mil:!!((+a.dbFlags||0)&1)}))
       .map(a=>({...a,d:hav(ll,a.ll)})).sort((x,y)=>x.d-y.d);AIR.acErr='';AIR.acAt=Date.now()}
-  catch(e){clearTraffic();AIR.acErr='تعذّر تحديث الطائرات. بنحاول تلقائيًا خلال ١٥ ثانية ما دامت الخريطة مفتوحة.'}
+  catch(e){if(epoch!==generation)return;clearTraffic();AIR.acErr='تعذّر تحديث الطائرات. بنحاول تلقائيًا خلال ١٥ ثانية ما دامت الخريطة مفتوحة.'}
+  if(epoch!==generation)return;
   nextFetch=Date.now()+12000;AIR.acBusy=false;selTick();drawPlanes();if(view==='air'||view==='plane')render()}
 const PLANE='<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M12 2c.8 0 1.4.7 1.4 1.5V9l7.6 4.4v2L13.4 13v4.6l2.3 1.7V21L12 20l-3.7 1v-1.7l2.3-1.7V13L3 15.4v-2L10.6 9V3.5C10.6 2.7 11.2 2 12 2z" fill="#1d4f91" stroke="#fff" stroke-width="1.2"/></svg>';
 function drawPlanes(){if(!AIR.show){if(AIR.layer){map.removeLayer(AIR.layer);AIR.layer=null}return}

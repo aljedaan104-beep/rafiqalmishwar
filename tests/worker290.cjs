@@ -1,0 +1,21 @@
+const assert=require('node:assert/strict'),fs=require('node:fs');
+(async()=>{
+const {default:w}=await import('data:text/javascript;base64,'+Buffer.from(fs.readFileSync(__dirname+'/../worker/rafiq-ai.js')).toString('base64'));
+const origin='https://rafiqalmishwar.com'; let calls=0;
+global.fetch=async()=>{calls++;throw Error('offline')};
+const req=(path,method='GET',body,headers={})=>new Request('https://worker.test'+path,{method,headers:{Origin:origin,...headers},...(body===undefined?{}:{body,duplex:'half'})});
+const check=async(r,status)=>assert.equal((await w.fetch(r,{},{})).status,status);
+await check(req('/unknown','POST','{}'),404);
+await check(req('/gis','DELETE'),405);
+await check(req('/esri','POST','{}'),405);
+await check(req('/air?lon=0'),400);
+await check(req('/','POST','null'),400);
+await check(req('/feedback','POST','x'.repeat(6001)),413);
+await check(req('/usage','POST','ع'.repeat(4001)),413);
+await check(req('/push','POST','{}',{'Content-Length':'17000'}),413);
+await check(req('/','POST','{'),400);
+await check(req('/status'),200);
+assert.equal(calls,0);
+const r=await w.fetch(req('/','POST',JSON.stringify({messages:[{role:'user',content:'hi'}]})),{ANTHROPIC_API_KEY:'test-only'},{});assert.equal(r.status,502);assert.equal(r.headers.get('Access-Control-Allow-Origin'),origin);assert.equal(calls,1);
+console.log('worker290: 13 assertions PASS');
+})().catch(e=>{console.error(e);process.exitCode=1});
