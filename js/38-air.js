@@ -62,13 +62,16 @@ function drawPlanes(){if(!AIR.show){if(AIR.layer){map.removeLayer(AIR.layer);AIR
   for(const {a} of airportsVisible)L.marker(a.ll,{icon:L.divIcon({className:'',html:'<div class="apmk">🛫</div>',iconSize:[26,26],iconAnchor:[13,13]}),zIndexOffset:640,title:apName(a)}).bindTooltip(esc(apName(a))+(a.iata?' ('+a.iata+')':''),{direction:'top'}).addTo(airportLayer);
   airportSignature=signature;
 }
-document.addEventListener('visibilitychange',()=>{
-  if(!AIR.show||document.hidden)return;
-  if(AIR.acAt&&Date.now()-AIR.acAt>30000){clearTraffic();drawPlanes()}
-  loadPlanes();if(view==='air')render()
-});
 const driving=()=>{try{return !!window.__drvRef?.().on}catch(e){return false}};
-function setShow(on){generation++;activeRequest?.abort();AIR.acBusy=false;clearTraffic();AIR.show=on;clearInterval(AIR.iv);if(on){AIR.iv=setInterval(()=>{if(!document.hidden&&!driving())loadPlanes()},15000);loadPlanes(true)}drawPlanes();
+function stopPolling(){clearInterval(AIR.iv);AIR.iv=0;generation++;activeRequest?.abort();activeRequest=null;AIR.acBusy=false}
+function startPolling(){if(!AIR.show||document.hidden||AIR.iv)return;AIR.iv=setInterval(()=>{if(!document.hidden&&!driving())loadPlanes()},15000)}
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){stopPolling();return}
+  if(!AIR.show)return;
+  if(AIR.acAt&&Date.now()-AIR.acAt>30000){clearTraffic();drawPlanes()}
+  startPolling();if(!driving())loadPlanes();if(view==='air')render()
+});
+function setShow(on){stopPolling();clearTraffic();AIR.show=on;if(on&&!document.hidden){startPolling();loadPlanes(true)}drawPlanes();
   const b=document.getElementById('fAir');if(b&&b.setAttribute)b.setAttribute('aria-pressed',on?'true':'false')}
 // زر ✈️ جنب الطبقات: ضغطة تشغّل الطائرات وتطفيها (ويتذكّرها)، وضغطة مطوّلة تفتح المطارات والدرون والأجواء.
 // عند كل فتح للتطبيق تطلع الطائرات 5 ثواني كتعريف «رفيق معك في البر والبحر والجو» وبعدها تختفي
