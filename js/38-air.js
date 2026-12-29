@@ -128,7 +128,7 @@ html(){const a=AIR.ac.find(x=>x.id===AIR.sel),ll=spot();
   ${row('رمز المرسل',esc(a.sq))}
   <div class="grid2"><button class="btn ${AIR.follow?'':'pri'}" type="button" id="plFollow">${AIR.follow?'وقّف التتبّع':'📍 تتبّع الطائرة'}</button>
   ${a.reg?`<a class="btn" href="https://www.planespotters.net/search?q=${encodeURIComponent(a.reg)}" target="_blank" rel="noopener">📷 صور الطائرة</a>`:''}</div>
-  <p class="fine">آخر تحديث ${clock(AIR.acAt)}. البيانات من ${esc(AIR.source||'adsb.lol')}، والمسارات من adsb.lol (ODbL). مواعيد الإقلاع والوصول والتأخير ما تنبث من الطائرة فما نعرضها. للمتعة والمعرفة فقط.</p>
+  <p class="fine">آخر تحديث ${clock(AIR.acAt)}. البيانات من ${esc(AIR.source||'adsb.lol')}، والمسارات من adsb.lol (ODbL) أو adsbdb. مواعيد الإقلاع والوصول والتأخير ما تنبث من الطائرة فما نعرضها. للمتعة والمعرفة فقط.</p>
   </div>`},
 bind(){const $=id=>document.getElementById(id);
   $('plX').onclick=()=>{AIR.sel='';AIR.follow=false;drawPlanes();goBack()};
