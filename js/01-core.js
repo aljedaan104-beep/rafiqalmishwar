@@ -96,7 +96,8 @@ const ter=L.layerGroup([L.tileLayer(ESRI+'World_Terrain_Base/MapServer/tile/{z}/
   L.tileLayer(ESRI+'Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,opacity:.85}),L.tileLayer(ESRI+'Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{maxZoom:19})]);
 // خرائط قوقل الرسمية (Map Tiles API): تحتاج مفتاح مقيّد على نطاق الموقع
 const GKEY=RafiqConfig.googleKey;// مقيّد على rafiqalmishwar.com وعلى Map Tiles API فقط
-let gKey=GKEY||(RafiqConfig.manualMapKeys?LS.get('rafiq.mapsKey',''):''),gType=LS.get('rafiq.gtype','roadmap'),gLayer=L.layerGroup(),gLogo=null;
+// مفتاح قوقل من الخادم (Secret باسم GOOGLE_TILES_KEY، مقيّد على نطاق الموقع وعلى Map Tiles API)، ونحفظه عشان يشتغل من أول لحظة في المرة الجاية
+let gKey=GKEY||LS.get('rafiq.gk','')||(RafiqConfig.manualMapKeys?LS.get('rafiq.mapsKey',''):''),gType=LS.get('rafiq.gtype','roadmap'),gLayer=L.layerGroup(),gLogo=null;
 async function gSession(t){const c=LSj('rafiq.gsess.'+t,null);if(c&&c.k===gKey&&c.exp*1000>Date.now()+36e5)return c.s;
   const body={mapType:t,language:'ar',region:'SA'};if(t!=='roadmap')body.layerTypes=['layerRoadmap'];
   const r=await fetch('https://tile.googleapis.com/v1/createSession?key='+encodeURIComponent(gKey),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
@@ -258,5 +259,14 @@ $('gSeg').querySelectorAll('button').forEach(b=>b.onclick=async()=>{if(await use
  });
 }
 {if(!LS.get('rafiq.d2','')){LS.set('rafiq.d2','1');if(LS.get('rafiq.base','topo')==='topo')LS.set('rafiq.base','vec')}if(!LS.get('rafiq.d3','')){LS.set('rafiq.d3','1');if(LS.get('rafiq.base','vec')==='vec'&&gKey)LS.set('rafiq.base','goo')}const b=LS.get('rafiq.base','vec');if(b==='hud'&&hudKey)useHudhud(hudKey);else if(b==='goo'){showBase('vec');if(gKey)useGoogle(gType).then(ok=>ok&&showBase('goo'))}else showBase(bases[b]?b:'topo')}
+// قوقل هي الخريطة الأساسية إذا مفتاحها موجود: مرة وحدة ننقل اللي على «الحديثة» أو «العامة» لخريطة قوقل بالعربي، وبعدها اختياره يتحترم
+setTimeout(()=>{RafiqConfig.workerFetch('/gtiles',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(!j)return;
+  const k=typeof j.key==='string'&&/^AIza[0-9A-Za-z_-]{30,60}$/.test(j.key.trim())?j.key.trim():'';
+  if(!k){if(LS.get('rafiq.gk','')){LS.set('rafiq.gk','');if(gKey&&!GKEY)gKey=''}return}
+  const changed=k!==gKey;LS.set('rafiq.gk',k);if(changed)gKey=k;
+  if(!LS.get('rafiq.d4','')){LS.set('rafiq.d4','1');const b=LS.get('rafiq.base','vec');
+    if(b==='vec'||b==='gen'){useGoogle('roadmap').then(ok=>{if(ok)showBase('goo')})}}
+  else if(changed&&LS.get('rafiq.base','')==='goo'&&!map.hasLayer(gLayer)){useGoogle(gType).then(ok=>{if(ok)showBase('goo')})}
+}).catch(()=>{})},900);
 
 

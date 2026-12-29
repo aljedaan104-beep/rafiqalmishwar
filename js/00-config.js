@@ -9,7 +9,7 @@ const RafiqConfig=(()=>{
   const brokers=Object.freeze(enabled?[...d.brokers]:[]);
   async function workerFetch(path,options={}){
     // Never concatenate an unset base; never follow redirects to another service.
-    if(!workerUrl||typeof path!=='string'||! /^(?:|\/status|\/usage|\/feedback|\/gis|\/places\?[^#]*|\/air\?[^#]*|\/link\?[^#]*|\/esri|\/airroute\?[^#]*|\/push|\/vapid)$/.test(path))
+    if(!workerUrl||typeof path!=='string'||! /^(?:|\/status|\/usage|\/feedback|\/gis|\/places\?[^#]*|\/air\?[^#]*|\/link\?[^#]*|\/esri|\/gtiles|\/airroute\?[^#]*|\/push|\/vapid)$/.test(path))
       return Promise.reject(new Error('worker_unavailable'));
     // Bound connection/header wait; preserve caller cancellation and never retry writes here.
     const {signal, ...rest}=options;
