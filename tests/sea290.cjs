@@ -1,0 +1,8 @@
+const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
+let now=100000,tick,notices=[];const nodes={};
+const node=()=>({classList:{toggle(){}},setAttribute(){}});
+const ctx={VIEWS:{},window:{},RafiqProviders:require('../js/00-place-providers.js'),LS:{get:()=>50},myPos:[24,46],myAcc:10,rfFixStamp:now,Date:{now:()=>now},view:'sea',navigator:{},document:{hidden:false,addEventListener(){},getElementById:id=>nodes[id],createElement:node,body:{appendChild:b=>nodes[b.id]=b}},map:{removeLayer(){}},L:{circle:()=>({addTo(){return this}})},setInterval:f=>{tick=f;return 1},clearInterval(){},toast:m=>notices.push(m),fmtD:String,hav:(a,b)=>Math.abs(a[0]-b[0])*1000};
+vm.runInNewContext(fs.readFileSync(require('node:path').join(__dirname,'../js/37-sea.js'),'utf8'),ctx);
+const api=ctx.window.rafiqAnchor,fix=(lat,acc=10)=>{now+=1000;ctx.myPos=[lat,46];ctx.myAcc=acc;ctx.rfFixStamp=now;tick()};
+ctx.rfFixStamp=now-16000;assert.equal(api.start(),false);ctx.rfFixStamp=now;ctx.myAcc=40;assert.equal(api.start(),false);ctx.myAcc=10;assert.equal(api.start(),true);
+fix(24.1);assert.equal(api.state().out,1);tick();assert.equal(api.state().out,1);fix(24.055);assert.equal(api.state().out,0);fix(24.1);now+=16000;tick();assert.equal(api.state().lost,true);assert.equal(api.state().d,null);assert.equal(api.state().out,0);fix(24.1);assert.equal(api.state().alarm,false);fix(24.1);assert.equal(api.state().alarm,true);now+=16000;tick();assert.equal(api.state().alarm,true);api.stop();assert.equal(api.state().on,false);assert.equal(api.state().lost,false);console.log('sea290 PASS');
