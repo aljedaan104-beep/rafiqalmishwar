@@ -297,7 +297,11 @@ function aiErrText(e){const m=String(e&&e.message||e);try{errLog('ai',m)}catch(_
   return 'ما قدرت أكمل هالطلب ('+m.slice(0,80)+'). جرّب تكتبه بشكل أبسط.'}
 // ===== الحد اليومي لرفيق: يحمي الفاتورة، والمزايا الثانية تشتغل عادي =====
 // جوال صاحب التطبيق: يفتح الرابط الخاص مرة وحدة وينشال عنه حد التطبيق (حد الخادم الاحتياطي يبقى)
-if(/[#&]owner=r4f1q-7k2m/.test(location.hash)){try{localStorage.setItem('rafiq.owner','1');history.replaceState(null,'',location.pathname)}catch(e){}setTimeout(()=>{try{toast('👑 هذا جوال صاحب التطبيق: بدون حد يومي لرفيق',6000)}catch(e){}},1500)}
+// رمز المالك سر في الخادم (OWNER_CODE). الرابط #owner=<الرمز> يتحقق منه الخادم قبل ما يرفع الحد
+try{if(localStorage.getItem('rafiq.owner')==='1'&&!localStorage.getItem('rafiq.ownerCode'))localStorage.removeItem('rafiq.owner')}catch(e){}
+(()=>{const m=/[#&]owner=([A-Za-z0-9_-]{8,64})/.exec(location.hash);if(!m)return;try{history.replaceState(null,'',location.pathname)}catch(e){}
+  const code=m[1];setTimeout(async()=>{let ok=false;try{const r=await RafiqConfig.workerFetch('/status',{cache:'no-store',headers:{'X-Rafiq-Owner':code}});const j=await r.json();ok=!!j&&j.owner===true}catch(e){}
+    try{if(ok){localStorage.setItem('rafiq.owner','1');localStorage.setItem('rafiq.ownerCode',code);RQ.max=100000;toast('👑 تم التحقق: هذا جوال صاحب التطبيق، بدون حد يومي',6000)}else{localStorage.removeItem('rafiq.owner');localStorage.removeItem('rafiq.ownerCode');toast('رمز المالك غير صحيح أو الخادم ما يرد',5000)}}catch(e){}},1500)})();
 const RQ={max:localStorage.getItem('rafiq.owner')==='1'?100000:50,dev:(()=>{let d=LS.get('rafiq.anon','');if(!/^[a-z0-9]{12}$/.test(d)){const A='abcdefghijkmnpqrstuvwxyz23456789',b=crypto.getRandomValues(new Uint8Array(12));d='';for(const x of b)d+=A[x%A.length];LS.set('rafiq.anon',d)}return d})()};
 const rqDay=()=>{const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
 function rqGet(){const o=LSj('rafiq.rq',{});return o.d===rqDay()?o:{d:rqDay(),n:0}}
@@ -309,7 +313,7 @@ async function aiAsk(q){if(!AI_URL)return toast("رفيق الذكي غير مت
   rqUse();use('ai');if(rqLeft()===5)setTimeout(()=>toast('باقي لك 5 أسئلة لرفيق اليوم'),1500);window.unMin&&unMin($('res'));ai.busy=true;ai.place=null;dirTok++;askLayer.clearLayers();ai.thread.push({r:'u',t:q});
   const base=ai.conv.length;ai.conv.push({role:'user',content:q});$('q').value='';$('q').placeholder='اسأل رفيق سؤال ثاني…';aiPaint();let fresh=false,tries=0;
   // طلب واحد مع إعادة محاولة تلقائية للأعطال المؤقتة (الشبكة، الخادم مشغول)
-  const call=async()=>{for(;;){let r;try{r=await RafiqConfig.workerFetch('',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:ai.conv,tools:aiDefs(),dev:RQ.dev})})}catch(e){if(tries++<2){await new Promise(z=>setTimeout(z,1500*tries));continue}throw new Error('net')}
+  const call=async()=>{for(;;){let r;try{r=await RafiqConfig.workerFetch('',{method:'POST',headers:{'Content-Type':'application/json',...(LS.get('rafiq.ownerCode','')?{'X-Rafiq-Owner':LS.get('rafiq.ownerCode','')}:{})},body:JSON.stringify({messages:ai.conv,tools:aiDefs(),dev:RQ.dev})})}catch(e){if(tries++<2){await new Promise(z=>setTimeout(z,1500*tries));continue}throw new Error('net')}
       if(r.status===429){try{const j=await r.clone().json();if(j&&j.error==='daily')throw new Error('daily')}catch(e){if(e.message==='daily')throw e}}
       if((r.status===429||r.status===529||r.status>=500)&&tries++<2){await new Promise(z=>setTimeout(z,2000*tries));continue}return r}};
   try{for(let step=0;step<8;step++){const r=await call();

@@ -8,7 +8,7 @@
 // الإصدار 6: حد يومي 60 سؤال لكل جوال (التطبيق نفسه يوقف عند 50)
 // الإصدار 7: GET /places يجيب المحلات القريبة من Google Places API (New) — مفتاحها Secret باسم GOOGLE_PLACES_KEY
 //   حد يومي عام (GP_DAY، الافتراضي 160 ≈ 5000 شهرياً = المجاني) وحد لكل جهاز 60 في اليوم. ما نخزّن نتائج قوقل (شروطهم)
-// الإصدار 8.2: مسار /air للطائرات. الإصدار 8.1: مسار /status لشاشة «حالة الخدمات» (يذكر المهيأ فقط، بدون مفاتيح). الإصدار 8: نفس /places يستخدم TomTom Search إذا ما فيه مفتاح قوقل — مفتاحه Secret باسم TOMTOM_KEY (2,500 طلب مجاني يومياً، الحد هنا TT_DAY الافتراضي 2000)
+// الإصدار 8.3: /usage و /feedback ورمز المالك السري (OWNER_CODE). الإصدار 8.2: مسار /air للطائرات. الإصدار 8.1: مسار /status لشاشة «حالة الخدمات» (يذكر المهيأ فقط، بدون مفاتيح). الإصدار 8: نفس /places يستخدم TomTom Search إذا ما فيه مفتاح قوقل — مفتاحه Secret باسم TOMTOM_KEY (2,500 طلب مجاني يومياً، الحد هنا TT_DAY الافتراضي 2000)
 
 const ALLOWED = ['https://rafiqalmishwar.com', 'https://www.rafiqalmishwar.com'];
 const MODEL = 'claude-haiku-5-5';
@@ -109,7 +109,7 @@ function cors(origin) {
   return {
     'Access-Control-Allow-Origin': origin,
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type',
+    'Access-Control-Allow-Headers': 'Content-Type, X-Rafiq-Owner',
     'Access-Control-Max-Age': '86400',
     'Vary': 'Origin',
   };
@@ -263,6 +263,43 @@ async function places(req, env, origin, ctx) {
   return json({ places: out, src: 'g' }, 200, origin);
 }
 
+// الإصدار 8.3: POST /usage و POST /feedback يكتبون في Supabase (rafiq_usage و rafiq_feedback) بالمفتاح العام (publishable)
+//   والصلاحية محصورة بسياسات الإدخال (RLS) في الجدولين. ورمز المالك صار سر في الخادم باسم OWNER_CODE (ما يظهر في الكود العام):
+//   الجوال يرسله في X-Rafiq-Owner، والخادم يتحقق منه في /status ويرفع الحد اليومي لصاحبه.
+const SB_URL = 'https://gjxdervzhoyekezwequb.supabase.co';
+const SB_PUBLISHABLE = 'sb_publishable_2P4DrLKr9TDb1nYkIVV7YQ_7t79TrLL'; // مفتاح عام بطبيعته، الحماية من سياسات RLS
+async function sha(s) { return new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))); }
+async function isOwner(req, env) {
+  const got = (req.headers.get('X-Rafiq-Owner') || '').trim(), secret = typeof env.OWNER_CODE === 'string' ? env.OWNER_CODE.trim() : '';
+  if (!got || secret.length < 8 || got.length > 128) return false;
+  const a = await sha(got), b = await sha(secret); let d = 0; for (let i = 0; i < a.length; i++) d |= a[i] ^ b[i]; return d === 0;
+}
+async function sbInsert(env, table, row) {
+  const key = env.SUPABASE_KEY || SB_PUBLISHABLE;
+  const r = await fetch(`${SB_URL}/rest/v1/${table}`, { method: 'POST', headers: { apikey: key, Authorization: 'Bearer ' + key, 'Content-Type': 'application/json', Prefer: 'return=minimal' }, body: JSON.stringify(row) });
+  return r.ok;
+}
+const DEV_RE = /^[a-z0-9]{12}$/, DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+async function usage(req, env, origin) {
+  let b; try { const raw = await req.text(); if (raw.length > 8000) return json({ error: 'size' }, 413, origin); b = JSON.parse(raw); } catch { return json({ error: 'json' }, 400, origin); }
+  if (!b || !DEV_RE.test(b.dev || '') || !DAY_RE.test(b.day || '') || !b.c || typeof b.c !== 'object' || Array.isArray(b.c)) return json({ error: 'bad' }, 400, origin);
+  const t = Date.parse(b.day + 'T00:00:00Z'), today = Math.floor(Date.now() / 864e5) * 864e5;
+  if (!(t >= today - 2 * 864e5 && t <= today + 864e5)) return json({ error: 'day' }, 400, origin);
+  const c = {}; let n = 0;
+  for (const [k, v] of Object.entries(b.c)) { if (n >= 80) break; if (/^[a-z0-9_]{1,40}$/.test(k) && Number.isFinite(v) && v >= 0) { c[k] = Math.min(100000, Math.round(v)); n++; } }
+  if (!(await sbInsert(env, 'rafiq_usage', { day: b.day, dev: b.dev, c, v: String(b.v || '').slice(0, 20) || null }))) return json({ error: 'db' }, 502, origin);
+  return json({ ok: true }, 200, origin);
+}
+async function feedback(req, env, origin) {
+  let b; try { const raw = await req.text(); if (raw.length > 6000) return json({ error: 'size' }, 413, origin); b = JSON.parse(raw); } catch { return json({ error: 'json' }, 400, origin); }
+  const txt = typeof b?.txt === 'string' ? b.txt.trim().slice(0, 1500) : '';
+  if (txt.length < 2) return json({ error: 'txt' }, 400, origin);
+  const kind = ['idea', 'bug', 'place', 'other', 'praise'].includes(b.kind) ? b.kind : 'idea';
+  const row = { txt, kind, contact: typeof b.contact === 'string' ? b.contact.trim().slice(0, 100) || null : null, dev: DEV_RE.test(b.dev || '') ? b.dev : null, v: String(b.v || '').slice(0, 20) || null };
+  if (!(await sbInsert(env, 'rafiq_feedback', row))) return json({ error: 'db' }, 502, origin);
+  return json({ ok: true }, 200, origin);
+}
+
 // الإصدار 8.2: GET /air?lat=&lon=&dist= — الطائرات حول نقطة من adsb.lol (واحتياطي adsb.fi)، لأن المتصفح ما يقدر يوصلها مباشرة.
 //   بدون مفاتيح. نخزن النتيجة 10 ثواني لكل منطقة (0.1°) عشان ما نضغط المصدر.
 async function air(req, origin, ctx) {
@@ -305,7 +342,7 @@ export default {
         places: configured(env.GOOGLE_PLACES_KEY) || configured(env.TOMTOM_KEY),
         gis: configured(env.GISCLOUD_API_KEY),
         push: configured(env.VAPID_SEED || env.ANTHROPIC_API_KEY)
-      } }, 200, origin);
+      }, ...(req.headers.get('X-Rafiq-Owner') ? { owner: await isOwner(req, env) } : {}) }, 200, origin);
       res.headers.set('Cache-Control', 'no-store');
       return res;
     }
@@ -323,6 +360,8 @@ export default {
     else hits.set(ip, { m: min, n: 1 });
     if (hits.size > 5000) hits.clear();
     if (new URL(req.url).pathname === '/push') return pushSend(req, env, origin);
+    if (new URL(req.url).pathname === '/usage') return usage(req, env, origin);
+    if (new URL(req.url).pathname === '/feedback') return feedback(req, env, origin);
 
     const raw = await req.text();
     if (raw.length > MAX_BODY) return json({ error: 'size' }, 413, origin);
@@ -338,7 +377,7 @@ export default {
       const day = new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10), k = day + ':' + dev;
       const n = (daily.get(k) || 0) + 1; daily.set(k, n);
       if (daily.size > 20000) daily.clear();
-      if (n > PER_DAY) return json({ error: 'daily' }, 429, origin);
+      if (n > PER_DAY && !(await isOwner(req, env))) return json({ error: 'daily' }, 429, origin);
     }
 
     const now = new Date().toLocaleString('ar-SA', { timeZone: 'Asia/Riyadh', dateStyle: 'full', timeStyle: 'short' });
