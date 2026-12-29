@@ -77,6 +77,22 @@
   function preferredBase(saved,available,fallback='vec'){
     return typeof saved==='string'&&available.includes(saved)?saved:fallback;
   }
-  return Object.freeze({guardGL,vectorController,watchRaster,preferredBase});
+  // Share only in-flight sessions for the same provider credentials and type.
+  function sessionRequests({request,timeout=12000,timers=globalThis}){
+    const pending=new Map();
+    function get(key,type){
+      const id=JSON.stringify([key,type]);
+      if(pending.has(id))return pending.get(id);
+      const controller=new AbortController();let timer;
+      const deadline=new Promise((_,reject)=>{timer=timers.setTimeout(()=>{
+        controller.abort();reject(new Error('session-timeout'));
+      },timeout)});
+      const job=Promise.race([Promise.resolve().then(()=>request(key,type,controller.signal)),deadline])
+        .finally(()=>{timers.clearTimeout(timer);pending.delete(id)});
+      pending.set(id,job);return job;
+    }
+    return {get};
+  }
+  return Object.freeze({guardGL,vectorController,watchRaster,preferredBase,sessionRequests});
 });
 

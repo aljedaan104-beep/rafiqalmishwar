@@ -103,10 +103,16 @@ const ter=L.layerGroup([L.tileLayer(ESRI+'World_Terrain_Base/MapServer/tile/{z}/
 const GKEY=RafiqConfig.googleKey;// مقيّد على rafiqalmishwar.com وعلى Map Tiles API فقط
 // مفتاح قوقل من الخادم (Secret باسم GOOGLE_TILES_KEY، مقيّد على نطاق الموقع وعلى Map Tiles API)، ونحفظه عشان يشتغل من أول لحظة في المرة الجاية
 let gKey=GKEY||LS.get('rafiq.gk','')||(RafiqConfig.manualMapKeys?LS.get('rafiq.mapsKey',''):''),gType=LS.get('rafiq.gtype','roadmap'),gLayer=L.layerGroup(),gLogo=null;
-async function gSession(t){const c=LSj('rafiq.gsess.'+t,null);if(c&&c.k===gKey&&c.exp*1000>Date.now()+36e5)return c.s;
+const googleSessions=RafiqMapRuntime.sessionRequests({request:async(key,t,signal)=>{
   const body={mapType:t,language:'ar',region:'SA'};if(t!=='roadmap')body.layerTypes=['layerRoadmap'];
-  const r=await fetch('https://tile.googleapis.com/v1/createSession?key='+encodeURIComponent(gKey),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-  if(!r.ok)throw new Error(r.status===400||r.status===403?'key':'net');const j=await r.json();LS.set('rafiq.gsess.'+t,JSON.stringify({s:j.session,exp:+j.expiry,k:gKey}));return j.session}
+  const r=await fetch('https://tile.googleapis.com/v1/createSession?key='+encodeURIComponent(key),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal});
+  if(!r.ok)throw new Error(r.status===400||r.status===403?'key':'net');
+  const j=await r.json();if(typeof j.session!=='string'||!j.session||!Number.isFinite(+j.expiry)||+j.expiry*1000<=Date.now())throw new Error('session-invalid');
+  return {s:j.session,exp:+j.expiry,k:key};
+}});
+async function gSession(t){const key=gKey,c=LSj('rafiq.gsess.'+t,null);if(c&&c.k===key&&typeof c.s==='string'&&c.s&&c.exp*1000>Date.now()+36e5)return c.s;
+  const session=await googleSessions.get(key,t);if(key!==gKey)throw new Error('session-key-changed');
+  LS.set('rafiq.gsess.'+t,JSON.stringify(session));return session.s}
 let gSess=null,gAttrT=null;
 async function useGoogle(t){if(!gKey){$('gooBox').hidden=false;$('gooKey').focus();return false}toast('جاري تحميل خرائط قوقل…');
   try{gSess=await gSession(t);gType=t;LS.set('rafiq.gtype',t);gLayer.clearLayers();
