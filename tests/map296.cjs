@@ -1,0 +1,12 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const src=fs.readFileSync(__dirname+'/../js/38-air.js','utf8');
+let groups=[],removed=[],created=0,visible=[{a:{ll:[24,46],sz:3,n:'A',iata:'AAA'},d:1}];
+const ctx={AIR:{show:true,layer:null,ac:[],trail:{}},map:{removeLayer:g=>removed.push(g)},L:{layerGroup(){const g={items:[],addTo(){groups.push(this);return this},clearLayers(){this.items=[]}};return g},marker(){created++;return {bindTooltip(){return this},addTo(g){g.items.push(this);return this}}},divIcon(){}},nearest:()=>visible,spot:()=>[24,46],apName:a=>a.n,esc:String};
+vm.createContext(ctx);vm.runInContext(src.slice(src.indexOf('let airportLayer='),src.indexOf("document.addEventListener('visibilitychange'")),ctx);
+ctx.drawPlanes();assert.equal(created,1);assert.equal(groups.length,2);
+for(let i=0;i<100;i++)ctx.drawPlanes();assert.equal(created,1);
+visible=[{a:{ll:[25,47],sz:3,n:'B',iata:'BBB'},d:1}];ctx.drawPlanes();assert.equal(created,2);assert.equal(groups[1].items.length,1);
+visible=[];ctx.drawPlanes();assert.equal(groups[1].items.length,0);
+ctx.AIR.show=false;ctx.drawPlanes();assert.equal(removed.length,2);
+ctx.AIR.show=true;ctx.drawPlanes();assert.equal(groups.length,4);
+console.log('map airport layer reuse PASS');

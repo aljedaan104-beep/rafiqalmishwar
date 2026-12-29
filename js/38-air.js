@@ -49,12 +49,19 @@ async function loadPlanes(force){
   if(epoch!==generation)return;
   nextFetch=Date.now()+12000;AIR.acBusy=false;selTick();drawPlanes();if(view==='air'||view==='plane')render()}
 const PLANE='<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M12 2c.8 0 1.4.7 1.4 1.5V9l7.6 4.4v2L13.4 13v4.6l2.3 1.7V21L12 20l-3.7 1v-1.7l2.3-1.7V13L3 15.4v-2L10.6 9V3.5C10.6 2.7 11.2 2 12 2z" fill="#1d4f91" stroke="#fff" stroke-width="1.2"/></svg>';
-function drawPlanes(){if(!AIR.show){if(AIR.layer){map.removeLayer(AIR.layer);AIR.layer=null}return}
+let airportLayer=null,airportSignature=null;
+function drawPlanes(){if(!AIR.show){if(AIR.layer){map.removeLayer(AIR.layer);AIR.layer=null}if(airportLayer){map.removeLayer(airportLayer);airportLayer=null}airportSignature=null;return}
   if(!AIR.layer)AIR.layer=L.layerGroup().addTo(map);AIR.layer.clearLayers();
   const tr=AIR.sel&&AIR.trail[AIR.sel];if(tr&&tr.length>1)L.polyline(tr,{color:'#d4a017',weight:3,opacity:.9,dashArray:'6 6',interactive:false}).addTo(AIR.layer);
   for(const a of AIR.ac.slice(0,80))L.marker(a.ll,{icon:L.divIcon({className:'',html:`<div class="airmk${a.id===AIR.sel?' sel':''}${emg(a)?' emg':''}" style="transform:rotate(${Math.round(a.trk)}deg)">${PLANE}</div>`,iconSize:[24,24],iconAnchor:[12,12]}),zIndexOffset:a.id===AIR.sel?700:650,title:a.cs||a.reg||a.id}).on('click',()=>openPlane(a.id))
     .bindTooltip(`${esc(a.cs||a.reg||'طائرة')}${a.type?' · '+esc(a.type):''}<br>${a.gnd?'على الأرض':'ارتفاع '+Math.round(a.alt*FT).toLocaleString('en')+' م'}`,{direction:'top'}).addTo(AIR.layer);
-  for(const x of nearest(spot(),40).filter(x=>x.a.sz>=2&&x.d<250000))L.marker(x.a.ll,{icon:L.divIcon({className:'',html:'<div class="apmk">🛫</div>',iconSize:[26,26],iconAnchor:[13,13]}),zIndexOffset:640,title:apName(x.a)}).bindTooltip(esc(apName(x.a))+(x.a.iata?' ('+x.a.iata+')':''),{direction:'top'}).addTo(AIR.layer)}
+  const airportsVisible=nearest(spot(),40).filter(x=>x.a.sz>=2&&x.d<250000);
+  const signature=JSON.stringify(airportsVisible.map(({a})=>[a.ll,apName(a),a.iata]));
+  if(signature===airportSignature)return;
+  if(!airportLayer)airportLayer=L.layerGroup().addTo(map);else airportLayer.clearLayers();
+  for(const {a} of airportsVisible)L.marker(a.ll,{icon:L.divIcon({className:'',html:'<div class="apmk">🛫</div>',iconSize:[26,26],iconAnchor:[13,13]}),zIndexOffset:640,title:apName(a)}).bindTooltip(esc(apName(a))+(a.iata?' ('+a.iata+')':''),{direction:'top'}).addTo(airportLayer);
+  airportSignature=signature;
+}
 document.addEventListener('visibilitychange',()=>{
   if(!AIR.show||document.hidden)return;
   if(AIR.acAt&&Date.now()-AIR.acAt>30000){clearTraffic();drawPlanes()}
