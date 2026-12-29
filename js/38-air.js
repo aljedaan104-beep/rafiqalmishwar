@@ -10,7 +10,18 @@ const spot=()=>gps()?myPos:(()=>{const c=map.getCenter();return[c.lat,c.lng]})()
 async function airports(){if(AIR.ap)return AIR.ap;if(!AIR.apP)AIR.apP=fetch('data/airports-arab.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>AIR.ap=(j.a||[]).map(a=>({n:a[0],ar:a[1],iata:a[2],icao:a[3],ll:[a[4],a[5]],sz:a[6],cc:a[7],sch:a[8],city:a[9]}))).catch(e=>{AIR.apP=null;throw e});return AIR.apP}
 const apName=a=>a.ar||a.n;
 const SZ={3:'مطار دولي كبير',2:'مطار متوسط',1:'مطار صغير'};
-function nearest(ll,n){return(AIR.ap||[]).map(a=>({a,d:hav(ll,a.ll)})).sort((x,y)=>x.d-y.d).slice(0,n)}
+function nearest(ll,n){
+  if(n<=0)return [];
+  const best=[];
+  for(const a of AIR.ap||[]){
+    const d=hav(ll,a.ll);
+    if(best.length===n&&d>=best[n-1].d)continue;
+    let lo=0,hi=best.length;
+    while(lo<hi){const mid=(lo+hi)>>>1;if(best[mid].d<=d)lo=mid+1;else hi=mid}
+    best.splice(lo,0,{a,d});if(best.length>n)best.pop();
+  }
+  return best;
+}
 // ===== الطائرات حولك =====
 let generation=0,nextFetch=0,activeRequest=null;
 function clearTraffic(){AIR.ac=[];AIR.acAt=0;AIR.acErr=''}
