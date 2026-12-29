@@ -72,6 +72,163 @@ const steps=n=>`<div class="steps">${[1,2,3].map(i=>`<i class="${i<=n?'on':''}">
 const ico=n=>`<svg class="i"><use href="#i-${n}"/></svg>`;
 
 const environmentNotice=()=>RafiqConfig.profile==='production'?'':'<p class="sub" role="status">'+(RafiqConfig.profile==='staging'?'بيئة اختبار — استخدم بيانات تجريبية':RafiqConfig.profile==='pilot'?(RafiqConfig.workerUrl&&RafiqConfig.brokers.length?'نسخة تجريبية على الموقع':'نسخة اختبار على الموقع — الخدمات المشتركة معطّلة مؤقتًا'):'نسخة معاينة — الخدمات المشتركة معطّلة')+'</p>';
+// فتاوى السفر: كل فتوى فتحناها من الموقع الرسمي للشيخ وكتبنا ملخصها من نصها، مع رابطها الكامل (آخر تحقق 29 ديسمبر 2026)
+const RF_TRAVEL_FATWAS=[
+ [
+  "baz",
+  "الصلاة",
+  "مشروعية الجمع والقصر للمسافر أثناء سفره",
+  "القصر سنة للمسافر ما دام في سفره: يصلي الظهر والعصر والعشاء ركعتين. والنازل المستريح الأفضل له ألا يجمع، فإن احتاج إلى الجمع فلا حرج.",
+  "https://binbaz.org.sa/fatwas/8858/%D9%85%D8%B4%D8%B1%D9%88%D8%B9%D9%8A%D8%A9-%D8%A7%D9%84%D8%AC%D9%85%D8%B9-%D9%88%D8%A7%D9%84%D9%82%D8%B5%D8%B1-%D9%84%D9%84%D9%85%D8%B3%D8%A7%D9%81%D8%B1-%D8%A7%D8%AB%D9%86%D8%A7%D8%A1-%D8%B3%D9%81%D8%B1%D9%87"
+ ],
+ [
+  "baz",
+  "الصلاة",
+  "هل الأفضل للمسافر القصر بلا جمع أو الجمع والقصر؟",
+  "لا تلازم بين القصر والجمع؛ فللمسافر أن يقصر ولا يجمع، وترك الجمع أفضل إذا كان نازلًا غير سائر.",
+  "https://binbaz.org.sa/fatwas/5044/%D9%87%D9%84-%D8%A7%D9%84%D8%A7%D9%81%D8%B6%D9%84-%D9%84%D9%84%D9%85%D8%B3%D8%A7%D9%81%D8%B1-%D8%A7%D9%84%D9%82%D8%B5%D8%B1-%D8%A8%D9%84%D8%A7-%D8%AC%D9%85%D8%B9-%D8%A7%D9%88-%D8%A7%D9%84%D8%AC%D9%85%D8%B9-%D9%88%D8%A7%D9%84%D9%82%D8%B5%D8%B1"
+ ],
+ [
+  "baz",
+  "الصلاة",
+  "متى يباح القصر والجمع للمسافر؟",
+  "القصر في الرباعية فقط، والمغرب والفجر لا تقصران. ويبدأ القصر إذا فارق المسافر عمران بلده، أما ما دام في البلد فيصلي أربعًا.",
+  "https://binbaz.org.sa/fatwas/12159/%D9%85%D8%AA%D9%89-%D9%8A%D8%A8%D8%A7%D8%AD-%D8%A7%D9%84%D9%82%D8%B5%D8%B1-%D9%88%D8%A7%D9%84%D8%AC%D9%85%D8%B9-%D9%84%D9%84%D9%85%D8%B3%D8%A7%D9%81%D8%B1"
+ ],
+ [
+  "baz",
+  "الصلاة",
+  "مدة القصر في السفر",
+  "السفر الذي تُترخص فيه رخصه هو ما يُعد سفرًا عرفًا، ومقداره تقريبًا ثمانون كيلو مترًا.",
+  "https://binbaz.org.sa/fatwas/5024/%D9%85%D8%AF%D8%A9-%D8%A7%D9%84%D9%82%D8%B5%D8%B1-%D9%81%D9%8A-%D8%A7%D9%84%D8%B3%D9%81%D8%B1"
+ ],
+ [
+  "baz",
+  "الصلاة",
+  "حكم الجمع والقصر لمن سافر أكثر من أربعة أيام",
+  "من عزم على الإقامة أكثر من أربعة أيام أتم عند الجمهور وهو الأحوط، ومن لم يجزم بمدة إقامته قصر ولا بأس أن يجمع.",
+  "https://binbaz.org.sa/fatwas/1678/%D8%AD%D9%83%D9%85-%D8%A7%D9%84%D8%AC%D9%85%D8%B9-%D9%88%D8%A7%D9%84%D9%82%D8%B5%D8%B1-%D9%84%D9%85%D9%86-%D8%B3%D8%A7%D9%81%D8%B1-%D8%A7%D9%83%D8%AB%D8%B1-%D9%85%D9%86-%D8%A7%D8%B1%D8%A8%D8%B9%D8%A9-%D8%A7%D9%8A%D8%A7%D9%85"
+ ],
+ [
+  "baz",
+  "الصلاة",
+  "قصر الصلاة لمن سفره دائمًا",
+  "سائقو السيارات ومن يتكرر سفرهم في حكم المسافرين؛ يشرع لهم القصر ويجوز لهم الجمع.",
+  "https://binbaz.org.sa/fatwas/20709/%C2%A0%D9%82%D8%B5%D8%B1-%D8%A7%D9%84%D8%B5%D9%84%D8%A7%D8%A9-%D9%84%D9%85%D9%86-%D8%B3%D9%81%D8%B1%D9%87-%D8%AF%D8%A7%D9%89%D9%85%D8%A7"
+ ],
+ [
+  "baz",
+  "الصلاة",
+  "هل تجب صلاة الجماعة على المسافر؟",
+  "ليس للمسافر أن يصلي وحده في محل تقام فيه الجماعة، بل يصلي مع الناس ويتم معهم.",
+  "https://binbaz.org.sa/fatwas/4512/%D9%87%D9%84-%D8%AA%D8%AC%D8%A8-%D8%B5%D9%84%D8%A7%D8%A9-%D8%A7%D9%84%D8%AC%D9%85%D8%A7%D8%B9%D8%A9-%D8%B9%D9%84%D9%89-%D8%A7%D9%84%D9%85%D8%B3%D8%A7%D9%81%D8%B1"
+ ],
+ [
+  "baz",
+  "الصيام",
+  "أيهما أفضل للمسافر الفطر أم الصيام؟",
+  "الأفضل للمسافر الفطر مطلقًا، ومن صام فلا حرج. ويتأكد الفطر إذا اشتد الحر وعظمت المشقة، ولا فرق بين السفر بالطائرة وغيرها.",
+  "https://binbaz.org.sa/fatwas/11677/%D8%A7%D9%8A%D9%87%D9%85%D8%A7-%D8%A7%D9%81%D8%B6%D9%84-%D9%84%D9%84%D9%85%D8%B3%D8%A7%D9%81%D8%B1-%D8%A7%D9%84%D9%81%D8%B7%D8%B1-%D8%A7%D9%85-%D8%A7%D9%84%D8%B5%D9%8A%D8%A7%D9%85"
+ ],
+ [
+  "baz",
+  "الطهارة",
+  "بعض أحكام السفر",
+  "من رخص السفر: الفطر في رمضان، وقصر الصلاة، والجمع، والمسح على الخفين ثلاثة أيام بلياليها بدل يوم وليلة.",
+  "https://binbaz.org.sa/fatwas/15059/%D8%A8%D8%B9%D8%B6-%D8%A7%D8%AD%D9%83%D8%A7%D9%85-%D8%A7%D9%84%D8%B3%D9%81%D8%B1"
+ ],
+ [
+  "baz",
+  "الطائرة",
+  "كيف يؤدي المسلم الصلاة في الطائرة؟",
+  "يصليها حسب طاقته: قائمًا يركع ويسجد إن استطاع، وإلا جالسًا يومئ. والأفضل أول الوقت، ولا بأس بتأخيرها لآخر الوقت ليصليها في الأرض.",
+  "https://binbaz.org.sa/fatwas/4040/%D9%83%D9%8A%D9%81-%D9%8A%D9%88%D8%AF%D9%8A-%D8%A7%D9%84%D9%85%D8%B3%D9%84%D9%85-%D8%A7%D9%84%D8%B5%D9%84%D8%A7%D8%A9-%D9%81%D9%8A-%D8%A7%D9%84%D8%B7%D8%A7%D9%89%D8%B1%D8%A9"
+ ],
+ [
+  "baz",
+  "الطائرة",
+  "ما كيفية الصلاة في الطائرة؟",
+  "في الفريضة يستقبل القبلة ويدور مع الطائرة، وفي النافلة تكفيه جهة سيره.",
+  "https://binbaz.org.sa/fatwas/4298/%D9%85%D8%A7-%D9%83%D9%8A%D9%81%D9%8A%D8%A9-%D8%A7%D9%84%D8%B5%D9%84%D8%A7%D8%A9-%D9%81%D9%8A-%D8%A7%D9%84%D8%B7%D8%A7%D9%89%D8%B1%D8%A9"
+ ],
+ [
+  "uth",
+  "الصلاة",
+  "هل يجب قصر الصلاة في السفر",
+  "القصر سنة مؤكدة جدًا وليس بواجب. والجمع مسنون إذا جد به السير، أما النازل فالأفضل ألا يجمع، وإن جمع فلا بأس.",
+  "https://binothaimeen.net/content/12046"
+ ],
+ [
+  "uth",
+  "الصلاة",
+  "القول الراجح في قصر الصلاة وجمعها للمبتعث",
+  "يرى الشيخ أن المقيم مدة محددة للدراسة ونحوها مسافر يقصر ولو طالت المدة، وهذا خلاف قول أكثر العلماء. والأفضل ألا يجمع إلا لمشقة.",
+  "https://binothaimeen.net/content/1332"
+ ],
+ [
+  "uth",
+  "الصلاة",
+  "هل يلزم المسافر النازل حضور الجماعة في المسجد؟",
+  "يلزمه حضور الجماعة في المسجد، ويقصر إذا فاتته أو كان بعيدًا عن المساجد يشق عليه الحضور.",
+  "https://binothaimeen.net/content/13453"
+ ],
+ [
+  "uth",
+  "الصلاة",
+  "حكم أداء الراتبة في السفر",
+  "تسقط عن المسافر راتبة الظهر والمغرب والعشاء فقط، أما راتبة الفجر وبقية النوافل فباقية.",
+  "https://old.binothaimeen.net/content/9117"
+ ],
+ [
+  "uth",
+  "الصيام",
+  "المسافر مخير بين الصيام والفطر",
+  "يرى الشيخ أن الصوم أفضل للمسافر ما لم يشق عليه، فإن شق مشقة محتملة جاز، وإن كانت مشقة مؤثرة حرم عليه الصوم.",
+  "https://binothaimeen.net/s/9q35fMH8"
+ ],
+ [
+  "uth",
+  "الطهارة",
+  "مدة المسح على الخفين للمقيم والمسافر",
+  "مدة المسح للمسافر ثلاثة أيام بلياليها، أي اثنتان وسبعون ساعة، تبدأ من أول مرة مسح.",
+  "https://binothaimeen.net/content/7849"
+ ],
+ [
+  "uth",
+  "الطهارة",
+  "أدلة المسح على الخفين",
+  "من ابتدأ المسح مقيمًا ثم سافر أتم مسح مسافر، ومن ابتدأه مسافرًا ثم أقام أتم مسح مقيم.",
+  "https://binothaimeen.net/content/556"
+ ],
+ [
+  "uth",
+  "الطهارة",
+  "هل يلزم التيمم لكل صلاة؟",
+  "المسافر الذي لم يجد الماء يتيمم، ولا يلزمه التيمم لكل صلاة ما لم ينتقض، وحمل الماء للوضوء ليس بواجب.",
+  "https://binothaimeen.net/content/7384"
+ ],
+ [
+  "uth",
+  "الطائرة",
+  "كيف يصلي إذا لم يجد الماء في الطائرة؟",
+  "إن كانت الطائرة تهبط قبل خروج الوقت انتظر وصلِّ بوضوء وقيام، وإلا صلِّ في الطائرة على حسب حالك.",
+  "https://binothaimeen.net/content/6944"
+ ],
+ [
+  "uth",
+  "الطائرة",
+  "حكم الصلاة في الطائرة جالسًا مع إمكان القيام",
+  "يقف إن تمكن، ويستقبل القبلة إن استطاع وإلا صلى حيث كان وجهه، ويركع ويسجد بحسب استطاعته.",
+  "https://binothaimeen.net/content/1203"
+ ],
+ [
+  "uth",
+  "الطائرة",
+  "الصلاة في الطائرة والجهل بالقبلة",
+  "لا يؤخر الصلاة حتى يخرج وقتها، ويسأل المضيفين عن القبلة في الفريضة، أما النافلة فيصلي حيث كان وجهه.",
+  "https://binothaimeen.net/content/8145"
+ ]
+];
 const VIEWS={
 home:{html(){
   const saved=LSj('rafiq.trip',null),nSaved=loadR().length;
@@ -88,6 +245,7 @@ home:{html(){
         ${btn('hGrp','users','مجموعتي','الأصدقاء والدعوات')}
         ${btn('hSplit','check','حساب الطلعة','مين يحوّل لمين')}
         ${btn('hShare','share','شارك التطبيق')}
+        ${btn('hFatwa','compass','فتاوى السفر','ابن باز وابن عثيمين')}
       </div>
     </section>
     ${shownTrack?`<button class="btn ghost" id="hHideTrack">${ico('x')}إخفاء المسار المعروض</button>`:''}
@@ -101,6 +259,7 @@ home:{html(){
  bind(){
   $('hMenuClose').onclick=()=>{if(window.hmOpen)hmOpen(false,true)};
   $('hShare').onclick=shareApp;
+  $('hFatwa').onclick=()=>setView('fatwa',true);
   if($('hSplit'))$('hSplit').onclick=()=>{if(VIEWS.split)setView('split',true);else toast('حدّث التطبيق عشان تفتح حساب الطلعة')};
   $('hBack').onclick=()=>setView('back',true);
   $('hSaved').onclick=()=>{cleanOpen=false;setView('saved',true)};
@@ -408,6 +567,19 @@ plc:{html(){const F=PL.form;
       else if(a==='del'){BS.pts.splice(+k.slice(1),1);bsSave();ptMarks();render()}})});
   $('cv').querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{const x=b.dataset.p;if(x==='new'){PL.form={c:'pin'};render()}else if(x==='refresh')plLoadNear(true)});
   if(PL.tab==='near'&&!PL.near&&!PL.busy)plLoadNear()}},
+fatwa:{html(){return `<div class="v" dir="rtl">
+ <div class="thead"><div class="ttl2">فتاوى السفر</div><button class="ib" id="ftClose" aria-label="إغلاق">${ico('x')}</button></div>
+ <p class="sub">مختارات موثقة من فتاوى الشيخ ابن باز والشيخ ابن عثيمين رحمهما الله. الإجابات ملخصات بأسلوبنا وليست نقلًا حرفيًا؛ راجع الفتوى الأصلية للتفاصيل والاستثناءات، وعند الاختلاف بين الشيخين ذكرنا قول كل واحد.</p>
+ <label class="lb" for="ftSearch">ابحث في الفتاوى</label><input class="in" id="ftSearch" type="search" placeholder="القصر، الطائرة، المسح…">
+ <label class="lb" for="ftSheikh">العالم</label><select class="in" id="ftSheikh"><option value="">الجميع</option><option value="baz">ابن باز</option><option value="uth">ابن عثيمين</option></select>
+ <label class="lb" for="ftTopic">الموضوع</label><select class="in" id="ftTopic"><option value="">الكل</option>${[...new Set(RF_TRAVEL_FATWAS.map(x=>x[1]))].map(x=>`<option>${esc(x)}</option>`).join('')}</select>
+ <p class="sub" id="ftCount" role="status"></p><div id="ftResults"></div></div>`},
+ bind(){ $('ftClose').onclick=()=>{goBack();if(view==='home')window.hmOpen?.(true)};
+ const norm=x=>x.normalize('NFKC').replace(/[\u064B-\u065F\u0670]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه');
+ const paint=()=>{const q=norm($('ftSearch').value.trim()),sh=$('ftSheikh').value,t=$('ftTopic').value;
+ const rows=RF_TRAVEL_FATWAS.filter(x=>(!sh||x[0]===sh)&&(!t||x[1]===t)&&norm(x.slice(1,4).join(' ')).includes(q));
+ $('ftCount').textContent=rows.length+' فتوى';$('ftResults').innerHTML=rows.map(([who,topic,title,answer,url])=>`<details style="margin:8px 0;padding:12px;border:1px solid currentColor;border-radius:12px"><summary style="cursor:pointer;min-height:32px;font-weight:700">${esc(title)}<small style="display:block;font-weight:400">${who==='baz'?'الشيخ ابن باز':'الشيخ ابن عثيمين'} · ${esc(topic)}</small></summary><p>${esc(answer)}</p><a href="${esc(url)}" target="_blank" rel="noopener noreferrer">قراءة الفتوى الأصلية</a></details>`).join('')||'<p>لا توجد نتائج مطابقة.</p>'};
+ $('ftSearch').addEventListener('input',paint);$('ftSheikh').addEventListener('change',paint);$('ftTopic').addEventListener('change',paint);paint();}},
 sugg:{html(){const d=LSj('rafiq.suggd',{});return`<div class="v">
     <div class="thead"><div class="ttl2">اقتراحاتك</div><button class="ib" id="sgClose" aria-label="إغلاق">${ico('x')}</button></div>
     <p class="sub">فكرة تبيها في التطبيق؟ مشكلة صارت معك؟ اكتبها هنا وتوصل لصاحب التطبيق مباشرة.</p>
