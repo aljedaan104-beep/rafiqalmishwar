@@ -7,11 +7,23 @@ const RafiqConfig=(()=>{
   const profile=enabled?d.profile:'preview';
   const workerUrl=enabled?d.worker:'';
   const brokers=Object.freeze(enabled?[...d.brokers]:[]);
-  function workerFetch(path,options={}){
+  async function workerFetch(path,options={}){
     // Never concatenate an unset base; never follow redirects to another service.
     if(!workerUrl||typeof path!=='string'||! /^(?:|\/status|\/usage|\/feedback|\/gis|\/places\?[^#]*|\/air\?[^#]*|\/link\?[^#]*|\/esri|\/airroute\?[^#]*|\/push|\/vapid)$/.test(path))
       return Promise.reject(new Error('worker_unavailable'));
-    return fetch(workerUrl+path,{...options,redirect:'error'});
+    // Bound connection/header wait; preserve caller cancellation and never retry writes here.
+    const {signal, ...rest}=options;
+    if(typeof AbortSignal!=='undefined'&&AbortSignal.timeout&&(!signal||AbortSignal.any)){
+      const deadline=AbortSignal.timeout(path===''?90000:20000);
+      return fetch(workerUrl+path,{...rest,signal:signal?AbortSignal.any([signal,deadline]):deadline,redirect:'error'});
+    }
+    if(signal)return fetch(workerUrl+path,{...rest,signal,redirect:'error'});
+    const controller=new AbortController();
+    const abort=()=>controller.abort(signal?.reason);
+    if(signal?.aborted)abort();else signal?.addEventListener('abort',abort,{once:true});
+    const timer=setTimeout(()=>controller.abort(),path===''?90000:20000);
+    try{return await fetch(workerUrl+path,{...rest,signal:controller.signal,redirect:'error'})}
+    finally{clearTimeout(timer);signal?.removeEventListener('abort',abort)}
   }
   return Object.freeze({profile,workerUrl,brokers,topicRoot:enabled?d.topicRoot:'rafiq-preview',
     googleKey:enabled?d.googleKey:'',tomtomKey:enabled?d.tomtomKey:'',

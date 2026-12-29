@@ -43,9 +43,16 @@ const RafiqIngest=(()=>{
       o.active.c[name]=Math.min(100000,(o.active.c[name]||0)+1);save(K,o);
     }catch(_){} // Nonessential telemetry must never break navigation.
   }
-  let busy=false,lastFeedback=null;
+  let busy=false,lastFeedback=null,nextAttempt=0,failures=0;
+  function deferRetry(response){
+    failures=Math.min(failures+1,6);
+    const raw=response?.headers?.get('Retry-After');
+    const delay=raw&&/^\d+$/.test(raw)?Number(raw)*1000:raw?Date.parse(raw)-Date.now():0;
+    nextAttempt=Date.now()+Math.max(15000*2**(failures-1),Math.min(3600000,Math.max(0,delay||0)));
+  }
   async function flush(force=false){
-    if(busy||!AI_URL)return;
+    if(busy||!AI_URL||navigator.onLine===false)return;
+    if(Date.now()<nextAttempt)return;
     busy=true;
     try{
       const user=getDev();if(!validDev(user))return;
@@ -54,11 +61,12 @@ const RafiqIngest=(()=>{
       seal(o);o.last=Date.now();save(K,o);
       for(const row of o.pending.slice(0,3)){
         const payload={request_id:row.request_id,day:row.day,c:cleanCounters(row.c),dev:user};
-        let r;try{r=await RafiqConfig.workerFetch('/usage',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})}catch(_){break}
+        let r;try{r=await RafiqConfig.workerFetch('/usage',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})}catch(_){deferRetry();break}
         let ack=false;
         if(r.ok){try{ack=(await r.json()).ok===true}catch(_){}}
         // Drop only a positively acknowledged batch or one the server rejects as permanently malformed.
-        if(!ack&&![400,413].includes(r.status))break;
+        if(!ack&&![400,413].includes(r.status)){deferRetry(r);break}
+        failures=0;nextAttempt=0;
         const current=state();current.pending=current.pending.filter(item=>item.request_id!==row.request_id);save(K,current);
       }
     }catch(_){}finally{busy=false}
