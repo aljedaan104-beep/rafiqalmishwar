@@ -112,13 +112,15 @@ const AL={SVA:'الخطوط السعودية',FAD:'طيران أديل',KNE:'ط�
 const TY={A319:'إيرباص A319',A320:'إيرباص A320',A20N:'إيرباص A320neo',A321:'إيرباص A321',A21N:'إيرباص A321neo',A332:'إيرباص A330-200',A333:'إيرباص A330-300',A339:'إيرباص A330-900neo',A343:'إيرباص A340-300',A346:'إيرباص A340-600',A359:'إيرباص A350-900',A35K:'إيرباص A350-1000',A388:'إيرباص A380',B737:'بوينغ 737-700',B738:'بوينغ 737-800',B739:'بوينغ 737-900',B38M:'بوينغ 737 MAX 8',B39M:'بوينغ 737 MAX 9',B744:'بوينغ 747-400',B748:'بوينغ 747-8',B752:'بوينغ 757-200',B763:'بوينغ 767-300',B772:'بوينغ 777-200',B77L:'بوينغ 777-200LR',B77W:'بوينغ 777-300ER',B778:'بوينغ 777-8',B779:'بوينغ 777-9',B788:'بوينغ 787-8 دريملاينر',B789:'بوينغ 787-9 دريملاينر',B78X:'بوينغ 787-10 دريملاينر',E170:'إمبراير 170',E190:'إمبراير 190',E195:'إمبراير 195',E290:'إمبراير E190-E2',E295:'إمبراير E195-E2',AT72:'إيه تي آر 72',AT76:'إيه تي آر 72-600',DH8D:'داش 8 Q400',CRJ9:'بومباردييه CRJ900',BCS3:'إيرباص A220-300',C130:'لوكهيد C-130 هيركوليز',C30J:'لوكهيد C-130J',C17:'بوينغ C-17',A400:'إيرباص A400M',K35R:'بوينغ KC-135',A330:'إيرباص A330',MRTT:'إيرباص A330 MRTT',GLF6:'غلف ستريم G650',GLF5:'غلف ستريم G550',GL7T:'بومباردييه غلوبال 7500',GLEX:'بومباردييه غلوبال إكسبريس',CL60:'بومباردييه تشالنجر',C68A:'سيسنا لاتيتيود',PC12:'بيلاتوس PC-12',B350:'كينغ إير 350',BE20:'كينغ إير 200',C172:'سيسنا 172',C208:'سيسنا كرافان',A139:'مروحية AW139',S76:'مروحية S-76',EC35:'مروحية H135',H60:'مروحية بلاك هوك',AS65:'مروحية دوفان'};
 const emg=a=>!!(a.em||a.sq==='7700'||a.sq==='7600'||a.sq==='7500');
 const EMG={'7700':'طوارئ عامة','7600':'عطل في الاتصال اللاسلكي','7500':'تدخل غير مشروع'};
-AIR.sel='';AIR.follow=false;AIR.trail={};AIR.routes={};
+AIR.sel='';AIR.follow=false;AIR.trail=Object.create(null);AIR.routes=Object.create(null);
+const ROUTE_LIMIT=64;
+function trimRoutes(){const keys=Object.keys(AIR.routes);for(const k of keys){if(Object.keys(AIR.routes).length<=ROUTE_LIMIT)break;if(!AIR.routes[k].busy)delete AIR.routes[k]}}
 function selTick(){const a=AIR.sel&&AIR.ac.find(x=>x.id===AIR.sel);if(!a)return;const t=AIR.trail[a.id]||(AIR.trail[a.id]=[]),last=t[t.length-1];
   if(!last||last[0]!==a.ll[0]||last[1]!==a.ll[1])t.push(a.ll);if(t.length>240)t.shift();if(AIR.follow)map.panTo(a.ll,{animate:true})}
-async function planeRoute(a){const cs=(a.cs||'').toUpperCase();if(!/^[A-Z0-9]{3,8}$/.test(cs)||AIR.routes[cs])return;AIR.routes[cs]={busy:true};
+async function planeRoute(a){const cs=(a.cs||'').toUpperCase();if(!/^[A-Z0-9]{3,8}$/.test(cs)||AIR.routes[cs])return;trimRoutes();if(Object.keys(AIR.routes).length>=ROUTE_LIMIT){const old=Object.keys(AIR.routes).find(k=>!AIR.routes[k].busy);if(!old)return;delete AIR.routes[old]}AIR.routes[cs]={busy:true};
   try{const r=await RafiqConfig.workerFetch(`/airroute?cs=${encodeURIComponent(cs)}&lat=${a.ll[0].toFixed(3)}&lon=${a.ll[1].toFixed(3)}`,{cache:'no-store'});
     AIR.routes[cs]=r.ok?await r.json():{err:1}}catch(e){AIR.routes[cs]={err:1}}if(view==='plane')render()}
-function openPlane(id){const a=AIR.ac.find(x=>x.id===id);if(!a)return;if(AIR.sel!==id){AIR.sel=id;AIR.follow=false;AIR.trail[id]=[a.ll]}
+function openPlane(id){const a=AIR.ac.find(x=>x.id===id);if(!a)return;if(AIR.sel!==id){AIR.sel=id;AIR.follow=false;AIR.trail=Object.create(null);AIR.trail[id]=[a.ll]}
   if(AIR.intro){AIR.intro=false}airports().then(()=>{if(view==='plane')render()}).catch(()=>{});planeRoute(a);drawPlanes();setView('plane',true)}
 const apAr=x=>{const m=x&&AIR.ap&&AIR.ap.find(p=>p.icao===x.icao);return m?(m.ar||m.city||m.n):(x.city||x.name||x.icao)};
 VIEWS.plane={
