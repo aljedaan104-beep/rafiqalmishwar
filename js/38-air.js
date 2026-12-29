@@ -193,7 +193,10 @@ bind(){const $=id=>document.getElementById(id);
   $('airShow').onclick=()=>{const on=!AIR.show||AIR.intro;AIR.intro=false;setShow(on);LS.set('rafiq.airOn',on?'1':'0');if(AIR.show&&!map.getBounds().contains(spot()))map.setView(spot(),9);render()};
   document.querySelectorAll('.airv [data-ap]').forEach(b=>b.onclick=()=>{const a=AIR.ap?.[+b.dataset.ap];if(!a)return;const nm=apName(a);gps()?routeTo(myPos,a.ll,nm):bsTarget(a.ll,nm,'pt')});
   if(!AIR.ap)airports().then(()=>{if(view==='air')render()}).catch(()=>toast('ما قدرت أحمّل المطارات'));
-  document.querySelectorAll('.airv [data-pl]').forEach(b=>b.onclick=()=>openPlane(b.dataset.pl));
+  document.querySelectorAll('.airv [data-pl]').forEach(b=>{
+    b.onclick=()=>openPlane(b.dataset.pl);
+    b.onkeydown=e=>{if(e.key!=='Enter'&&e.key!==' ')return;e.preventDefault();if(!e.repeat)b.click()};
+  });
   loadWx();if(AIR.show)loadPlanes()}
 };
 window.rafiqAir={state:()=>AIR,airports,nearest,setShow};
