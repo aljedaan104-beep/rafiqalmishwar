@@ -14,7 +14,8 @@ function meCar(){if(!meMark)return;const el=meMark.getElement();if(!el)return;
   const box=el.firstElementChild;
   if(on!==meCarOn){meCarOn=on;if(box){box.className=on?'mecar':'me';box.innerHTML=on?ME_CAR:''}}
   if(on&&box)box.style.transform='rotate('+Math.round(head)+'deg)'}
-setInterval(meCar,1000);
+setInterval(()=>{if(!document.hidden)meCar()},1000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)meCar()});
 // ================= البوصلة: سهم يأشر لنقطة مع المسافة، يشتغل بدون نت (GPS + بوصلة الجوال) =================
 const cmp={on:false,t:null,n:'',mid:null,head:null,src:'',line:null,mk:null,arr:false,raf:0,wake:null};
 function cmpOpen(ll,name,mid){try{if(!mid){BS.t={ll:[+ll[0],+ll[1]],n:String(name||'نقطة').slice(0,40),k:'map',at:Date.now()};bsSave()}}catch(e){}if(view!=='home'&&window.minEl)minEl(card);cmp.on=true;cmp.t=[+ll[0],+ll[1]];cmp.n=String(name||'النقطة').slice(0,40);cmp.mid=mid||null;cmp.arr=false;
@@ -81,9 +82,9 @@ function geoOk(p){const c=p&&p.coords,t=Number(p&&p.timestamp);if(!c||!Number.is
   GEO.stamp=t;GEO.last=Date.now();GEO.err=0;GEO.restarts=0;onPos(p);if(GEO.focusUntil>=Date.now()){GEO.focusUntil=0;map.setView(myPos,Math.max(map.getZoom(),16))}try{const e=$('dvRoad');if(drv.on&&e&&/جاري تحديد|الإشارة|مقفل/.test(e.textContent))e.textContent=drv.road||''}catch(_){}}
 function geoStop(){GEO.generation++;if(geoWatch!==null){try{navigator.geolocation.clearWatch(geoWatch)}catch(e){}geoWatch=null}}
 function geoErr(e){GEO.err=e&&e.code||2;if(GEO.err===1){GEO.focusUntil=0;geoStop();toast(isIOS?'📍 سفاري مانع الموقع عن رفيق: الإعدادات ← التطبيقات ← Safari ← الموقع ← «اسأل» أو «سماح»':'📍 الموقع مقفل لهذا الموقع: اضغط القفل جنب العنوان ← الأذونات ← الموقع ← سماح',9000)}try{if(view==='home'||drv.on)drvPaintGeo()}catch(_){}}
-function geoActive(){return drv.on||track.on||live.joined||cmp.on||bt.on||(typeof mv!=='undefined'&&mv.on)}
+function geoActive(){return drv.on||track.on||live.joined||cmp.on||bt.on||(typeof mv!=='undefined'&&mv.on)||!!window.rafiqAnchor?.state().on}
 function geoBegin(){GEO.start=Date.now();const g=++GEO.generation;
-  try{geoWatch=navigator.geolocation.watchPosition(p=>{if(g===GEO.generation)geoOk(p)},e=>{if(g===GEO.generation)geoErr(e)},{enableHighAccuracy:true,maximumAge:3000,timeout:30000})}catch(_){geoErr({code:2})}}
+  try{const id=navigator.geolocation.watchPosition(p=>{if(g===GEO.generation)geoOk(p)},e=>{if(g===GEO.generation)geoErr(e)},{enableHighAccuracy:true,maximumAge:3000,timeout:30000});if(g===GEO.generation)geoWatch=id;else navigator.geolocation.clearWatch(id)}catch(_){geoErr({code:2})}}
 function startGeo(explicit=false){if(!navigator.geolocation)return toast('المتصفح لا يدعم تحديد الموقع');GEO.wanted=true;
   if(GEO.err===1){if(!explicit)return;GEO.err=0;GEO.restarts=0}
   if(geoWatch!==null||document.hidden&&!geoActive())return;geoBegin()}

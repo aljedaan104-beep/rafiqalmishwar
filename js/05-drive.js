@@ -113,7 +113,12 @@ function paint(){const el=drvEl();if(!el||!drv.on)return;
     cw.innerHTML=`<div class="ci"><svg viewBox="0 0 24 24"><path d="M3 8h11l2 3h3a2 2 0 0 1 2 2v4H3z"/><circle cx="9" cy="13" r="2.4"/></svg></div><div class="ct"><small>كاميرا ساهر قادمة${nc.c.max?' · '+nc.c.max+' كم/س':''}</small><b>${d<1000?Math.round(d/10)*10+' م':(d/1000).toFixed(1)+' كم'}</b><div class="bar"><i style="width:${pc}%"></i></div></div>`}
   else{cw.className='dvcam';cw.innerHTML=`<div class="ct"><small>${drv.cams.length?'لا توجد كاميرا أمامك قريبة':(drv.camBox?'لا توجد كاميرات مسجّلة حولك':'جاري تحميل الكاميرات…')}</small></div>`}
   $('dvMute').innerHTML=drv.mute?'🔇 الصوت':'🔊 الصوت'}
-async function driveWake(){try{if(drv.on&&'wakeLock' in navigator&&document.visibilityState==='visible'&&!drv.wake){drv.wake=await navigator.wakeLock.request('screen');drv.wake.addEventListener('release',()=>drv.wake=null)}}catch(e){}}
+let driveWakePending=false,driveWakeEpoch=0;
+async function driveWake(){if(!drv.on||!('wakeLock' in navigator)||document.visibilityState!=='visible'||driveWakePending||(drv.wake&&!drv.wake.released))return;
+ const epoch=driveWakeEpoch;driveWakePending=true;
+ try{const w=await navigator.wakeLock.request('screen');if(epoch!==driveWakeEpoch||!drv.on||document.visibilityState!=='visible'){await w.release();return}
+ drv.wake=w;w.addEventListener('release',()=>{if(drv.wake===w)drv.wake=null})}catch(_){}finally{driveWakePending=false;if(epoch!==driveWakeEpoch&&drv.on)driveWake()}}
+
 document.addEventListener('visibilitychange',driveWake);
 // ===== الخريطة باتجاه السير: ندوّر حاوية الخريطة عكس اتجاه السيارة (ونكبّرها عشان ما تبين الزوايا) =====
 drv.hup=LS.get('rafiq.hup','1')==='1';drv.rot=0;
@@ -166,7 +171,7 @@ function startDrive(){if(drv.on)return;use('drive');drv.on=true;drv.warned={};dr
   drvEl().hidden=false;document.body.classList.add('driving');startGeo(true);driveWake();{applyTheme(true)}
   if(myPos){map.setView(myPos,16);needWays(myPos);needCams(myPos)}
   beep('cam');say('تم تشغيل وضع القيادة. بنبهك قبل كاميرات ساهر وعند تجاوز السرعة');$('dvVoice').hidden=false;hupApply();paint()}
-function stopDrive(){rfAdvice.end();resetGuide();drv.on=false;drvEl().hidden=true;$('dvVoice').hidden=!VM.on;document.body.classList.remove('driving');hupApply();applyTheme(true);try{speechSynthesis.cancel()}catch(e){}
+function stopDrive(){driveWakeEpoch++;rfAdvice.end();resetGuide();drv.on=false;drvEl().hidden=true;$('dvVoice').hidden=!VM.on;document.body.classList.remove('driving');hupApply();applyTheme(true);try{speechSynthesis.cancel()}catch(e){}
   if(drv.wake){drv.wake.release().catch(()=>{});drv.wake=null}}
 map.on('dragstart',()=>{if(drv.on)drv.follow=Date.now()+10000});
 $('dvEnd').onclick=stopDrive;$('cmpX').onclick=cmpClose;$('dvVoice').onclick=()=>voiceOnce();{const D=$('drive');drv.mini=LS.get('rafiq.dvmini','0')==='1';D.classList.toggle('dvmini',drv.mini);
