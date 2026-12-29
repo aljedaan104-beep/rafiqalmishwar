@@ -10,7 +10,7 @@ const ctx={VIEWS:{},window:{},RafiqProviders:require('../js/00-place-providers.j
 myPos:[24,46],myAcc:12,rfFixStamp:now,Date:{now:()=>now},view:'air',
 document:{hidden:false,addEventListener:(n,f)=>resume=f,getElementById:()=>({}),querySelectorAll:()=>[]},
 map:{getCenter:()=>({lat:26,lng:47}),removeLayer(){}},
-L:{layerGroup:()=>({addTo(){return this},clearLayers(){}}),marker:()=>({bindTooltip(){return this},addTo(){}}),divIcon(){}},
+L:{layerGroup:()=>({addTo(){return this},clearLayers(){}}),marker:()=>({bindTooltip(){return this},on(){return this},addTo(){}}),polyline:()=>({addTo(){}}),divIcon(){}},
 setInterval:f=>tick=f,clearInterval(){},setTimeout,clearTimeout,AbortController,
 RafiqConfig:{workerFetch:async(...args)=>{requests++;return handler(...args)}},
 fetch:async()=>{backup++;throw Error()},wxJSON:async()=>{weather++;throw Error()},

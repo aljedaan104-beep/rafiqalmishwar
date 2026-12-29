@@ -32,14 +32,15 @@ async function loadPlanes(force){
   }
   if(epoch!==generation)return;
   if(!j)throw new Error('air');
-    AIR.source=j.source;AIR.ac=j.ac.map(a=>({id:a.hex,cs:String(a.flight||'').trim(),reg:a.r||'',type:a.t||'',ll:[a.lat,a.lon],alt:a.alt_baro==='ground'?0:(+a.alt_baro||+a.alt_geom||0),gs:+a.gs||0,trk:+a.track||0,gnd:a.alt_baro==='ground'}))
+    AIR.source=j.source;AIR.ac=j.ac.map(a=>({id:a.hex,cs:String(a.flight||'').trim(),reg:a.r||'',type:a.t||'',ll:[a.lat,a.lon],alt:a.alt_baro==='ground'?0:(+a.alt_baro||+a.alt_geom||0),gs:+a.gs||0,trk:+a.track||0,gnd:a.alt_baro==='ground',vr:Number.isFinite(+a.baro_rate)&&a.baro_rate!=null?+a.baro_rate:(Number.isFinite(+a.geom_rate)&&a.geom_rate!=null?+a.geom_rate:null),sq:String(a.squawk||''),em:a.emergency&&a.emergency!=='none'?String(a.emergency):'',cat:String(a.category||''),mil:!!((+a.dbFlags||0)&1)}))
       .map(a=>({...a,d:hav(ll,a.ll)})).sort((x,y)=>x.d-y.d);AIR.acErr='';AIR.acAt=Date.now()}
   catch(e){clearTraffic();AIR.acErr='تعذّر تحديث الطائرات. بنحاول تلقائيًا خلال ١٥ ثانية ما دامت الخريطة مفتوحة.'}
-  nextFetch=Date.now()+12000;AIR.acBusy=false;drawPlanes();if(view==='air')render()}
+  nextFetch=Date.now()+12000;AIR.acBusy=false;selTick();drawPlanes();if(view==='air'||view==='plane')render()}
 const PLANE='<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M12 2c.8 0 1.4.7 1.4 1.5V9l7.6 4.4v2L13.4 13v4.6l2.3 1.7V21L12 20l-3.7 1v-1.7l2.3-1.7V13L3 15.4v-2L10.6 9V3.5C10.6 2.7 11.2 2 12 2z" fill="#1d4f91" stroke="#fff" stroke-width="1.2"/></svg>';
 function drawPlanes(){if(!AIR.show){if(AIR.layer){map.removeLayer(AIR.layer);AIR.layer=null}return}
   if(!AIR.layer)AIR.layer=L.layerGroup().addTo(map);AIR.layer.clearLayers();
-  for(const a of AIR.ac.slice(0,80))L.marker(a.ll,{icon:L.divIcon({className:'',html:`<div class="airmk" style="transform:rotate(${Math.round(a.trk)}deg)">${PLANE}</div>`,iconSize:[24,24],iconAnchor:[12,12]}),zIndexOffset:650,title:a.cs||a.reg||a.id})
+  const tr=AIR.sel&&AIR.trail[AIR.sel];if(tr&&tr.length>1)L.polyline(tr,{color:'#d4a017',weight:3,opacity:.9,dashArray:'6 6',interactive:false}).addTo(AIR.layer);
+  for(const a of AIR.ac.slice(0,80))L.marker(a.ll,{icon:L.divIcon({className:'',html:`<div class="airmk${a.id===AIR.sel?' sel':''}${emg(a)?' emg':''}" style="transform:rotate(${Math.round(a.trk)}deg)">${PLANE}</div>`,iconSize:[24,24],iconAnchor:[12,12]}),zIndexOffset:a.id===AIR.sel?700:650,title:a.cs||a.reg||a.id}).on('click',()=>openPlane(a.id))
     .bindTooltip(`${esc(a.cs||a.reg||'طائرة')}${a.type?' · '+esc(a.type):''}<br>${a.gnd?'على الأرض':'ارتفاع '+Math.round(a.alt*FT).toLocaleString('en')+' م'}`,{direction:'top'}).addTo(AIR.layer);
   for(const x of nearest(spot(),40).filter(x=>x.a.sz>=2&&x.d<250000))L.marker(x.a.ll,{icon:L.divIcon({className:'',html:'<div class="apmk">🛫</div>',iconSize:[26,26],iconAnchor:[13,13]}),zIndexOffset:640,title:apName(x.a)}).bindTooltip(esc(apName(x.a))+(x.a.iata?' ('+x.a.iata+')':''),{direction:'top'}).addTo(AIR.layer)}
 document.addEventListener('visibilitychange',()=>{
@@ -86,6 +87,54 @@ async function loadWx(){const ll=spot(),k=wxKey(ll);
 function droneRate(w){const x=w&&(w.w120??w.w80??w.w10),gu=w&&w.gu;if(x==null)return null;const m=Math.max(x,gu?gu*.8:0);
   return m<20?['مؤشر الرياح منخفض · لا يحدد صلاحية الطيران','ok']:m<35?['متوسط: الدرون الصغير يتعب، انتبه','warn']:['رياح قوية: ما يُنصح بالطيران','bad']}
 // ===== الشاشة =====
+// ===== بطاقة الطائرة: تضغط على أي طائرة وتطلع معلوماتها =====
+// الشركة من أول 3 حروف في رمز النداء (ICAO). المسار من خادم رفيق (adsb.lol routeset). ADS-B ما يرسل المواعيد ولا البوابات
+const AL={SVA:'الخطوط السعودية',FAD:'طيران أديل',KNE:'طيران ناس',RSI:'طيران الرياض',UAE:'طيران الإمارات',ETD:'الاتحاد للطيران',QTR:'الخطوط القطرية',GFA:'طيران الخليج',KAC:'الخطوط الكويتية',JZR:'طيران الجزيرة',OMA:'الطيران العُماني',OMS:'طيران السلام',FDB:'فلاي دبي',ABY:'العربية للطيران',RJA:'الملكية الأردنية',MEA:'طيران الشرق الأوسط',MSR:'مصر للطيران',RAM:'الخطوط الملكية المغربية',DAH:'الخطوط الجوية الجزائرية',TAR:'الخطوط التونسية',IAW:'الخطوط الجوية العراقية',SYR:'السورية للطيران',IYE:'اليمنية',SUD:'الخطوط السودانية',LAA:'الخطوط الليبية',NAS:'ناس للطيران',SVS:'الخطوط السعودية الخاصة',THY:'الخطوط التركية',PGT:'طيران بيغاسوس',BAW:'الخطوط البريطانية',AFR:'الخطوط الفرنسية',DLH:'لوفتهانزا',KLM:'الخطوط الملكية الهولندية',SWR:'السويسرية',AUA:'النمساوية',ITY:'إيتا الإيطالية',IBE:'إيبيريا',AIC:'طيران الهند',IGO:'إنديغو',AXB:'طيران الهند إكسبريس',PIA:'الخطوط الباكستانية',ALK:'سريلانكا للطيران',BBC:'بيمان بنغلاديش',SIA:'الخطوط السنغافورية',MAS:'الخطوط الماليزية',GIA:'غارودا الإندونيسية',CPA:'كاثاي باسيفيك',CCA:'طيران الصين',CES:'الصينية الشرقية',CSN:'الصينية الجنوبية',KAL:'الكورية',JAL:'اليابانية',ANA:'أول نيبون',ETH:'الإثيوبية',KQA:'الكينية',SAA:'جنوب أفريقيا',ACA:'طيران كندا',AAL:'الأمريكية',UAL:'يونايتد',DAL:'دلتا',AFL:'أيروفلوت',IRA:'إيران إير',UZB:'الخطوط الأوزبكية',PAL:'الخطوط الفلبينية',THA:'الخطوط التايلندية',VIR:'فيرجن أتلانتك',FDX:'فيديكس للشحن',UPS:'يو بي إس للشحن',GTI:'أطلس للشحن',CLX:'كارجولوكس للشحن',RSAF:'القوات الجوية الملكية السعودية'};
+const TY={A319:'إيرباص A319',A320:'إيرباص A320',A20N:'إيرباص A320neo',A321:'إيرباص A321',A21N:'إيرباص A321neo',A332:'إيرباص A330-200',A333:'إيرباص A330-300',A339:'إيرباص A330-900neo',A343:'إيرباص A340-300',A346:'إيرباص A340-600',A359:'إيرباص A350-900',A35K:'إيرباص A350-1000',A388:'إيرباص A380',B737:'بوينغ 737-700',B738:'بوينغ 737-800',B739:'بوينغ 737-900',B38M:'بوينغ 737 MAX 8',B39M:'بوينغ 737 MAX 9',B744:'بوينغ 747-400',B748:'بوينغ 747-8',B752:'بوينغ 757-200',B763:'بوينغ 767-300',B772:'بوينغ 777-200',B77L:'بوينغ 777-200LR',B77W:'بوينغ 777-300ER',B778:'بوينغ 777-8',B779:'بوينغ 777-9',B788:'بوينغ 787-8 دريملاينر',B789:'بوينغ 787-9 دريملاينر',B78X:'بوينغ 787-10 دريملاينر',E170:'إمبراير 170',E190:'إمبراير 190',E195:'إمبراير 195',E290:'إمبراير E190-E2',E295:'إمبراير E195-E2',AT72:'إيه تي آر 72',AT76:'إيه تي آر 72-600',DH8D:'داش 8 Q400',CRJ9:'بومباردييه CRJ900',BCS3:'إيرباص A220-300',C130:'لوكهيد C-130 هيركوليز',C30J:'لوكهيد C-130J',C17:'بوينغ C-17',A400:'إيرباص A400M',K35R:'بوينغ KC-135',A330:'إيرباص A330',MRTT:'إيرباص A330 MRTT',GLF6:'غلف ستريم G650',GLF5:'غلف ستريم G550',GL7T:'بومباردييه غلوبال 7500',GLEX:'بومباردييه غلوبال إكسبريس',CL60:'بومباردييه تشالنجر',C68A:'سيسنا لاتيتيود',PC12:'بيلاتوس PC-12',B350:'كينغ إير 350',BE20:'كينغ إير 200',C172:'سيسنا 172',C208:'سيسنا كرافان',A139:'مروحية AW139',S76:'مروحية S-76',EC35:'مروحية H135',H60:'مروحية بلاك هوك',AS65:'مروحية دوفان'};
+const emg=a=>!!(a.em||a.sq==='7700'||a.sq==='7600'||a.sq==='7500');
+const EMG={'7700':'طوارئ عامة','7600':'عطل في الاتصال اللاسلكي','7500':'تدخل غير مشروع'};
+AIR.sel='';AIR.follow=false;AIR.trail={};AIR.routes={};
+function selTick(){const a=AIR.sel&&AIR.ac.find(x=>x.id===AIR.sel);if(!a)return;const t=AIR.trail[a.id]||(AIR.trail[a.id]=[]),last=t[t.length-1];
+  if(!last||last[0]!==a.ll[0]||last[1]!==a.ll[1])t.push(a.ll);if(t.length>240)t.shift();if(AIR.follow)map.panTo(a.ll,{animate:true})}
+async function planeRoute(a){const cs=(a.cs||'').toUpperCase();if(!/^[A-Z0-9]{3,8}$/.test(cs)||AIR.routes[cs])return;AIR.routes[cs]={busy:true};
+  try{const r=await RafiqConfig.workerFetch(`/airroute?cs=${encodeURIComponent(cs)}&lat=${a.ll[0].toFixed(3)}&lon=${a.ll[1].toFixed(3)}`,{cache:'no-store'});
+    AIR.routes[cs]=r.ok?await r.json():{err:1}}catch(e){AIR.routes[cs]={err:1}}if(view==='plane')render()}
+function openPlane(id){const a=AIR.ac.find(x=>x.id===id);if(!a)return;if(AIR.sel!==id){AIR.sel=id;AIR.follow=false;AIR.trail[id]=[a.ll]}
+  if(AIR.intro){AIR.intro=false}airports().then(()=>{if(view==='plane')render()}).catch(()=>{});planeRoute(a);drawPlanes();setView('plane',true)}
+const apAr=x=>{const m=x&&AIR.ap&&AIR.ap.find(p=>p.icao===x.icao);return m?(m.ar||m.city||m.n):(x.city||x.name||x.icao)};
+VIEWS.plane={
+html(){const a=AIR.ac.find(x=>x.id===AIR.sel),ll=spot();
+  if(!a)return`<div class="v plv"><div class="thead"><div class="ttl2">✈️ الطائرة</div><button class="ib" id="plX" aria-label="إغلاق">${ico('x')}</button></div><p class="empty">الطائرة طلعت من التغطية أو من محيط الخريطة. افتح الطائرات واختر طائرة ثانية.</p></div>`;
+  const pre=(a.cs.match(/^[A-Z]{3}(?=\d)/)||[])[0]||'',al=AL[pre]||'',r=AIR.routes[a.cs.toUpperCase()],rt=r&&Array.isArray(r.route)&&r.route.length>=2?r.route:null,
+    ft=Math.round(a.alt),m=Math.round(a.alt*FT),kmh=Math.round(a.gs*1.852),vr=a.vr,
+    vtxt=a.gnd?'على الأرض':vr==null?'—':vr>300?`↗ صاعدة ${Math.round(vr).toLocaleString('en')} قدم/دقيقة`:vr<-300?`↘ نازلة ${Math.round(-vr).toLocaleString('en')} قدم/دقيقة`:'→ مستوية',
+    dest=rt&&rt[rt.length-1],dd=dest&&Number.isFinite(dest.lat)?hav(a.ll,[dest.lat,dest.lon]):null,eta=dd&&a.gs>80&&!a.gnd?Math.round(dd/(a.gs*0.5144)/60):null;
+  const row=(k,v)=>v?`<div class="ex"><span>${k}</span><b class="num">${v}</b></div>`:'';
+  return`<div class="v plv">
+  <div class="thead"><div class="ttl2">✈️ ${esc(a.cs||a.reg||'طائرة')}</div><button class="ib" id="plX" aria-label="إغلاق">${ico('x')}</button></div>
+  ${emg(a)?`<div class="seast bad">🚨 ${a.sq&&EMG[a.sq]?'الطائرة تبث رمز '+esc(a.sq)+': '+EMG[a.sq]:'الطائرة تبث حالة طوارئ'}</div>`:''}
+  <p class="sub"><b>${al?esc(al):a.mil?'طائرة عسكرية':'شركة غير معروفة'}</b>${r&&r.number&&al?' · رحلة '+esc(r.number):''}${a.mil&&al?' · عسكرية':''}</p>
+  ${rt?`<div class="plroute"><div><b>${esc(apAr(rt[0]))}</b><small class="num">${esc(rt[0].iata||rt[0].icao)}</small></div><span aria-hidden="true">←</span><div><b>${esc(apAr(dest))}</b><small class="num">${esc(dest.iata||dest.icao)}</small></div></div>
+    ${rt.length>2?`<p class="fine">مروراً بـ ${rt.slice(1,-1).map(x=>esc(apAr(x))).join('، ')}</p>`:''}${r.plausible?'':'<p class="fine">⚠️ المسار تقديري وممكن ما يطابق رحلة اليوم.</p>'}`
+   :r&&r.busy?'<p class="fine">جاري جلب المسار…</p>':a.cs?'<p class="fine">المسار غير معروف لهذي الرحلة.</p>':''}
+  ${row('الطائرة',esc(TY[a.type]||a.type||'').replace(/([0-9A-Z][0-9A-Za-z\- ]*[0-9A-Za-z])/,'\u2066$1\u2069')+(a.cat==='A7'&&!TY[a.type]?' (مروحية)':''))}
+  ${row('التسجيل',esc(a.reg))}
+  ${row('الارتفاع',a.gnd?'على الأرض':`${m.toLocaleString('en')} م · ${ft.toLocaleString('en')} قدم`)}
+  ${row('السرعة',kmh?`${kmh.toLocaleString('en')} كم/س · ${Math.round(a.gs)} عقدة`:'')}
+  ${row('الحالة',vtxt)}
+  ${row('الاتجاه',a.gnd?'':`${dir8(a.trk)} (${Math.round(a.trk)}°)`)}
+  ${row('تبعد عنك',fmtD(hav(ll,a.ll)))}
+  ${dd!=null?row('باقي للوجهة',fmtD(dd)+(eta!=null?` · تقريباً ${eta<60?eta+' دقيقة':Math.floor(eta/60)+' س '+(eta%60)+' د'}`:'')):''}
+  ${row('رمز المرسل',esc(a.sq))}
+  <div class="grid2"><button class="btn ${AIR.follow?'':'pri'}" type="button" id="plFollow">${AIR.follow?'وقّف التتبّع':'📍 تتبّع الطائرة'}</button>
+  ${a.reg?`<a class="btn" href="https://www.planespotters.net/search?q=${encodeURIComponent(a.reg)}" target="_blank" rel="noopener">📷 صور الطائرة</a>`:''}</div>
+  <p class="fine">آخر تحديث ${clock(AIR.acAt)}. البيانات من ${esc(AIR.source||'adsb.lol')}، والمسارات من adsb.lol (ODbL). مواعيد الإقلاع والوصول والتأخير ما تنبث من الطائرة فما نعرضها. للمتعة والمعرفة فقط.</p>
+  </div>`},
+bind(){const $=id=>document.getElementById(id);
+  $('plX').onclick=()=>{AIR.sel='';AIR.follow=false;drawPlanes();goBack()};
+  if($('plFollow'))$('plFollow').onclick=()=>{AIR.follow=!AIR.follow;const a=AIR.ac.find(x=>x.id===AIR.sel);if(AIR.follow&&a)map.setView(a.ll,Math.max(map.getZoom(),9));render()};
+  if(!AIR.show){setShow(true)}}
+};
 VIEWS.air={
 html(){const ll=spot(),here=gps()?'من موقعك':'من وسط الخريطة',ap=AIR.ap?nearest(ll,5):[],near=ap[0],w=AIR.wxKey===wxKey(ll)?AIR.wx:null,rate=droneRate(w);
   const close=near&&near.d<(near.a.sz>=2?10000:5000);
@@ -95,7 +144,7 @@ html(){const ll=spot(),here=gps()?'من موقعك':'من وسط الخريطة'
   <h3>✈️ الطائرات حولك</h3>
   <button class="btn ${AIR.show?'':'pri'}" type="button" id="airShow">${AIR.show?'أخفِ الطائرات والمطارات من الخريطة':'اعرض الطائرات والمطارات على الخريطة'}</button>
   ${AIR.acErr?`<p class="empty">${AIR.acErr}</p>`:!AIR.acAt?`<p class="fine">${AIR.acBusy?'جاري التحميل…':'اضغط الزر عشان تشوف الطائرات خلال 110 كم تقريباً.'}</p>`
-   :AIR.ac.length?AIR.ac.slice(0,8).map(a=>`<div class="ex airrow"><span><b>${esc(a.cs||a.reg||'طائرة')}</b><small>${a.type?esc(a.type)+' · ':''}${a.gnd?'على الأرض':'ارتفاع '+Math.round(a.alt*FT).toLocaleString('en')+' م · '+Math.round(a.gs*1.852)+' كم/س'}</small></span><b class="num">${fmtD(a.d)}</b></div>`).join('')+`<p class="fine">آخر استلام ${clock(AIR.acAt)} · ${AIR.ac.length} طائرة · المصدر ${AIR.source}</p>`
+   :AIR.ac.length?AIR.ac.slice(0,8).map(a=>`<div class="ex airrow" role="button" tabindex="0" data-pl="${esc(a.id)}"><span><b>${esc(a.cs||a.reg||'طائرة')}</b><small>${a.type?esc(a.type)+' · ':''}${a.gnd?'على الأرض':'ارتفاع '+Math.round(a.alt*FT).toLocaleString('en')+' م · '+Math.round(a.gs*1.852)+' كم/س'}</small></span><b class="num">${fmtD(a.d)}</b></div>`).join('')+`<p class="fine">آخر استلام ${clock(AIR.acAt)} · ${AIR.ac.length} طائرة · المصدر ${AIR.source}</p>`
    :'<p class="fine">ما فيه طائرات ظاهرة حولك الحين، أو التغطية ضعيفة هنا.</p>'}
   <h3>🛫 أقرب المطارات</h3>
   ${!AIR.ap?'<p class="fine">جاري تحميل المطارات…</p>':ap.map((x,i)=>`<div class="ex"><span><b>${esc(apName(x.a))}${x.a.iata?' <small class="num">'+esc(x.a.iata)+'</small>':''}</b><small>${SZ[x.a.sz]||''}${x.a.city?' · '+esc(x.a.city):''}${x.a.sch?' · رحلات منتظمة':''}</small></span><span class="airgo"><b class="num">${fmtD(x.d)}</b><button type="button" class="btn sm" data-ap="${AIR.ap.indexOf(x.a)}">توجّه</button></span></div>`).join('')}
@@ -120,6 +169,7 @@ bind(){const $=id=>document.getElementById(id);
   $('airShow').onclick=()=>{const on=!AIR.show||AIR.intro;AIR.intro=false;setShow(on);LS.set('rafiq.airOn',on?'1':'0');if(AIR.show&&!map.getBounds().contains(spot()))map.setView(spot(),9);render()};
   document.querySelectorAll('.airv [data-ap]').forEach(b=>b.onclick=()=>{const a=AIR.ap?.[+b.dataset.ap];if(!a)return;const nm=apName(a);gps()?routeTo(myPos,a.ll,nm):bsTarget(a.ll,nm,'pt')});
   if(!AIR.ap)airports().then(()=>{if(view==='air')render()}).catch(()=>toast('ما قدرت أحمّل المطارات'));
+  document.querySelectorAll('.airv [data-pl]').forEach(b=>b.onclick=()=>openPlane(b.dataset.pl));
   loadWx();if(AIR.show)loadPlanes()}
 };
 window.rafiqAir={state:()=>AIR,airports,nearest,setShow};
