@@ -309,7 +309,7 @@ body.playing #card,body.playing .fabs{opacity:0;pointer-events:none;transition:o
 </svg><img src="falcon-sticker.svg" alt="" draggable="false"></label>
     <input id="q" type="search" enterkeyhint="search" placeholder="ابحث أو اسأل رفيق…" aria-label="بحث" autocomplete="off">
     <button type="button" class="mic" id="bMic" aria-label="اسأل بصوتك" title="اسأل بصوتك"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3.5"/><path d="M8.5 21.5h7"/></svg></button>
-    <button type="button" class="ib rf-check" aria-label="التحقق من تحديث رفيق" aria-describedby="rfVersion" title="التحقق من تحديث رفيق"><span aria-hidden="true">↻</span><bdi id="rfVersion" dir="ltr">28.5</bdi></button><button type="button" id="rfStore" aria-label="متجر، بحث المنشآت" aria-haspopup="dialog" aria-controls="rfShop"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 10v11h18V10M2 8l2-5h16l2 5v1a2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0V8ZM2 8h20M9 21v-6h6v6"/></svg><span>متجر</span></button>
+    <button type="button" class="ib rf-check" aria-label="التحقق من تحديث رفيق" aria-describedby="rfVersion" title="التحقق من تحديث رفيق"><span aria-hidden="true">↻</span><bdi id="rfVersion" dir="ltr">28.6</bdi></button><button type="button" id="rfStore" aria-label="متجر، بحث المنشآت" aria-haspopup="dialog" aria-controls="rfShop"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 10v11h18V10M2 8l2-5h16l2 5v1a2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0V8ZM2 8h20M9 21v-6h6v6"/></svg><span>متجر</span></button>
     <button type="submit" aria-label="بحث"><svg class="i"><use href="#i-search"/></svg></button>
   </form>
   <dialog id="rfShop" aria-labelledby="rfShopTitle" dir="rtl">
@@ -682,6 +682,7 @@ body{font-size:15.5px;letter-spacing:0}
 .fabs{gap:0;border-radius:18px;overflow:hidden;background:var(--glass);-webkit-backdrop-filter:blur(22px) saturate(1.6);backdrop-filter:blur(22px) saturate(1.6);border:1px solid var(--line);box-shadow:var(--sh)}
 .fabs .fab{border-radius:0;border:0;border-bottom:1px solid var(--line);box-shadow:none;background:transparent;width:50px;height:50px;-webkit-backdrop-filter:none;backdrop-filter:none}
 .fabs .fab:last-child{border-bottom:0}
+#fAir[aria-pressed="true"]{background:rgba(212,160,23,.28)!important;color:#7a5a00}
 .search{border-radius:20px;height:56px}
 .brand{box-shadow:0 4px 12px rgba(229,80,27,.35)}
 .res{border-radius:18px}
@@ -1676,7 +1677,7 @@ body.redm::after{content:"";position:fixed;left:0;right:0;top:0;bottom:calc(-1 *
 <script defer src="js/min/33-suggestions.js?v=5164d511"></script>
 <script defer src="js/min/36-split.js?v=493973dd"></script>
 <script defer src="js/min/37-sea.js?v=2fb2f0b6"></script>
-<script defer src="js/min/38-air.js?v=4943359c"></script>
+<script defer src="js/min/38-air.js?v=e5665200"></script>
 <style>@media(min-width:900px){body:not([data-view="home"]) #card .grab,body:not([data-view="home"]) #card .thead{cursor:move}#card.cdrag{transition:none!important;user-select:none;box-shadow:0 24px 60px rgba(8,12,30,.5)!important}}</style>
 <link rel="stylesheet" href="css/07-brand.css?v=1860267e">
 <style>#rfDock{display:none!important}
@@ -1703,7 +1704,7 @@ width:min(94vw,460px)!important;max-height:calc(90dvh - var(--tb))!important;ove
 #rfHub button:focus-visible{outline:3px solid #996b09;outline-offset:1px}
 #rfHub button:disabled{opacity:.6}
 </style>
-<script defer src="js/35-dock.js?v=00fc6080"></script>
+<script defer src="js/35-dock.js?v=f862a637"></script>
 <style>
 #fSearch{overflow:visible}#fSearch #q{min-width:0}
 #fSearch .brand{position:relative;background:transparent!important;box-shadow:none!important;cursor:text;touch-action:manipulation}

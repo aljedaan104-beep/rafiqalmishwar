@@ -6,7 +6,7 @@ if(!nav||!window.hmOpen||!window.HTMLDialogElement||!HTMLDialogElement.prototype
 const sections=[['home','layers','الخريطة'],['journeys','nav','مشاويري'],['nearby','loc','حولك'],['more','dots','المزيد']];
 const groups={
  journeys:[['route','nav','خطط طريق'],['trip','users','رحلة جماعية'],['saved','save','محفوظاتي'],['parking','car','موقف سيارتي'],['back','shield','الرجوع الآمن'],['offline','layers','دون اتصال'],['grp','users','مجموعتي']],
- nearby:[['plc','loc','الأماكن'],['shop','flag','بحث المنشآت'],['wx','cloud','الأجواء'],['pray','flag','مواقيت الصلاة'],['barr','leaf','البر'],['bsl','compass','البوصلة'],['air','plane','الجو']]
+ nearby:[['plc','loc','الأماكن'],['shop','flag','بحث المنشآت'],['wx','cloud','الأجواء'],['pray','flag','مواقيت الصلاة'],['barr','leaf','البر'],['bsl','compass','البوصلة']]
 };
 const dock=document.createElement('div'),panel=document.createElement('dialog');
 dock.className='rf-tabs';dock.id='rfDock';

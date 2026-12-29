@@ -47,7 +47,28 @@ document.addEventListener('visibilitychange',()=>{
   if(AIR.acAt&&Date.now()-AIR.acAt>30000){clearTraffic();drawPlanes()}
   loadPlanes();if(view==='air')render()
 });
-function setShow(on){generation++;activeRequest?.abort();AIR.acBusy=false;clearTraffic();AIR.show=on;clearInterval(AIR.iv);if(on){AIR.iv=setInterval(()=>{if(!document.hidden)loadPlanes()},15000);loadPlanes(true)}drawPlanes()}
+const driving=()=>{try{return !!window.__drvRef?.().on}catch(e){return false}};
+function setShow(on){generation++;activeRequest?.abort();AIR.acBusy=false;clearTraffic();AIR.show=on;clearInterval(AIR.iv);if(on){AIR.iv=setInterval(()=>{if(!document.hidden&&!driving())loadPlanes()},15000);loadPlanes(true)}drawPlanes();
+  const b=document.getElementById('fAir');if(b&&b.setAttribute)b.setAttribute('aria-pressed',on?'true':'false')}
+// زر ✈️ جنب الطبقات: ضغطة تشغّل الطائرات وتطفيها (ويتذكّرها)، وضغطة مطوّلة تفتح المطارات والدرون والأجواء.
+// عند كل فتح للتطبيق تطلع الطائرات 5 ثواني كتعريف «رفيق معك في البر والبحر والجو» وبعدها تختفي
+(()=>{const fabs=typeof document.querySelector==='function'&&document.querySelector('.fabs');if(!fabs||document.getElementById('fAir'))return;
+  const b=document.createElement('button');b.type='button';b.className='fab glass';b.id='fAir';b.setAttribute('aria-pressed','false');
+  b.setAttribute('aria-label','الطائرات حولك');b.title='الطائرات حولك · اضغط مطوّل للمطارات والدرون والأجواء';
+  b.innerHTML='<svg class="i"><use href="#i-plane"/></svg>';fabs.appendChild(b);
+  let held=0,long=false,intro=0;
+  const stopIntro=()=>{clearTimeout(intro);intro=0};
+  b.addEventListener('pointerdown',()=>{long=false;clearTimeout(held);held=setTimeout(()=>{long=true;stopIntro();if(navigator.vibrate)navigator.vibrate(15);setView('air',true)},550)});
+  for(const ev of['pointerup','pointerleave','pointercancel'])b.addEventListener(ev,()=>clearTimeout(held));
+  b.addEventListener('contextmenu',e=>{e.preventDefault()});
+  b.addEventListener('click',()=>{if(long){long=false;return}stopIntro();const on=!AIR.show||AIR.intro;AIR.intro=false;setShow(on);LS.set('rafiq.airOn',on?'1':'0');
+    toast(on?'✈️ الطائرات ظاهرة. اضغط مطوّل على الزر للمطارات والدرون والأجواء':'أخفينا الطائرات',on?4500:2000)});
+  setTimeout(()=>{if(AIR.show)return;
+    if(LS.get('rafiq.airOn','')==='1'){setShow(true);return}
+    AIR.intro=true;setShow(true);toast('✈️ رفيق معك في البر والبحر والجو. اضغط الطيارة جنب الطبقات تشوف الطائرات',5000);
+    const t0=Date.now(),wait=()=>{if(!AIR.intro)return;if(!AIR.acAt&&!AIR.acErr&&Date.now()-t0<8000){intro=setTimeout(wait,300);return}
+      intro=setTimeout(()=>{if(AIR.intro){AIR.intro=false;setShow(false)}},5000)};wait()},3500);
+})();
 // ===== أجواء الطيران الخفيف =====
 const WXV='wind_speed_10m,wind_direction_10m,wind_gusts_10m,wind_speed_80m,wind_speed_120m,wind_speed_180m,wind_direction_120m,wind_speed_850hPa,temperature_2m,dew_point_2m,cloud_cover_low,visibility';
 const wxKey=ll=>ll.map(v=>v.toFixed(2)).join(',');
@@ -96,7 +117,7 @@ html(){const ll=spot(),here=gps()?'من موقعك':'من وسط الخريطة'
 bind(){const $=id=>document.getElementById(id);
   $('airX').onclick=goBack;
   if($('airRetryWx'))$('airRetryWx').onclick=()=>{AIR.wxKey='';loadWx();render()};
-  $('airShow').onclick=()=>{setShow(!AIR.show);if(AIR.show&&!map.getBounds().contains(spot()))map.setView(spot(),9);render()};
+  $('airShow').onclick=()=>{const on=!AIR.show||AIR.intro;AIR.intro=false;setShow(on);LS.set('rafiq.airOn',on?'1':'0');if(AIR.show&&!map.getBounds().contains(spot()))map.setView(spot(),9);render()};
   document.querySelectorAll('.airv [data-ap]').forEach(b=>b.onclick=()=>{const a=AIR.ap?.[+b.dataset.ap];if(!a)return;const nm=apName(a);gps()?routeTo(myPos,a.ll,nm):bsTarget(a.ll,nm,'pt')});
   if(!AIR.ap)airports().then(()=>{if(view==='air')render()}).catch(()=>toast('ما قدرت أحمّل المطارات'));
   loadWx();if(AIR.show)loadPlanes()}
