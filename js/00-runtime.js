@@ -25,6 +25,19 @@ const RafiqRuntime=(()=>{
     try{const r=await fetcher(url,{signal:ac.signal});return {status:r.status,data:r.ok?await r.json():null}}
     catch(_){return {status:0,data:null}}finally{clearTimeout(timer)}
   }
+  // Share only simultaneous public weather GETs; never retain completed responses.
+  function createWeatherFetcher(load=fetchJSON,maxPending=32){
+    const pending=new Map();
+    return async function(url){
+      const key=String(url);
+      if(pending.has(key))return structuredCopy(await pending.get(key));
+      if(pending.size>=maxPending)return (await load(url)).data;
+      const task=Promise.resolve().then(()=>load(url)).then(r=>r.data);
+      pending.set(key,task);
+      try{return structuredCopy(await task)}finally{if(pending.get(key)===task)pending.delete(key)}
+    };
+    function structuredCopy(value){return value==null?value:JSON.parse(JSON.stringify(value))}
+  }
   function createTicker({period,draw,set=setTimeout,clear=clearTimeout}){
     let timer=null,current=null,version=0;
     function stop(){version++;if(timer!==null)clear(timer);timer=null;current=null}
@@ -33,6 +46,6 @@ const RafiqRuntime=(()=>{
       timer=set(tick,0)}
     return Object.freeze({sync,stop})
   }
-  return Object.freeze({createBatchCache,fetchJSON,createTicker})
+  return Object.freeze({createBatchCache,fetchJSON,createWeatherFetcher,createTicker})
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=RafiqRuntime;

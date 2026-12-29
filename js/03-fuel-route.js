@@ -148,7 +148,7 @@ const dayOf=t=>{const a=new Date(),b=new Date(t);a.setHours(0,0,0,0);b.setHours(
 // ---- الطقس والأمطار (Open-Meteo: مجاني وبدون مفتاح) وأوقات الصلاة (أم القرى، تحسب على الجهاز) ----
 const WXV='wind_direction_10m,temperature_2m,apparent_temperature,precipitation_probability,precipitation,weather_code,wind_speed_10m,wind_gusts_10m,visibility,uv_index,is_day';
 const wxKey=p=>(+p[0]).toFixed(2)+','+(+p[1]).toFixed(2);
-const wxJSON=async u=>(await RafiqRuntime.fetchJSON(u)).data;
+const wxJSON=RafiqRuntime.createWeatherFetcher();
 const WXC=RafiqRuntime.createBatchCache({maxEntries:96,batchSize:32,maxConcurrent:2,load:async need=>{
   const la=need.map(k=>k.split(',')[0]).join(','),lo=need.map(k=>k.split(',')[1]).join(',');
   const[f,a]=await Promise.all([wxJSON(`https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&hourly=${WXV}&timeformat=unixtime&timezone=auto&forecast_days=4`),
