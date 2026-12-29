@@ -37,7 +37,10 @@ function nearest(ll,n){
 }
 // ===== الطائرات حولك =====
 let generation=0,nextFetch=0,activeRequest=null;
-function clearTraffic(){AIR.ac=[];AIR.acAt=0;AIR.acErr=''}
+function clearTraffic(){AIR.ac=[];AIR.acAt=0;AIR.acErr='';AIR.acCenter=null}
+function trafficStale(){return !!AIR.acAt&&(!!AIR.acErr||Date.now()-AIR.acAt>30000)}
+function trafficStatus(){return trafficStale()?`<p class="fine" role="status">⚠️ بيانات سابقة وليست لحظية · آخر استلام ${clock(AIR.acAt)}</p>`:''}
+function retainTraffic(ll){return AIR.acAt&&AIR.acCenter&&Date.now()-AIR.acAt<=120000&&hav(ll,AIR.acCenter)<=20000}
 async function loadPlanes(force){
   if(!AIR.show||AIR.acBusy||(!force&&Date.now()<nextFetch))return;
   const epoch=generation,ll=spot();AIR.acBusy=true;
@@ -57,17 +60,17 @@ async function loadPlanes(force){
   if(epoch!==generation)return;
   if(!j)throw new Error('air');
     AIR.source=j.source;AIR.ac=j.ac.map(a=>({id:a.hex,cs:String(a.flight||'').trim(),reg:a.r||'',type:a.t||'',ll:[a.lat,a.lon],alt:a.alt_baro==='ground'?0:(+a.alt_baro||+a.alt_geom||0),gs:+a.gs||0,trk:+a.track||0,gnd:a.alt_baro==='ground',vr:Number.isFinite(+a.baro_rate)&&a.baro_rate!=null?+a.baro_rate:(Number.isFinite(+a.geom_rate)&&a.geom_rate!=null?+a.geom_rate:null),sq:String(a.squawk||''),em:a.emergency&&a.emergency!=='none'?String(a.emergency):'',cat:String(a.category||''),mil:!!((+a.dbFlags||0)&1)}))
-      .map(a=>({...a,d:hav(ll,a.ll)})).sort((x,y)=>x.d-y.d);AIR.acErr='';AIR.acAt=Date.now()}
-  catch(e){if(epoch!==generation)return;clearTraffic();AIR.acErr='تعذّر تحديث الطائرات. بنحاول تلقائيًا خلال ١٥ ثانية ما دامت الخريطة مفتوحة.'}
+      .map(a=>({...a,d:hav(ll,a.ll)})).sort((x,y)=>x.d-y.d);AIR.acErr='';AIR.acAt=Date.now();AIR.acCenter=ll.slice()}
+  catch(e){if(epoch!==generation)return;if(!retainTraffic(ll))clearTraffic();AIR.acErr='تعذّر تحديث الطائرات. بنحاول تلقائيًا خلال ١٥ ثانية ما دامت الخريطة مفتوحة.'}
   if(epoch!==generation)return;
-  nextFetch=Date.now()+12000;AIR.acBusy=false;selTick();drawPlanes();if(view==='air'||view==='plane')render()}
+  nextFetch=Date.now()+12000;AIR.acBusy=false;if(!trafficStale())selTick();drawPlanes();if(view==='air'||view==='plane')render()}
 const PLANE='<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M12 2c.8 0 1.4.7 1.4 1.5V9l7.6 4.4v2L13.4 13v4.6l2.3 1.7V21L12 20l-3.7 1v-1.7l2.3-1.7V13L3 15.4v-2L10.6 9V3.5C10.6 2.7 11.2 2 12 2z" fill="#1d4f91" stroke="#fff" stroke-width="1.2"/></svg>';
 let airportLayer=null,airportSignature=null;
 function drawPlanes(){if(!AIR.show){if(AIR.layer){map.removeLayer(AIR.layer);AIR.layer=null}if(airportLayer){map.removeLayer(airportLayer);airportLayer=null}airportSignature=null;return}
   if(!AIR.layer)AIR.layer=L.layerGroup().addTo(map);AIR.layer.clearLayers();
   const tr=AIR.sel&&AIR.trail[AIR.sel];if(tr&&tr.length>1)L.polyline(tr,{color:'#d4a017',weight:3,opacity:.9,dashArray:'6 6',interactive:false}).addTo(AIR.layer);
-  for(const a of AIR.ac.slice(0,80))L.marker(a.ll,{icon:L.divIcon({className:'',html:`<div class="airmk${a.id===AIR.sel?' sel':''}${emg(a)?' emg':''}" style="transform:rotate(${Math.round(a.trk)}deg)">${PLANE}</div>`,iconSize:[24,24],iconAnchor:[12,12]}),zIndexOffset:a.id===AIR.sel?700:650,title:a.cs||a.reg||a.id}).on('click',()=>openPlane(a.id))
-    .bindTooltip(`${esc(a.cs||a.reg||'طائرة')}${a.type?' · '+esc(a.type):''}<br>${a.gnd?'على الأرض':'ارتفاع '+Math.round(a.alt*FT).toLocaleString('en')+' م'}`,{direction:'top'}).addTo(AIR.layer);
+  for(const a of AIR.ac.slice(0,80))L.marker(a.ll,{icon:L.divIcon({className:'',html:`<div class="airmk${a.id===AIR.sel?' sel':''}${emg(a)?' emg':''}" style="transform:rotate(${Math.round(a.trk)}deg)">${PLANE}${trafficStale()?'<span style="position:absolute;top:0;right:0;color:#b45309;background:white;border-radius:50%">!</span>':''}</div>`,iconSize:[24,24],iconAnchor:[12,12]}),opacity:trafficStale()?.55:1,zIndexOffset:a.id===AIR.sel?700:650,title:(trafficStale()?'بيانات سابقة · ':'')+(a.cs||a.reg||a.id)}).on('click',()=>openPlane(a.id))
+    .bindTooltip(`${esc(a.cs||a.reg||'طائرة')}${a.type?' · '+esc(a.type):''}<br>${trafficStale()?'بيانات سابقة · آخر استلام '+clock(AIR.acAt)+'<br>':''}${a.gnd?'على الأرض':'ارتفاع '+Math.round(a.alt*FT).toLocaleString('en')+' م'}`,{direction:'top'}).addTo(AIR.layer);
   const airportsVisible=nearest(spot(),40).filter(x=>x.a.sz>=2&&x.d<250000);
   const signature=JSON.stringify(airportsVisible.map(({a})=>[a.ll,apName(a),a.iata]));
   if(signature===airportSignature)return;
@@ -81,9 +84,10 @@ function startPolling(){if(!AIR.show||document.hidden||AIR.iv)return;AIR.iv=setI
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden){stopPolling();return}
   if(!AIR.show)return;
-  if(AIR.acAt&&Date.now()-AIR.acAt>30000){clearTraffic();drawPlanes()}
+  if(AIR.acAt){if(!retainTraffic(spot()))clearTraffic();drawPlanes()}
   startPolling();if(!driving())loadPlanes();if(view==='air')render()
 });
+window.addEventListener?.('online',()=>{if(AIR.show&&!document.hidden&&!driving())loadPlanes(true)});
 function setShow(on){stopPolling();clearTraffic();AIR.show=on;if(on&&!document.hidden){startPolling();loadPlanes(true)}drawPlanes();
   const b=document.getElementById('fAir');if(b&&b.setAttribute)b.setAttribute('aria-pressed',on?'true':'false')}
 // زر ✈️ جنب الطبقات: ضغطة تشغّل الطائرات وتطفيها (ويتذكّرها)، وضغطة مطوّلة تفتح المطارات والدرون والأجواء.
@@ -149,6 +153,7 @@ html(){const a=AIR.ac.find(x=>x.id===AIR.sel),ll=spot();
   const row=(k,v)=>v?`<div class="ex"><span>${k}</span><b class="num">${v}</b></div>`:'';
   return`<div class="v plv">
   <div class="thead"><div class="ttl2">✈️ ${esc(a.cs||a.reg||'طائرة')}</div><button class="ib" id="plX" aria-label="إغلاق">${ico('x')}</button></div>
+  ${trafficStatus()}
   ${emg(a)?`<div class="seast bad">🚨 ${a.sq&&EMG[a.sq]?'الطائرة تبث رمز '+esc(a.sq)+': '+EMG[a.sq]:'الطائرة تبث حالة طوارئ'}</div>`:''}
   <p class="sub"><b>${al?esc(al):a.mil?'طائرة عسكرية':'شركة غير معروفة'}</b>${r&&r.number&&al?' · رحلة '+esc(r.number):''}${a.mil&&al?' · عسكرية':''}</p>
   ${rt?`<div class="plroute"><div><b>${esc(apAr(rt[0]))}</b><small class="num">${esc(rt[0].iata||rt[0].icao)}</small></div><span aria-hidden="true">←</span><div><b>${esc(apAr(dest))}</b><small class="num">${esc(dest.iata||dest.icao)}</small></div></div>
@@ -180,9 +185,11 @@ html(){const ll=spot(),here=gps()?'من موقعك':'من وسط الخريطة'
   <p class="sub">للمتعة والمعرفة، مو للملاحة الجوية. المسافات ${here}.${gps()?"":" موقع الجهاز غير متاح أو غير دقيق حاليًا."}</p>
   <h3>✈️ الطائرات حولك</h3>
   <button class="btn ${AIR.show?'':'pri'}" type="button" id="airShow">${AIR.show?'أخفِ الطائرات والمطارات من الخريطة':'اعرض الطائرات والمطارات على الخريطة'}</button>
-  ${AIR.acErr?`<p class="empty">${AIR.acErr}</p>`:!AIR.acAt?`<p class="fine">${AIR.acBusy?'جاري التحميل…':'اضغط الزر عشان تشوف الطائرات خلال 110 كم تقريباً.'}</p>`
+  ${trafficStatus()}
+  ${AIR.acErr?`<p class="empty" role="status">${AIR.acErr}</p>`:''}
+  ${!AIR.acAt?`<p class="fine">${AIR.acBusy?'جاري التحميل…':'اضغط الزر عشان تشوف الطائرات خلال 110 كم تقريباً.'}</p>`
    :AIR.ac.length?AIR.ac.slice(0,8).map(a=>`<div class="ex airrow" role="button" tabindex="0" data-pl="${esc(a.id)}"><span><b>${esc(a.cs||a.reg||'طائرة')}</b><small>${a.type?esc(a.type)+' · ':''}${a.gnd?'على الأرض':'ارتفاع '+Math.round(a.alt*FT).toLocaleString('en')+' م · '+Math.round(a.gs*1.852)+' كم/س'}</small></span><b class="num">${fmtD(a.d)}</b></div>`).join('')+`<p class="fine">آخر استلام ${clock(AIR.acAt)} · ${AIR.ac.length} طائرة · المصدر ${AIR.source}</p>`
-   :'<p class="fine">ما فيه طائرات ظاهرة حولك الحين، أو التغطية ضعيفة هنا.</p>'}
+   :`<p class="fine">${trafficStale()?'لم تظهر طائرات في آخر استلام.':'ما فيه طائرات ظاهرة حولك الحين، أو التغطية ضعيفة هنا.'}</p>`}
   <h3>🛫 أقرب المطارات</h3>
   ${!AIR.ap?.length?airportStatus():ap.map((x,i)=>`<div class="ex"><span><b>${esc(apName(x.a))}${x.a.iata?' <small class="num">'+esc(x.a.iata)+'</small>':''}</b><small>${SZ[x.a.sz]||''}${x.a.city?' · '+esc(x.a.city):''}${x.a.sch?' · رحلات منتظمة':''}</small></span><span class="airgo"><b class="num">${fmtD(x.d)}</b><button type="button" class="btn sm" data-ap="${AIR.ap.indexOf(x.a)}">توجّه</button></span></div>`).join('')}
   <h3>🛸 الدرون</h3>

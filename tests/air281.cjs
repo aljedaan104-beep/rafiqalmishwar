@@ -25,10 +25,11 @@ api.setShow(true);await flush();
 assert.equal(state.ac.length,1);assert.match(html(),/adsb.fi/);assert.equal(weather,1);
 assert.match(html(),/أعد المحاولة/);
 handler=()=>{throw Error()};now+=15000;tick();await flush();
-assert.equal(requests,2);assert.equal(backup,1);assert.equal(state.ac.length,0);assert.ok(state.acErr);
+// 30.3: a failed refresh keeps the last aircraft (marked stale) for up to 2 min near the same spot
+assert.equal(requests,2);assert.equal(backup,1);assert.equal(state.ac.length,1);assert.ok(state.acErr);
 ctx.render();tick();assert.equal(requests,2);assert.equal(weather,1);
 ctx.fetch=async()=>response([row]);now+=15000;tick();await flush();assert.equal(state.source,'adsb.lol');
-let finish;handler=()=>new Promise(r=>finish=r);now+=31000;resume();assert.equal(state.ac.length,0);
+let finish;handler=()=>new Promise(r=>finish=r);now+=31000;resume();assert.equal(state.ac.length,1);now+=120001;resume();assert.equal(state.ac.length,0);
 api.setShow(false);finish(response([row]));await flush();assert.equal(state.ac.length,0);assert.equal(state.layer,null);
 handler=()=>response([]);api.setShow(true);await flush();assert.equal(state.acErr,'');assert.equal(state.ac.length,0);
 console.log(file,'PASS')
