@@ -64,19 +64,24 @@ function mapStatus(kind,state){
   $('mapRetry').hidden=state!=='error'&&state!=='partial';
 }
 function rasterShown(kind){return activeBase===kind||(kind==='gen'&&activeBase==='vec'&&map.hasLayer(generic))}
+// TomTom يوقف 6 ساعات إذا فشل، عشان ما نعيد المحاولة مع كل تحريك
+function ttOK(){return !!RafiqConfig.workerUrl&&Date.now()-(+LS.get('rafiq.ttbad','0')||0)>216e5}
 function makeRaster(kind,provider){
   const primary=provider==='primary',gen=kind==='gen';
   const opts=primary?(gen?{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}:{subdomains:'abc',maxNativeZoom:17,maxZoom:19,attribution:'&copy; OpenStreetMap, SRTM | OpenTopoMap'}):{maxZoom:19,attribution:'&copy; Esri'};
   const url=primary?(gen?'https://tile.openstreetmap.org/{z}/{x}/{y}.png':'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png'):ESRI+(gen?'World_Street_Map':'World_Topo_Map')+'/MapServer/tile/{z}/{y}/{x}';
   // «عامة»: من Esri بالمفتاح المرخّص إذا موجود، وسيرفر OpenStreetMap التطوعي بس احتياط قبل ما يوصل المفتاح
-  const l=(!primary||gen)&&esriTok?esriStatic(gen?'streets':'outdoor',{maxZoom:19,attribution:ESRI_ATT+' | Esri وموفّرو البيانات'}):L.tileLayer(url,opts);
-  l.rafiqProvider=provider;
+  // «عامة»: خريطة TomTom بالعربي عن طريق الخادم أول شي، وإذا ما ردّ نرجع لـ Esri
+  const tt=gen&&primary&&ttOK();
+  const l=tt?L.tileLayer(RafiqConfig.workerUrl+'/tt?z={z}&x={x}&y={y}',{tileSize:512,zoomOffset:-1,maxZoom:19,crossOrigin:'anonymous',attribution:'&copy; TomTom'}):(!primary||gen)&&esriTok?esriStatic(gen?'streets':'outdoor',{maxZoom:19,attribution:ESRI_ATT+' | Esri وموفّرو البيانات'}):L.tileLayer(url,opts);
+  l.rafiqProvider=provider;l.rafiqTT=tt;
   return RafiqMapRuntime.watchRaster(l,{
     active:()=>map.hasLayer(l)&&rasterShown(kind),
     loading:()=>{if(mapStatusState==='error'||mapStatusKind!==kind||!l.rafiqReady)mapStatus(kind,'loading')},
     success:()=>{l.rafiqReady=true;if(mapStatusKind===kind)mapStatus(kind,'')},
     partial:()=>mapStatus(kind,'partial'),
     failure:()=>{l.rafiqReady=false;
+      if(tt)LS.set('rafiq.ttbad',String(Date.now()));
       if(primary){setTimeout(()=>{if(map.hasLayer(l)&&rasterShown(kind)&&!l.rafiqReady)replaceRaster(kind,'esri')},0);return}
       mapStatus(kind,'error')
     }
@@ -188,7 +193,7 @@ function esriLicensed(tok){
   swap(sat,[esriTiles('World_Imagery',{maxZoom:19,attribution:ESRI_ATT+' | Esri, Vantor, Earthstar Geographics'}),esriStatic('imagery/labels',{maxZoom:19})]);
   swap(ter,[esriStatic('outdoor',{maxZoom:19,attribution:ESRI_ATT+' | Esri وموفّرو البيانات'})]);
   swap(sea,[esriTiles('Ocean/World_Ocean_Base',{maxNativeZoom:13,maxZoom:18,attribution:ESRI_ATT+' | Esri, GEBCO · للاسترشاد فقط'}),esriStatic('oceans/labels',{maxZoom:18}),...(sm?[sm]:[])]);
-  replaceRaster('gen',generic.rafiqProvider);if(topo.rafiqProvider==='esri')replaceRaster('topo','esri');
+  if(!generic.rafiqTT)replaceRaster('gen',generic.rafiqProvider);if(topo.rafiqProvider==='esri')replaceRaster('topo','esri');
 }
 try{esriLicensed(LS.get('rafiq.esriK',''))}catch(e){}
 setTimeout(()=>{RafiqConfig.workerFetch('/esri',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.key){LS.set('rafiq.esriK',j.key);esriLicensed(j.key)}}).catch(()=>{})},800);
@@ -259,6 +264,11 @@ $('gSeg').querySelectorAll('button').forEach(b=>b.onclick=async()=>{if(await use
  });
 }
 {if(!LS.get('rafiq.d2','')){LS.set('rafiq.d2','1');if(LS.get('rafiq.base','topo')==='topo')LS.set('rafiq.base','vec')}if(!LS.get('rafiq.d3','')){LS.set('rafiq.d3','1');if(LS.get('rafiq.base','vec')==='vec'&&gKey)LS.set('rafiq.base','goo')}const b=LS.get('rafiq.base','vec');if(b==='hud'&&hudKey)useHudhud(hudKey);else if(b==='goo'){showBase('vec');if(gKey)useGoogle(gType).then(ok=>ok&&showBase('goo'))}else showBase(bases[b]?b:'topo')}
+// TomTom بالعربي: نتأكد مرة إن الخادم يعطي الصور. إذا اشتغل وما فيه مفتاح قوقل، ننقل «الحديثة» مرة وحدة لـ«عامة» (أشمل)، وبعدها اختياره يتحترم
+setTimeout(()=>{if(!ttOK())return;RafiqConfig.workerFetch('/tt?z=5&x=20&y=13',{cache:'force-cache'}).then(r=>{
+  if(!r.ok){if(r.status===404||r.status===503){LS.set('rafiq.ttbad',String(Date.now()));if(generic.rafiqTT)replaceRaster('gen','esri')}return}
+  if(!LS.get('rafiq.d5','')&&!gKey){LS.set('rafiq.d5','1');if(activeBase==='vec'&&LS.get('rafiq.base','vec')==='vec')showBase('gen')}
+}).catch(()=>{})},1000);
 // قوقل هي الخريطة الأساسية إذا مفتاحها موجود: مرة وحدة ننقل اللي على «الحديثة» أو «العامة» لخريطة قوقل بالعربي، وبعدها اختياره يتحترم
 setTimeout(()=>{RafiqConfig.workerFetch('/gtiles',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(!j)return;
   const k=typeof j.key==='string'&&/^AIza[0-9A-Za-z_-]{30,60}$/.test(j.key.trim())?j.key.trim():'';
