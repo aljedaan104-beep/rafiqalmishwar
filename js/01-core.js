@@ -68,7 +68,8 @@ function makeRaster(kind,provider){
   const primary=provider==='primary',gen=kind==='gen';
   const opts=primary?(gen?{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}:{subdomains:'abc',maxNativeZoom:17,maxZoom:19,attribution:'&copy; OpenStreetMap, SRTM | OpenTopoMap'}):{maxZoom:19,attribution:'&copy; Esri'};
   const url=primary?(gen?'https://tile.openstreetmap.org/{z}/{x}/{y}.png':'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png'):ESRI+(gen?'World_Street_Map':'World_Topo_Map')+'/MapServer/tile/{z}/{y}/{x}';
-  const l=!primary&&esriTok?esriStatic(gen?'streets':'outdoor',{maxZoom:19,attribution:ESRI_ATT+' | Esri وموفّرو البيانات'}):L.tileLayer(url,opts);
+  // «عامة»: من Esri بالمفتاح المرخّص إذا موجود، وسيرفر OpenStreetMap التطوعي بس احتياط قبل ما يوصل المفتاح
+  const l=(!primary||gen)&&esriTok?esriStatic(gen?'streets':'outdoor',{maxZoom:19,attribution:ESRI_ATT+' | Esri وموفّرو البيانات'}):L.tileLayer(url,opts);
   l.rafiqProvider=provider;
   return RafiqMapRuntime.watchRaster(l,{
     active:()=>map.hasLayer(l)&&rasterShown(kind),
@@ -183,7 +184,7 @@ function esriLicensed(tok){
   swap(sat,[esriTiles('World_Imagery',{maxZoom:19,attribution:ESRI_ATT+' | Esri, Vantor, Earthstar Geographics'}),esriStatic('imagery/labels',{maxZoom:19})]);
   swap(ter,[esriStatic('outdoor',{maxZoom:19,attribution:ESRI_ATT+' | Esri وموفّرو البيانات'})]);
   swap(sea,[esriTiles('Ocean/World_Ocean_Base',{maxNativeZoom:13,maxZoom:18,attribution:ESRI_ATT+' | Esri, GEBCO · للاسترشاد فقط'}),esriStatic('oceans/labels',{maxZoom:18}),...(sm?[sm]:[])]);
-  if(generic.rafiqProvider==='esri')replaceRaster('gen','esri');if(topo.rafiqProvider==='esri')replaceRaster('topo','esri');
+  replaceRaster('gen',generic.rafiqProvider);if(topo.rafiqProvider==='esri')replaceRaster('topo','esri');
 }
 try{esriLicensed(LS.get('rafiq.esriK',''))}catch(e){}
 setTimeout(()=>{RafiqConfig.workerFetch('/esri',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.key){LS.set('rafiq.esriK',j.key);esriLicensed(j.key)}}).catch(()=>{})},800);
