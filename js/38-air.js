@@ -7,7 +7,20 @@ const AIR={ap:null,apP:null,ac:[],acAt:0,acErr:'',acBusy:false,show:false,layer:
 const NM=1852,FT=.3048;
 const gps=()=>typeof myAcc==='number'&&typeof rfFixStamp==='number'&&Number.isFinite(myAcc)&&Number.isFinite(rfFixStamp)&&RafiqProviders.freshFix(myPos,myAcc,rfFixStamp);
 const spot=()=>gps()?myPos:(()=>{const c=map.getCenter();return[c.lat,c.lng]})();
-async function airports(){if(AIR.ap)return AIR.ap;if(!AIR.apP)AIR.apP=fetch('data/airports-arab.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>AIR.ap=(j.a||[]).map(a=>({n:a[0],ar:a[1],iata:a[2],icao:a[3],ll:[a[4],a[5]],sz:a[6],cc:a[7],sch:a[8],city:a[9]}))).catch(e=>{AIR.apP=null;throw e});return AIR.apP}
+async function airports(){
+  if(AIR.ap)return AIR.ap;
+  if(!AIR.apP){
+    AIR.apError=false;
+    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),10000);
+    AIR.apP=Promise.resolve().then(()=>fetch('data/airports-arab.json',{signal:controller.signal})).then(r=>{if(!r.ok)throw new Error('airports');return r.json()}).then(j=>{if(!Array.isArray(j?.a))throw new Error('airports');return AIR.ap=j.a.map(a=>({n:a[0],ar:a[1],iata:a[2],icao:a[3],ll:[a[4],a[5]],sz:a[6],cc:a[7],sch:a[8],city:a[9]}))}).catch(e=>{AIR.apError=true;throw e}).finally(()=>{clearTimeout(timer);AIR.apP=null});
+  }
+  return AIR.apP;
+}
+function airportStatus(){
+  if(AIR.apError)return `<p class="fine" role="status">${navigator.onLine===false?'لا يوجد اتصال بالإنترنت.':'تعذّر تحميل المطارات.'}</p><button type="button" class="btn sm" id="airRetryAp">أعد المحاولة</button>`;
+  if(!AIR.ap)return '<p class="fine" role="status">جاري تحميل المطارات…</p>';
+  return AIR.ap.length?'':'<p class="fine" role="status">لا توجد بيانات مطارات متاحة.</p>';
+}
 const apName=a=>a.ar||a.n;
 const SZ={3:'مطار دولي كبير',2:'مطار متوسط',1:'مطار صغير'};
 function nearest(ll,n){
@@ -171,7 +184,7 @@ html(){const ll=spot(),here=gps()?'من موقعك':'من وسط الخريطة'
    :AIR.ac.length?AIR.ac.slice(0,8).map(a=>`<div class="ex airrow" role="button" tabindex="0" data-pl="${esc(a.id)}"><span><b>${esc(a.cs||a.reg||'طائرة')}</b><small>${a.type?esc(a.type)+' · ':''}${a.gnd?'على الأرض':'ارتفاع '+Math.round(a.alt*FT).toLocaleString('en')+' م · '+Math.round(a.gs*1.852)+' كم/س'}</small></span><b class="num">${fmtD(a.d)}</b></div>`).join('')+`<p class="fine">آخر استلام ${clock(AIR.acAt)} · ${AIR.ac.length} طائرة · المصدر ${AIR.source}</p>`
    :'<p class="fine">ما فيه طائرات ظاهرة حولك الحين، أو التغطية ضعيفة هنا.</p>'}
   <h3>🛫 أقرب المطارات</h3>
-  ${!AIR.ap?'<p class="fine">جاري تحميل المطارات…</p>':ap.map((x,i)=>`<div class="ex"><span><b>${esc(apName(x.a))}${x.a.iata?' <small class="num">'+esc(x.a.iata)+'</small>':''}</b><small>${SZ[x.a.sz]||''}${x.a.city?' · '+esc(x.a.city):''}${x.a.sch?' · رحلات منتظمة':''}</small></span><span class="airgo"><b class="num">${fmtD(x.d)}</b><button type="button" class="btn sm" data-ap="${AIR.ap.indexOf(x.a)}">توجّه</button></span></div>`).join('')}
+  ${!AIR.ap?.length?airportStatus():ap.map((x,i)=>`<div class="ex"><span><b>${esc(apName(x.a))}${x.a.iata?' <small class="num">'+esc(x.a.iata)+'</small>':''}</b><small>${SZ[x.a.sz]||''}${x.a.city?' · '+esc(x.a.city):''}${x.a.sch?' · رحلات منتظمة':''}</small></span><span class="airgo"><b class="num">${fmtD(x.d)}</b><button type="button" class="btn sm" data-ap="${AIR.ap.indexOf(x.a)}">توجّه</button></span></div>`).join('')}
   <h3>🛸 الدرون</h3>
   ${near?`<div class="seast ${close?'bad':''}">${close?`⛔ ${gps()?"أنت":"وسط الخريطة"} قريب من ${esc(apName(near.a))} (${fmtD(near.d)}). الطيران قرب المطارات خطر ويحتاج تصريح خاص.`:`أقرب مطار يبعد ${fmtD(near.d)}.`}</div>`:''}
   <p class="sub">حسب الهيئة العامة للطيران المدني: سجّل الدرون واطلع تصريح التشغيل من منصتها قبل ما تطيّر. الهواة يطيّرون في نوادي الطيران المرخصة، والطيران فوق البيوت والأحياء ممنوع بدون تصريح.</p>
@@ -192,7 +205,9 @@ bind(){const $=id=>document.getElementById(id);
   if($('airRetryWx'))$('airRetryWx').onclick=()=>{AIR.wxKey='';loadWx();render()};
   $('airShow').onclick=()=>{const on=!AIR.show||AIR.intro;AIR.intro=false;setShow(on);LS.set('rafiq.airOn',on?'1':'0');if(AIR.show&&!map.getBounds().contains(spot()))map.setView(spot(),9);render()};
   document.querySelectorAll('.airv [data-ap]').forEach(b=>b.onclick=()=>{const a=AIR.ap?.[+b.dataset.ap];if(!a)return;const nm=apName(a);gps()?routeTo(myPos,a.ll,nm):bsTarget(a.ll,nm,'pt')});
-  if(!AIR.ap)airports().then(()=>{if(view==='air')render()}).catch(()=>toast('ما قدرت أحمّل المطارات'));
+  const requestAp=()=>airports().then(()=>{if(view==='air')render()}).catch(()=>{if(view==='air')render()});
+  if($('airRetryAp'))$('airRetryAp').onclick=()=>{requestAp();render()};
+  if(!AIR.ap&&!AIR.apP&&!AIR.apError)requestAp();
   document.querySelectorAll('.airv [data-pl]').forEach(b=>{
     b.onclick=()=>openPlane(b.dataset.pl);
     b.onkeydown=e=>{if(e.key!=='Enter'&&e.key!==' ')return;e.preventDefault();if(!e.repeat)b.click()};
