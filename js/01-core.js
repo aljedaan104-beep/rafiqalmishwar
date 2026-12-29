@@ -177,7 +177,10 @@ const sea=L.layerGroup([L.tileLayer(ESRI+'Ocean/World_Ocean_Base/MapServer/tile/
 // خرائط Esri المرخّصة: المفتاح ESRI_KEY في الخادم (مقيّد على نطاق الموقع وعلى خرائط الأساس فقط).
 // قبل ما يوصل المفتاح تبقى الطبقات القديمة. الشرط: نكتب «Powered by Esri» ومصادر البيانات تحت الخريطة
 function esriTiles(path,o){return L.tileLayer(ESRI_I+path+'/MapServer/tile/{z}/{y}/{x}?token='+encodeURIComponent(esriTok),o)}
-function esriStatic(style,o){return L.tileLayer(ESRI_S+style+'/static/tile/{z}/{y}/{x}?token='+encodeURIComponent(esriTok),Object.assign({tileSize:512,zoomOffset:-1},o))}
+// أسماء الشوارع والأماكن بالعربي (language=ar). إذا رفضت الخدمة الطلب نرجع للأسماء الافتراضية بدون ما تختفي الخريطة
+function esriStatic(style,o){const base=ESRI_S+style+'/static/tile/{z}/{y}/{x}?token='+encodeURIComponent(esriTok),
+  l=L.tileLayer(base+'&language=ar',Object.assign({tileSize:512,zoomOffset:-1},o));let bad=0,good=0;
+  l.on('tileload',()=>{good++});l.on('tileerror',()=>{if(++bad>=3&&!good&&l._url.includes('language=')){l.setUrl(base)}});return l}
 function esriLicensed(tok){
   tok=String(tok||'').trim();if(!tok||tok===esriTok||!/^[A-Za-z0-9._-]{20,2000}$/.test(tok))return;esriTok=tok;
   const swap=(g,ls)=>{g.clearLayers();ls.forEach(l=>g.addLayer(l))},sm=sea.getLayers().find(l=>/openseamap/.test(l._url||''));
