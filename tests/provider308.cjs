@@ -1,0 +1,12 @@
+const assert=require('node:assert/strict');
+const {preferredBase}=require('../js/00-map-runtime.js');
+const bases=['vec','gen','sat','topo','ter','sea','goo','hud'];
+for(const base of bases) assert.equal(preferredBase(base,bases),base);
+for(const invalid of ['',null,undefined,'unknown','constructor','__proto__',42]) assert.equal(preferredBase(invalid,bases),'vec');
+assert.equal(preferredBase('',bases,'gen'),'gen');assert.equal(preferredBase('sea',bases,'gen'),'sea');assert.equal(preferredBase('nope',bases,'gen'),'gen');
+const core=require('node:fs').readFileSync(__dirname+'/../js/01-core.js','utf8');
+assert.doesNotMatch(core,/rafiq\.d[2345]/);
+assert.match(core,/function showBase\(b\)\{\s*startupGooglePending=false/);
+assert.match(core,/preferredBase\(LS\.get\('rafiq\.base',''\),\[\.\.\.Object\.keys\(bases\),'hud'\],'gen'\)/);
+assert.match(core,/if\(startupGooglePending\)\{startupGooglePending=false/);
+console.log('provider308: 22 assertions PASS');

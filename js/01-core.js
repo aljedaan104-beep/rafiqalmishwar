@@ -216,7 +216,9 @@ function activateBase(b){
   for(const k in bases){const other=bases[k]();if(k!==b&&map.hasLayer(other))map.removeLayer(other)}
   publishBase(b)
 }
+let startupGooglePending=false;
 function showBase(b){
+  startupGooglePending=false;
   if(!bases[b])return;
   if(b==='vec'&&vector.active())return;
   // Add a working raster base before a risky renderer is removed or started.
@@ -226,7 +228,7 @@ function showBase(b){
 }
 $('mapRetry').onclick=()=>{const kind=mapStatusKind;if(kind!=='gen'&&kind!=='topo')return;const old=bases[kind]();replaceRaster(kind,old.rafiqProvider)};
 const BASE_MAXZ={vec:20,topo:17,ter:15,gen:19,sat:19,sea:18,goo:21,hud:20};
-async function useHudhud(key){if(!RafiqConfig.manualMapKeys)return toast('هدهد غير متاح في بيئة المعاينة');toast('جاري تحميل خريطة هدهد…');
+async function useHudhud(key){startupGooglePending=false;if(!RafiqConfig.manualMapKeys)return toast('هدهد غير متاح في بيئة المعاينة');toast('جاري تحميل خريطة هدهد…');
   const url=`https://b.hudhud.sa/v1/maps/styles?variant=${typeof themeNight==='function'&&themeNight()?'dark':'light'}&lang=ar&api_key=${encodeURIComponent(key)}`;
   try{const r=await fetch(url);if(!r.ok)throw new Error(r.status===401||r.status===403?'key':'net');
     await glLibs();
@@ -238,7 +240,7 @@ $('hudKey').value=hudKey;
 $('tHud').onclick=()=>{if(!RafiqConfig.manualMapKeys)return toast('هدهد غير متاح في بيئة المعاينة');if(hudKey)useHudhud(hudKey);else{$('hudBox').hidden=false;$('hudKey').focus()}};
 $('bHud').onclick=()=>{const k=$('hudKey').value.trim();if(!k)return toast('الصق المفتاح أولاً');useHudhud(k)};
 for(const[k,id]of[['vec','tVec'],['gen','tGen'],['sat','tSat'],['topo','tTopo'],['ter','tTer'],['sea','tSea']])$(id).onclick=()=>{$('hudBox').hidden=true;showBase(k);if(k==='sea')toast('⚓ الخريطة البحرية للاسترشاد فقط: العمق تقريبي والشعاب الصغيرة ما تبان. مو بديل عن الخرائط الملاحية الرسمية',7000)};
-$('tGoo').onclick=async()=>{$('hudBox').hidden=true;if(!gKey){$('lay').hidden=true;gEmbed('m');return}if(await useGoogle(gType))showBase('goo');else{$('gooBox').hidden=true;$('lay').hidden=true;toast('تعذّر تشغيل قوقل كخريطة أساسية، فتحتها لك كنافذة');gEmbed('m')}};
+$('tGoo').onclick=async()=>{startupGooglePending=false;$('hudBox').hidden=true;if(!gKey){$('lay').hidden=true;gEmbed('m');return}if(await useGoogle(gType))showBase('goo');else{$('gooBox').hidden=true;$('lay').hidden=true;toast('تعذّر تشغيل قوقل كخريطة أساسية، فتحتها لك كنافذة');gEmbed('m')}};
 // عرض خرائط قوقل بدون مفتاح: نافذة قوقل الرسمية للتضمين على نفس المكان
 let gvT='m';
 function gEmbed(t){gvT=t||gvT;const c=map.getCenter(),z=Math.min(21,Math.max(3,Math.round(map.getZoom())));
@@ -246,8 +248,8 @@ function gEmbed(t){gvT=t||gvT;const c=map.getCenter(),z=Math.min(21,Math.max(3,M
   $('gView').hidden=false;document.body.classList.add('gmode');$('gView').querySelectorAll('[data-gv]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.gv===gvT))}
 $('gBack').onclick=()=>{$('gView').hidden=true;document.body.classList.remove('gmode');$('gFrame').src='about:blank'};
 $('gView').querySelectorAll('[data-gv]').forEach(b=>b.onclick=()=>gEmbed(b.dataset.gv));
-$('bGoo').onclick=async()=>{if(!RafiqConfig.manualMapKeys)return toast('مفاتيح الخرائط غير متاحة في بيئة المعاينة');const k=$('gooKey').value.trim();if(!k)return toast('الصق المفتاح أولاً');gKey=k;LS.set('rafiq.mapsKey',k);if(await useGoogle(gType))showBase('goo');else{gKey=GKEY;LS.set('rafiq.mapsKey','')}};
-$('gSeg').querySelectorAll('button').forEach(b=>b.onclick=async()=>{if(await useGoogle(b.dataset.gt))showBase('goo')});
+$('bGoo').onclick=async()=>{startupGooglePending=false;if(!RafiqConfig.manualMapKeys)return toast('مفاتيح الخرائط غير متاحة في بيئة المعاينة');const k=$('gooKey').value.trim();if(!k)return toast('الصق المفتاح أولاً');gKey=k;LS.set('rafiq.mapsKey',k);if(await useGoogle(gType))showBase('goo');else{gKey=GKEY;LS.set('rafiq.mapsKey','')}};
+$('gSeg').querySelectorAll('button').forEach(b=>b.onclick=async()=>{startupGooglePending=false;if(await useGoogle(b.dataset.gt))showBase('goo')});
 {
  const panel=$('lay'),toggle=$('fLay');
  const sync=()=>toggle.setAttribute('aria-expanded',String(!panel.hidden));
@@ -263,22 +265,27 @@ $('gSeg').querySelectorAll('button').forEach(b=>b.onclick=async()=>{if(await use
    if(!panel.hidden&&!panel.contains(e.target)&&!toggle.contains(e.target))panel.hidden=true;
  });
 }
-{if(!LS.get('rafiq.d2','')){LS.set('rafiq.d2','1');if(LS.get('rafiq.base','topo')==='topo')LS.set('rafiq.base','vec')}if(!LS.get('rafiq.d3','')){LS.set('rafiq.d3','1');if(LS.get('rafiq.base','vec')==='vec'&&gKey)LS.set('rafiq.base','goo')}const b=LS.get('rafiq.base','vec');if(b==='hud'&&hudKey)useHudhud(hudKey);else if(b==='goo'){showBase('vec');if(gKey)useGoogle(gType).then(ok=>ok&&showBase('goo'))}else showBase(bases[b]?b:'topo')}
-// TomTom بالعربي: نتأكد مرة إن الخادم يعطي الصور. إذا اشتغل وما فيه مفتاح قوقل، ننقل «الحديثة» مرة وحدة لـ«عامة» (أشمل)، وبعدها اختياره يتحترم
+// Keep the saved preference independent of provider discovery.
+// المستخدم الجديد يبدأ على «عامة» (TomTom بالعربي، وإذا ما ردّ Esri)، واللي اختار خريطة قبل يبقى عليها
+const startupBase=RafiqMapRuntime.preferredBase(LS.get('rafiq.base',''),[...Object.keys(bases),'hud'],'gen');
+startupGooglePending=startupBase==='goo';
+if(startupBase==='hud'&&hudKey)useHudhud(hudKey);
+else if(startupBase==='goo'){
+  showBase('vec');startupGooglePending=true;
+  if(gKey){startupGooglePending=false;useGoogle(gType).then(ok=>ok&&showBase('goo'))}
+}else showBase(startupBase==='hud'?'vec':startupBase);
+// TomTom availability probe; never changes the selected base.
 setTimeout(()=>{if(!RafiqConfig.workerUrl)return;RafiqConfig.workerFetch('/tt?z=5&x=20&y=13',{cache:'no-store'}).then(r=>{
   if(!r.ok){LS.set('rafiq.ttbad',String(Date.now()));if(generic.rafiqTT)replaceRaster('gen','esri');return}
   // الخادم صار يعطي الصور (مثلاً انحدّث بعد ما فشل): نلغي الإيقاف ونرجّع «عامة» لـ TomTom على طول
   if(LS.get('rafiq.ttbad','')){LS.set('rafiq.ttbad','');if(!generic.rafiqTT)replaceRaster('gen','primary')}
-  if(!LS.get('rafiq.d5','')&&!gKey){LS.set('rafiq.d5','1');if(activeBase==='vec'&&LS.get('rafiq.base','vec')==='vec')showBase('gen')}
 }).catch(()=>{})},1000);
-// قوقل هي الخريطة الأساسية إذا مفتاحها موجود: مرة وحدة ننقل اللي على «الحديثة» أو «العامة» لخريطة قوقل بالعربي، وبعدها اختياره يتحترم
+// Discover credentials without automatically selecting Google.
 setTimeout(()=>{RafiqConfig.workerFetch('/gtiles',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(!j)return;
   const k=typeof j.key==='string'&&/^AIza[0-9A-Za-z_-]{30,60}$/.test(j.key.trim())?j.key.trim():'';
   if(!k){if(LS.get('rafiq.gk','')){LS.set('rafiq.gk','');if(gKey&&!GKEY)gKey=''}return}
   const changed=k!==gKey;LS.set('rafiq.gk',k);if(changed)gKey=k;
-  if(!LS.get('rafiq.d4','')){LS.set('rafiq.d4','1');const b=LS.get('rafiq.base','vec');
-    if(b==='vec'||b==='gen'){useGoogle('roadmap').then(ok=>{if(ok)showBase('goo')})}}
-  else if(changed&&LS.get('rafiq.base','')==='goo'&&!map.hasLayer(gLayer)){useGoogle(gType).then(ok=>{if(ok)showBase('goo')})}
+  if(startupGooglePending){startupGooglePending=false;useGoogle(gType).then(ok=>{if(ok)showBase('goo')})}
 }).catch(()=>{})},900);
 
 

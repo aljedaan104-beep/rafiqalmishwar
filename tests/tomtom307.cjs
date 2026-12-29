@@ -34,7 +34,7 @@ assert.match(cfg,/\\\/tt\\\?\[\^#\]\*/);
 assert.match(core,/RafiqConfig\.workerUrl\+'\/tt\?z=\{z\}&x=\{x\}&y=\{y\}'/);
 assert.match(core,/crossOrigin:'anonymous'/);
 assert.match(core,/if\(tt\)LS\.set\('rafiq\.ttbad'/);
-assert.match(core,/rafiq\.d5/);
+assert.doesNotMatch(core,/rafiq\.d5/);
 assert.ok(core.includes("if(LS.get('rafiq.ttbad','')){LS.set('rafiq.ttbad','');if(!generic.rafiqTT)replaceRaster('gen','primary')}"));
 console.log('tomtom307: 28 assertions PASS');
 })().catch(e=>{console.error(e);process.exitCode=1});

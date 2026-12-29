@@ -72,6 +72,11 @@
     layer.on('remove',()=>{stop();count=0;errors=0;late=false;failed=false});
     return layer;
   }
-  return Object.freeze({guardGL,vectorController,watchRaster});
+  // Provider availability must not rewrite an existing user preference.
+  // The default only applies to someone who never chose a map.
+  function preferredBase(saved,available,fallback='vec'){
+    return typeof saved==='string'&&available.includes(saved)?saved:fallback;
+  }
+  return Object.freeze({guardGL,vectorController,watchRaster,preferredBase});
 });
 
