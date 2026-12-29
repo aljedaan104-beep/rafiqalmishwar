@@ -219,6 +219,12 @@ let OVERPASS=['https://overpass-api.de/api/interpreter','https://overpass.openst
 // الخرائط اللي فيها أسماء أصلاً (حديثة، عامة، قوقل، هدهد) ما نكرر عليها أسماء الجبال والأودية
 const NAMED_BASES=['vec','gen','goo','hud'];
 let rfNamesDeferred=false;
+const rfNamesPending=new Map();
+function rfNamesQuery(q){
+  if(rfNamesPending.has(q))return rfNamesPending.get(q);
+  const p=Promise.resolve().then(()=>overpass(q)).finally(()=>rfNamesPending.delete(q));
+  rfNamesPending.set(q,p);return p;
+}
 function rfNamesResume(){
  if(!document.hidden&&rfNamesDeferred){
   rfNamesDeferred=false;
@@ -240,7 +246,7 @@ async function loadNames(){
   if(box===lastBox)return;const my=namesTok;$('nmInfo').textContent='جاري تحميل الأسماء…';
   const q=`[out:json][timeout:25];(node["natural"~"^(peak|hill|volcano|saddle|valley|ridge|cliff|rock|stone|sand|dune|plateau|spring)$"]["name"](${box});way["waterway"~"^(wadi|stream|river)$"]["name"](${box});way["natural"~"^(valley|ridge|cliff|sand|dune)$"]["name"](${box});node["place"~"^(locality|hamlet|village|isolated_dwelling)$"]["name"](${box}););out geom 500;`;
   let els=null;
-  els=await overpass(q);
+  try{els=await rfNamesQuery(q)}catch(_){els=null}
   if(my!==namesTok||!namesOn)return;if(document.hidden){rfNamesDeferred=true;return}
   if(!els){$('nmInfo').textContent='تعذّر تحميل الأسماء الحين، حرّك الخريطة وبحاول مرة ثانية.';return}
   lastBox=box;namesLayer.clearLayers();namesIdx=[];const seen=new Set();let n=0;
