@@ -67,7 +67,10 @@ async function verifyAreas(){
   }catch(_){}
   finally{off.mutating=false;if(view==='offline')render()}
 }
+// الحفظ بدون نت موقوف مؤقتاً: شروط Esri تمنع تنزيل خرائطها، ونرجّعه إذا لقينا مصدر مرخّص (تذكير 5 يناير 2027). المحفوظ قبل يبقى
+const OFF_PAUSED=true;
 async function offSave(p,existing=null){
+  if(OFF_PAUSED){toast('حفظ الخرائط بدون نت متوقف مؤقتاً',4000);return}
   if(offLocked()||!p||!p.keys)return;if(!('caches' in window))return toast('متصفحك ما يدعم حفظ الخرائط');
   const urls=tileUrls(p.keys,p.layer);if(!urls||!urls.length)return toast('المنطقة كبيرة، صغّرها وجرّب مرة ثانية');
   Object.assign(off,{busy:true,done:0,total:urls.length,fail:0,saved:0,abort:new AbortController()});render();

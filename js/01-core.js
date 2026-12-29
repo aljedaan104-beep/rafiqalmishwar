@@ -49,6 +49,9 @@ const map=L.map('map',{zoomControl:false}).setView([24.7136,46.6753],11);
 map.attributionControl.setPrefix(false);map.attributionControl.setPosition('bottomleft');
 if(wide())L.control.zoom({position:'bottomleft'}).addTo(map);
 const ESRI='https://server.arcgisonline.com/ArcGIS/rest/services/';
+const ESRI_I='https://ibasemaps-api.arcgis.com/arcgis/rest/services/',ESRI_S='https://static-map-tiles-api.arcgis.com/arcgis/rest/services/static-basemap-tiles-service/v1/arcgis/',
+  ESRI_ATT='Powered by <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a>';
+let esriTok='';
 const sat=L.layerGroup([L.tileLayer(ESRI+'World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'&copy; Esri'}),L.tileLayer(ESRI+'Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{maxZoom:19})]);
 // Only mark a map ready after an actual viewport tile has loaded.
 let activeBase='',mapStatusState='',mapStatusKind='';
@@ -65,7 +68,7 @@ function makeRaster(kind,provider){
   const primary=provider==='primary',gen=kind==='gen';
   const opts=primary?(gen?{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}:{subdomains:'abc',maxNativeZoom:17,maxZoom:19,attribution:'&copy; OpenStreetMap, SRTM | OpenTopoMap'}):{maxZoom:19,attribution:'&copy; Esri'};
   const url=primary?(gen?'https://tile.openstreetmap.org/{z}/{x}/{y}.png':'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png'):ESRI+(gen?'World_Street_Map':'World_Topo_Map')+'/MapServer/tile/{z}/{y}/{x}';
-  const l=L.tileLayer(url,opts);
+  const l=!primary&&esriTok?esriStatic(gen?'streets':'outdoor',{maxZoom:19,attribution:ESRI_ATT+' | Esri وموفّرو البيانات'}):L.tileLayer(url,opts);
   l.rafiqProvider=provider;
   return RafiqMapRuntime.watchRaster(l,{
     active:()=>map.hasLayer(l)&&rasterShown(kind),
@@ -170,6 +173,20 @@ const vector=RafiqMapRuntime.vectorController({
 const sea=L.layerGroup([L.tileLayer(ESRI+'Ocean/World_Ocean_Base/MapServer/tile/{z}/{y}/{x}',{maxNativeZoom:13,maxZoom:18,attribution:'&copy; Esri, GEBCO · للاسترشاد فقط'}),
   L.tileLayer(ESRI+'Ocean/World_Ocean_Reference/MapServer/tile/{z}/{y}/{x}',{maxNativeZoom:13,maxZoom:18}),
   L.tileLayer('https://tiles.openseamap.org/seamark/{z}/{x}/{y}.png',{maxZoom:18,attribution:'&copy; <a href="https://www.openseamap.org" target="_blank" rel="noopener">OpenSeaMap</a> CC BY-SA'})]);
+// خرائط Esri المرخّصة: المفتاح ESRI_KEY في الخادم (مقيّد على نطاق الموقع وعلى خرائط الأساس فقط).
+// قبل ما يوصل المفتاح تبقى الطبقات القديمة. الشرط: نكتب «Powered by Esri» ومصادر البيانات تحت الخريطة
+function esriTiles(path,o){return L.tileLayer(ESRI_I+path+'/MapServer/tile/{z}/{y}/{x}?token='+encodeURIComponent(esriTok),o)}
+function esriStatic(style,o){return L.tileLayer(ESRI_S+style+'/static/tile/{z}/{y}/{x}?token='+encodeURIComponent(esriTok),Object.assign({tileSize:512,zoomOffset:-1},o))}
+function esriLicensed(tok){
+  tok=String(tok||'').trim();if(!tok||tok===esriTok||!/^[A-Za-z0-9._-]{20,2000}$/.test(tok))return;esriTok=tok;
+  const swap=(g,ls)=>{g.clearLayers();ls.forEach(l=>g.addLayer(l))},sm=sea.getLayers().find(l=>/openseamap/.test(l._url||''));
+  swap(sat,[esriTiles('World_Imagery',{maxZoom:19,attribution:ESRI_ATT+' | Esri, Vantor, Earthstar Geographics'}),esriStatic('imagery/labels',{maxZoom:19})]);
+  swap(ter,[esriStatic('outdoor',{maxZoom:19,attribution:ESRI_ATT+' | Esri وموفّرو البيانات'})]);
+  swap(sea,[esriTiles('Ocean/World_Ocean_Base',{maxNativeZoom:13,maxZoom:18,attribution:ESRI_ATT+' | Esri, GEBCO · للاسترشاد فقط'}),esriStatic('oceans/labels',{maxZoom:18}),...(sm?[sm]:[])]);
+  if(generic.rafiqProvider==='esri')replaceRaster('gen','esri');if(topo.rafiqProvider==='esri')replaceRaster('topo','esri');
+}
+try{esriLicensed(LS.get('rafiq.esriK',''))}catch(e){}
+setTimeout(()=>{RafiqConfig.workerFetch('/esri',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.key){LS.set('rafiq.esriK',j.key);esriLicensed(j.key)}}).catch(()=>{})},800);
 const bases={vec:()=>vec,gen:()=>generic,sat:()=>sat,topo:()=>topo,ter:()=>ter,sea:()=>sea,goo:()=>gLayer};
 let hudLayer=null,hudKey=RafiqConfig.manualMapKeys?LS.get('rafiq.hudhud',''):'';
 function setBase(b){for(const[k,id]of[['hud','tHud'],['gen','tGen'],['sat','tSat'],['topo','tTopo'],['ter','tTer'],['sea','tSea'],['goo','tGoo'],['vec','tVec']])$(id).setAttribute('aria-pressed',b===k);if(b!=='goo'){$('gSeg').hidden=true;$('gooBox').hidden=true;if(gLogo)gLogo.hidden=true;if(gAttr.last){map.attributionControl.removeAttribution(gAttr.last);gAttr.last=''}}}
