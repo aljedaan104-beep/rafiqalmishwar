@@ -11,9 +11,12 @@
     frame=0;if(!opened())return;
     const bounds=body.getBoundingClientRect(),anchor=b.getBoundingClientRect();
     const viewport=window.visualViewport;
-    const width=Math.min(innerWidth,viewport?.width||innerWidth);
-    const height=Math.min(innerHeight,viewport?.height||innerHeight,bounds.bottom||innerHeight);
-    const m=RafiqNav.menuLayout({width,height,anchor,contentHeight:card.scrollHeight});
+    const x=Math.max(0,viewport?.offsetLeft||0),y=Math.max(0,viewport?.offsetTop||0);
+    const width=Math.max(0,Math.min(innerWidth-x,viewport?.width||innerWidth));
+    const height=Math.max(0,Math.min(innerHeight-y,viewport?.height||innerHeight,(bounds.bottom||innerHeight)-y));
+    if(width<=16||height<=16)return;
+    const m=RafiqNav.menuLayout({width,height,anchor:{right:anchor.right-x,top:anchor.top-y,bottom:anchor.bottom-y},contentHeight:card.scrollHeight});
+    m.left+=x;m.top+=y;
     for(const [k,v] of Object.entries({'--hx':m.left,'--hy':m.top,'--hw':m.width,'--hh':m.maxHeight})){
       const next=Math.floor(v)+'px';if(body.style.getPropertyValue(k)!==next)body.style.setProperty(k,next)
     }
@@ -38,6 +41,7 @@
   addEventListener('keydown',e=>{if(e.key==='Escape'&&opened()){e.preventDefault();setOpen(false,true)}});
   addEventListener('resize',schedule);
   window.visualViewport?.addEventListener('resize',schedule);
+  window.visualViewport?.addEventListener('scroll',schedule);
   new MutationObserver(()=>{if(opened()&&(body.classList.contains('driving')||body.classList.contains('gmode')))setOpen(false);else schedule()}).observe(body,{attributes:true,attributeFilter:['class']});
   new MutationObserver(schedule).observe(b,{attributes:true,attributeFilter:['style']});
   if(typeof ResizeObserver==='function')new ResizeObserver(schedule).observe(cv);
