@@ -265,8 +265,10 @@ $('gSeg').querySelectorAll('button').forEach(b=>b.onclick=async()=>{if(await use
 }
 {if(!LS.get('rafiq.d2','')){LS.set('rafiq.d2','1');if(LS.get('rafiq.base','topo')==='topo')LS.set('rafiq.base','vec')}if(!LS.get('rafiq.d3','')){LS.set('rafiq.d3','1');if(LS.get('rafiq.base','vec')==='vec'&&gKey)LS.set('rafiq.base','goo')}const b=LS.get('rafiq.base','vec');if(b==='hud'&&hudKey)useHudhud(hudKey);else if(b==='goo'){showBase('vec');if(gKey)useGoogle(gType).then(ok=>ok&&showBase('goo'))}else showBase(bases[b]?b:'topo')}
 // TomTom بالعربي: نتأكد مرة إن الخادم يعطي الصور. إذا اشتغل وما فيه مفتاح قوقل، ننقل «الحديثة» مرة وحدة لـ«عامة» (أشمل)، وبعدها اختياره يتحترم
-setTimeout(()=>{if(!ttOK())return;RafiqConfig.workerFetch('/tt?z=5&x=20&y=13',{cache:'force-cache'}).then(r=>{
-  if(!r.ok){if(r.status===404||r.status===503){LS.set('rafiq.ttbad',String(Date.now()));if(generic.rafiqTT)replaceRaster('gen','esri')}return}
+setTimeout(()=>{if(!RafiqConfig.workerUrl)return;RafiqConfig.workerFetch('/tt?z=5&x=20&y=13',{cache:'no-store'}).then(r=>{
+  if(!r.ok){LS.set('rafiq.ttbad',String(Date.now()));if(generic.rafiqTT)replaceRaster('gen','esri');return}
+  // الخادم صار يعطي الصور (مثلاً انحدّث بعد ما فشل): نلغي الإيقاف ونرجّع «عامة» لـ TomTom على طول
+  if(LS.get('rafiq.ttbad','')){LS.set('rafiq.ttbad','');if(!generic.rafiqTT)replaceRaster('gen','primary')}
   if(!LS.get('rafiq.d5','')&&!gKey){LS.set('rafiq.d5','1');if(activeBase==='vec'&&LS.get('rafiq.base','vec')==='vec')showBase('gen')}
 }).catch(()=>{})},1000);
 // قوقل هي الخريطة الأساسية إذا مفتاحها موجود: مرة وحدة ننقل اللي على «الحديثة» أو «العامة» لخريطة قوقل بالعربي، وبعدها اختياره يتحترم
