@@ -11,7 +11,7 @@ function parseLL(raw){let s=String(raw||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥�
   const fix=(a,b)=>{if(!isFinite(a)||!isFinite(b))return null;if(Math.abs(a)>90&&Math.abs(b)<=90)[a,b]=[b,a];
     // مقلوبة داخل المملكة: خط الطول (34-56) قبل خط العرض (16-33)
     if(a>34&&a<56.5&&b>16&&b<33)[a,b]=[b,a];if(Math.abs(a)>90||Math.abs(b)>180)return null;return[+a.toFixed(6),+b.toFixed(6)]};
-  let m=s.match(/@(-?\d+\.\d+),\s*(-?\d+\.\d+)/)||s.match(/[?&](?:q|ll|query|destination|daddr|center)=(-?\d+\.\d+)(?:,|%2C)\s*(-?\d+\.\d+)/i)||s.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/);
+  let m=s.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/)||s.match(/[?&](?:q|ll|query|destination|daddr|center)=(-?\d+\.\d+)(?:,|%2C)\s*(-?\d+\.\d+)/i)||s.match(/@(-?\d+\.\d+),\s*(-?\d+\.\d+)/);
   if(m)return fix(+m[1],+m[2]);
   // درجات/دقائق/ثواني مع اتجاه
   const re=/(\d{1,3})\s*[°d\s]\s*(\d{1,2}(?:\.\d+)?)\s*['m]?\s*(?:(\d{1,2}(?:\.\d+)?)\s*(?:"|''|s)?)?\s*([NSEWشجقغ])?/gi,parts=[];let x;
@@ -45,9 +45,15 @@ async function campCheck(loud){const C=BS.camp;if(!C)return;C.busy=1;if(view==='
   if(loud||lv==='bad'||lv==='warn'){toast((lv==='ok'||lv==='note'?'✅ ':'⚠️ ')+msg,8000);if(lv==='bad'||lv==='warn')speak(msg)}}
 // يعيد الفحص كل 3 ساعات والتطبيق مفتوح
 setInterval(()=>{if(BS.camp&&!document.hidden&&(!BS.camp.chk||Date.now()-BS.camp.chk.at>3*3600e3))campCheck(false)},10*60e3);
-async function pasteLoc(txt){if(txt==null){try{txt=await navigator.clipboard.readText()}catch(e){txt=''}}const ll=parseLL(txt);
+// روابط قوقل ماب: الطويلة فيها الإحداثيات، والقصيرة (maps.app.goo.gl) يفكها الخادم
+const GLINK=/https?:\/\/(?:maps\.app\.goo\.gl|goo\.gl\/maps|g\.co\/kgs|(?:www\.|maps\.)?google\.[a-z.]{2,6}\/maps|maps\.google\.[a-z.]{2,6})[^\s<>"'،]*/i;
+async function linkLL(txt){const m=String(txt||'').match(GLINK);if(!m)return null;try{const r=await RafiqConfig.workerFetch('/link?u='+encodeURIComponent(m[0].slice(0,600)),{cache:'no-store'});if(!r.ok)return{err:r.status};const j=await r.json();
+  if(Array.isArray(j.ll)&&j.ll.length===2&&isFinite(+j.ll[0])&&isFinite(+j.ll[1])&&Math.abs(+j.ll[0])<=90&&Math.abs(+j.ll[1])<=180)return{ll:[+j.ll[0],+j.ll[1]],name:String(j.name||'').slice(0,80)};return{err:404}}catch(e){return{err:0}}}
+async function pasteLoc(txt){if(txt==null){try{txt=await navigator.clipboard.readText()}catch(e){txt=''}}let ll=parseLL(txt),nm='الموقع الملصوق';
+  if(ll)try{const pm=decodeURIComponent(String(txt).match(GLINK)?.[0]||'').match(/\/maps\/place\/([^/@?]+)/);const pn=pm&&pm[1].replace(/\+/g,' ').trim();if(pn&&!/^-?\d/.test(pn))nm=pn}catch(e){}
+  if(!ll&&GLINK.test(String(txt||''))){toast('🔗 أفتح الرابط…',4000);const r=await linkLL(txt);if(r&&r.ll){ll=r.ll;if(r.name)nm=r.name}else{toast(r&&r.err===429?'طلبات كثيرة، جرّب بعد دقيقة':r&&r.err===404?'الرابط ما فيه موقع واضح. افتحه في قوقل ماب، واضغط مطوّل على المكان وانسخ الإحداثيات':'ما قدرت أفتح الرابط الحين، تأكد من النت وجرّب مرة ثانية',6000);return}}
   if(!ll){BS.menu='paste';if(view!=='bsl')setView('bsl',true);else render();setTimeout(()=>{const f=$('bsPasteT');if(f){if(txt)f.value=txt;f.focus()}},200);if(txt)toast('ما لقيت إحداثيات واضحة في النص، الصقها هنا');return}
-  BS.menu='';bsTarget(ll,'الموقع الملصوق','paste');map.setView(ll,Math.max(map.getZoom(),14));toast('📋 '+llDDM(ll))}
+  BS.menu='';bsTarget(ll,nm,'paste');map.setView(ll,Math.max(map.getZoom(),14));toast('📋 '+llDDM(ll))}
 async function sendMyLoc(){const ll=await bsHere();if(!ll)return;use('send_loc');
   const t=`📍 موقعي الحين:\nhttps://maps.google.com/?q=${ll[0].toFixed(6)},${ll[1].toFixed(6)}\n${llDDM(ll)}${window.__alt!=null?'\nالارتفاع: '+Math.round(__alt)+' م':''}\n— رفيق المشوار`;
   await shareText('موقعي',t)}

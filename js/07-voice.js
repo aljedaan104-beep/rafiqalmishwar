@@ -131,6 +131,7 @@ $('fSearch').onsubmit=async e=>{e.preventDefault();const turn=++rafiqSearchTurn,
   const noai=!!f.dataset.noai;delete f.dataset.noai;
   RafiqProviders.cancel();window.RafiqUnifiedSearch?.cancel();if(!q)return;
   {const lk=q.match(/#(?:g|c)=[A-Za-z0-9_.-]+/);if(lk&&/rafiqalmishwar\.com|^#/.test(q)){$('q').value='';location.hash=lk[0];location.reload();return}}
+  if(GLINK.test(q)||(!/[\u0600-\u06FFa-z]{3}/i.test(q.replace(/https?:\S+/g,''))&&parseLL(q))){$('q').value='';$('q').blur();$('res').hidden=true;pasteLoc(q);return}
   qhAdd(q);if(!backup&&AI_URL&&!noai){aiAsk(q);return}
   if(!backup&&await smartAsk(q))return;if(turn!==rafiqSearchTurn)return;
   if(!backup&&!noai&&window.RafiqUnifiedSearch?.search(q))return;

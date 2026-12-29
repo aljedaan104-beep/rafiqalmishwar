@@ -8,7 +8,7 @@
 // الإصدار 6: حد يومي 60 سؤال لكل جوال (التطبيق نفسه يوقف عند 50)
 // الإصدار 7: GET /places يجيب المحلات القريبة من Google Places API (New) — مفتاحها Secret باسم GOOGLE_PLACES_KEY
 //   حد يومي عام (GP_DAY، الافتراضي 160 ≈ 5000 شهرياً = المجاني) وحد لكل جهاز 60 في اليوم. ما نخزّن نتائج قوقل (شروطهم)
-// الإصدار 8.3: /usage و /feedback ورمز المالك السري (OWNER_CODE). الإصدار 8.2: مسار /air للطائرات. الإصدار 8.1: مسار /status لشاشة «حالة الخدمات» (يذكر المهيأ فقط، بدون مفاتيح). الإصدار 8: نفس /places يستخدم TomTom Search إذا ما فيه مفتاح قوقل — مفتاحه Secret باسم TOMTOM_KEY (2,500 طلب مجاني يومياً، الحد هنا TT_DAY الافتراضي 2000)
+// الإصدار 8.4: GET /link يفك روابط قوقل ماب القصيرة (maps.app.goo.gl) ويرجع الإحداثيات. الإصدار 8.3: /usage و /feedback ورمز المالك السري (OWNER_CODE). الإصدار 8.2: مسار /air للطائرات. الإصدار 8.1: مسار /status لشاشة «حالة الخدمات» (يذكر المهيأ فقط، بدون مفاتيح). الإصدار 8: نفس /places يستخدم TomTom Search إذا ما فيه مفتاح قوقل — مفتاحه Secret باسم TOMTOM_KEY (2,500 طلب مجاني يومياً، الحد هنا TT_DAY الافتراضي 2000)
 
 const ALLOWED = ['https://rafiqalmishwar.com', 'https://www.rafiqalmishwar.com'];
 const MODEL = 'claude-haiku-5-5';
@@ -325,6 +325,68 @@ async function air(req, origin, ctx) {
   return res;
 }
 
+// ===== /link: يفك روابط قوقل ماب (القصيرة خصوصاً) ويرجع الإحداثيات =====
+// يتبع التحويلات بنفسه، وكل خطوة لازم تكون على نطاقات قوقل ماب فقط (ما يفتح أي موقع ثاني)
+const LINK_HOST = /^(?:maps\.app\.goo\.gl|goo\.gl|g\.co|consent\.google\.[a-z.]{2,6}|(?:www\.|maps\.)?google\.(?:com|com\.[a-z]{2}|[a-z]{2}|co\.[a-z]{2}))$/i;
+const linkHits = new Map();
+function linkOk(u) {
+  if (u.protocol !== 'https:' && u.protocol !== 'http:') return false;
+  if (!LINK_HOST.test(u.hostname) || u.port) return false;
+  if (u.hostname === 'goo.gl' && !u.pathname.startsWith('/maps')) return false;
+  if (u.hostname === 'g.co' && !u.pathname.startsWith('/kgs/')) return false;
+  if (/google\./i.test(u.hostname) && !/^consent\./i.test(u.hostname) && !(u.pathname.startsWith('/maps') || u.pathname === '/' || u.pathname === '')) return false;
+  return true;
+}
+function linkLL(raw) {
+  let s = String(raw || '');
+  for (let i = 0; i < 3; i++) { try { const d = decodeURIComponent(s); if (d === s) break; s = d; } catch (_) { break; } }
+  s = s.replace(/\+/g, ' ');
+  const ok = (a, b) => { a = +a; b = +b; return isFinite(a) && isFinite(b) && Math.abs(a) <= 90 && Math.abs(b) <= 180 && !(a === 0 && b === 0) ? [+a.toFixed(6), +b.toFixed(6)] : null; };
+  const pats = [/!3d(-?\d{1,2}\.\d+)!4d(-?\d{1,3}\.\d+)/, /[?&](?:q|ll|query|destination|daddr|center|sll)=\s*(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/i,
+    /\/maps\/(?:search|place|dir)\/(?:[^/]*\/)?\s*(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/i, /@(-?\d{1,2}\.\d+),(-?\d{1,3}\.\d+)/];
+  for (const re of pats) { const m = s.match(re); const ll = m && ok(m[1], m[2]); if (ll) return ll; }
+  return null;
+}
+function linkName(raw) {
+  try { const m = decodeURIComponent(String(raw)).match(/\/maps\/place\/([^/@?]+)/); if (m) { const n = m[1].replace(/\+/g, ' ').trim(); if (n && !/^-?\d/.test(n)) return n.slice(0, 80); } } catch (_) {}
+  return '';
+}
+async function link(req, origin, ctx) {
+  if (req.method !== 'GET') return json({ error: 'method' }, 405, origin);
+  const ip = req.headers.get('CF-Connecting-IP') || 'x', min = Math.floor(Date.now() / 60000), h = linkHits.get(ip);
+  if (h && h.m === min) { if (++h.n > 15) return json({ error: 'rate' }, 429, origin); } else linkHits.set(ip, { m: min, n: 1 });
+  if (linkHits.size > 5000) linkHits.clear();
+  const raw = (new URL(req.url).searchParams.get('u') || '').trim();
+  let u; try { u = new URL(raw); } catch (_) { return json({ error: 'bad' }, 400, origin); }
+  if (raw.length > 600 || !linkOk(u)) return json({ error: 'bad' }, 400, origin);
+  const key = new Request('https://link.cache/' + encodeURIComponent(u.href)), cache = caches.default;
+  const hit = await cache.match(key);
+  if (hit) return new Response(hit.body, { status: 200, headers: { ...cors(origin), 'content-type': 'application/json', 'Cache-Control': 'no-store' } });
+  let cur = u, ll = linkLL(cur.href), name = linkName(cur.href);
+  const UA = 'Mozilla/5.0 (compatible; RafiqAlmishwar/1.0; +https://rafiqalmishwar.com)';
+  for (let hop = 0; hop < 6 && !ll; hop++) {
+    let r; try { r = await fetch(cur.href, { redirect: 'manual', headers: { 'User-Agent': UA, 'Accept-Language': 'ar,en' } }); } catch (_) { break; }
+    const loc = r.headers.get('Location');
+    if (r.status >= 300 && r.status < 400 && loc) {
+      let nx; try { nx = new URL(loc, cur); } catch (_) { break; }
+      ll = linkLL(nx.href); name = name || linkName(nx.href);
+      if (ll || !linkOk(nx)) break;
+      cur = nx; continue;
+    }
+    if (r.ok && /google\./i.test(cur.hostname)) {
+      // آخر حل: الصفحة نفسها فيها رابط صورة الخريطة بالإحداثيات
+      const t = (await r.text()).slice(0, 600000);
+      const m = t.match(/center=(-?\d{1,2}\.\d+)(?:%2C|,)(-?\d{1,3}\.\d+)/) || t.match(/\[null,null,(-?\d{1,2}\.\d+),(-?\d{1,3}\.\d+)\]/);
+      if (m) { const a = +m[1], b = +m[2]; if (Math.abs(a) <= 90 && Math.abs(b) <= 180) ll = [+a.toFixed(6), +b.toFixed(6)]; }
+    }
+    break;
+  }
+  if (!ll) return json({ error: 'noll' }, 404, origin);
+  const body = JSON.stringify({ ll, name });
+  ctx.waitUntil(cache.put(key, new Response(body, { headers: { 'content-type': 'application/json', 'Cache-Control': 'max-age=86400' } })));
+  return new Response(body, { status: 200, headers: { ...cors(origin), 'content-type': 'application/json', 'Cache-Control': 'no-store' } });
+}
+
 export default {
   async fetch(req, env, ctx) {
     const origin = req.headers.get('Origin') || '';
@@ -349,6 +411,7 @@ export default {
     if (new URL(req.url).pathname === '/gis') return req.method === 'GET' ? gis(env, origin, ctx) : gisAdd(req, env, origin);
     if (new URL(req.url).pathname === '/places') return places(req, env, origin, ctx);
     if (new URL(req.url).pathname === '/air') return air(req, origin, ctx);
+    if (new URL(req.url).pathname === '/link') return link(req, origin, ctx);
     if (new URL(req.url).pathname === '/vapid') { try { return json({ key: (await vapid(env)).pub }, 200, origin); } catch { return json({ error: 'vapid' }, 500, origin); } }
     if (req.method !== 'POST') return json({ error: 'method' }, 405, origin);
 
