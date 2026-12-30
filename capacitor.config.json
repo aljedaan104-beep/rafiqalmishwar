@@ -1,0 +1,25 @@
+{
+  "appId": "com.fadaa4.rafiq",
+  "appName": "رفيق المشوار",
+  "webDir": "www",
+  "server": {
+    "hostname": "rafiqalmishwar.com",
+    "androidScheme": "https"
+  },
+  "android": {
+    "useLegacyBridge": true
+  },
+  "ios": {
+    "contentInset": "never"
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 1200,
+      "backgroundColor": "#FCF7F6",
+      "showSpinner": false
+    },
+    "LocalNotifications": {
+      "iconColor": "#D4A017"
+    }
+  }
+}
