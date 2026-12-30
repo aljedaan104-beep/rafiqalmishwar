@@ -310,7 +310,7 @@ body.playing #card,body.playing .fabs{opacity:0;pointer-events:none;transition:o
 </svg><img src="falcon-sticker.svg" alt="" draggable="false"></label>
     <input id="q" type="search" enterkeyhint="search" placeholder="ابحث أو اسأل رفيق…" aria-label="بحث" autocomplete="off">
     <button type="button" class="mic" id="bMic" aria-label="اسأل بصوتك" title="اسأل بصوتك"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3.5"/><path d="M8.5 21.5h7"/></svg></button>
-    <button type="button" class="ib rf-check" aria-label="التحقق من تحديث رفيق" aria-describedby="rfVersion" title="التحقق من تحديث رفيق"><span aria-hidden="true">↻</span><bdi id="rfVersion" dir="ltr">31.6</bdi></button><button type="button" id="rfStore" aria-label="متجر، بحث المنشآت" aria-haspopup="dialog" aria-controls="rfShop"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 10v11h18V10M2 8l2-5h16l2 5v1a2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0V8ZM2 8h20M9 21v-6h6v6"/></svg><span>متجر</span></button>
+    <button type="button" class="ib rf-check" aria-label="التحقق من تحديث رفيق" aria-describedby="rfVersion" title="التحقق من تحديث رفيق"><span aria-hidden="true">↻</span><bdi id="rfVersion" dir="ltr">31.7</bdi></button><button type="button" id="rfStore" aria-label="متجر، بحث المنشآت" aria-haspopup="dialog" aria-controls="rfShop"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 10v11h18V10M2 8l2-5h16l2 5v1a2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0V8ZM2 8h20M9 21v-6h6v6"/></svg><span>متجر</span></button>
     <button type="submit" aria-label="بحث"><svg class="i"><use href="#i-search"/></svg></button>
   </form>
   <dialog id="rfShop" aria-labelledby="rfShopTitle" dir="rtl">
@@ -400,14 +400,14 @@ body.gmode .ovbar,body.gmode .top,body.gmode .fabs,body.gmode #card{visibility:h
 <div class="lay glass" id="lay" hidden>
   <div class="map-actions">  <button type="button" class="btn" id="fFit" aria-label="اعرض الكل" title="اعرض الكل"><svg class="i"><use href="#i-fit"/></svg><span>اعرض الكل</span></button>
   <button type="button" class="btn" id="fDrive" aria-label="وضع القيادة" title="وضع القيادة: السرعة وكاميرات ساهر"><svg class="i" viewBox="0 0 24 24"><path d="M5 17h14v-4l-2-5H7l-2 5z"/><path d="M5 13h14"/><circle cx="8" cy="17" r="1.6"/><circle cx="16" cy="17" r="1.6"/></svg><span>القيادة</span></button>
-  <button type="button" class="btn" id="fSea" aria-label="أدوات البحر" title="أدوات البحر: مرساي، تنبيه المرساة، أماكن الصيد"><span aria-hidden="true" style="font-size:18px;line-height:1">⚓</span><span>البحر</span></button>
+  <button type="button" class="btn" id="fSea" hidden aria-label="أدوات البحر" title="أدوات البحر: مرساي، تنبيه المرساة، أماكن الصيد"><span aria-hidden="true" style="font-size:18px;line-height:1">⚓</span><span>البحر</span></button>
 </div>
   <h3>نوع الخريطة</h3>
   <div class="tiles">
     <button class="tile" id="tVec"><i class="sw-vec"></i>حديثة</button>
     <button class="tile" id="tTopo"><i class="sw-topo"></i>برّية</button>
     <button class="tile" id="tTer"><i class="sw-ter"></i>تضاريس</button>
-    <button class="tile" id="tSea"><i class="sw-sea"></i>بحرية</button>
+    <button class="tile" id="tSea" hidden><i class="sw-sea"></i>بحرية</button>
     <button class="tile" id="tSat"><i class="sw-sat"></i>فضائية</button>
     <button class="tile" id="tGen"><i class="sw-gen"></i>عامة</button>
     <button class="tile" id="tGoo"><i class="sw-goo"></i>قوقل</button>
@@ -592,7 +592,7 @@ details summary{cursor:pointer;color:var(--mut);font-weight:700;min-height:40px;
 <script defer src="js/min/00-pwa.js?v=10fac3c0"></script>
 <script defer src="js/min/00-runtime.js?v=113b3081"></script>
 <script defer src="js/min/00-services.js?v=d5232666"></script>
-<script defer src="js/min/01-core.js?v=072eb31b"></script>
+<script defer src="js/min/01-core.js?v=fd9ce8fc"></script>
 <script defer src="js/min/02-location.js?v=3e4f1e86"></script>
 <script defer src="js/min/03-fuel-route.js?v=8278224d"></script>
 <script defer src="js/min/04-weather.js?v=5cbdce0f"></script>
@@ -604,7 +604,7 @@ details summary{cursor:pointer;color:var(--mut);font-weight:700;min-height:40px;
 <script defer src="js/min/10-compass-places.js?v=5743dddd"></script>
 <script defer src="js/min/11-group.js?v=5edb8126"></script>
 <script defer src="js/min/12-walkie.js?v=d58b8842"></script>
-<script defer src="js/min/13-views.js?v=51c140ca"></script>
+<script defer src="js/min/13-views.js?v=2806c7b6"></script>
 <script defer src="js/min/14-offline-gpx.js?v=998b5919"></script>
 <script defer src="js/min/15-settings-prayer.js?v=9dc14bcb"></script>
 <script defer src="js/min/16-overlays.js?v=18912067"></script>
@@ -1680,8 +1680,8 @@ body.redm::after{content:"";position:fixed;left:0;right:0;top:0;bottom:calc(-1 *
 <script defer src="js/min/32-places-search.js?v=35337290"></script>
 <script defer src="js/min/33-suggestions.js?v=5164d511"></script>
 <script defer src="js/min/36-split.js?v=493973dd"></script>
-<script defer src="js/min/37-sea.js?v=ea2b54ce"></script>
-<script defer src="js/min/38-air.js?v=443dc833"></script>
+<!-- مجمّد: البحر (js/37-sea.js) -->
+<!-- مجمّد: الطائرات (js/38-air.js) — يكفي زر Flightradar24 في المزيد -->
 <style>@media(min-width:900px){body:not([data-view="home"]) #card .grab,body:not([data-view="home"]) #card .thead{cursor:move}#card.cdrag{transition:none!important;user-select:none;box-shadow:0 24px 60px rgba(8,12,30,.5)!important}}</style>
 <link rel="stylesheet" href="css/07-brand.css?v=1860267e">
 <style>#rfDock{display:none!important}

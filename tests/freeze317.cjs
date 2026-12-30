@@ -1,0 +1,10 @@
+const assert=require('node:assert/strict'),fs=require('node:fs');let n=0;const R=p=>fs.readFileSync(__dirname+'/../'+p,'utf8');
+const idx=R('index.html');
+assert.doesNotMatch(idx,/<script[^>]+37-sea\.js/,'sea not loaded');n++;
+assert.doesNotMatch(idx,/<script[^>]+38-air\.js/,'air not loaded');n++;
+assert.ok(fs.existsSync(__dirname+'/../js/37-sea.js')&&fs.existsSync(__dirname+'/../js/38-air.js'),'code kept');n++;
+assert.match(idx,/id="fSea" hidden/);n++;assert.match(idx,/id="tSea" hidden/);n++;
+const v=R('js/13-views.js');assert.match(v,/btn\('hFr24','plane','الطائرات حولك'/);n++;assert.match(v,/flightradar24\.com\/\$\{\(\+c\[0\]\)\.toFixed\(2\)\}/);n++;
+assert.doesNotMatch(v,/id="wxSea"/);n++;
+assert.match(R('js/01-core.js'),/if\(LS\.get\('rafiq\.base',''\)==='sea'\)LS\.set\('rafiq\.base','gen'\)/);n++;
+console.log('freeze317: '+n+' assertions PASS');

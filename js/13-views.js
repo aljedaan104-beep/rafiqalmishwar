@@ -246,6 +246,7 @@ home:{html(){
         ${btn('hSplit','check','حساب الطلعة','مين يحوّل لمين')}
         ${btn('hShare','share','شارك التطبيق')}
         ${btn('hFatwa','compass','فتاوى السفر','ابن باز وابن عثيمين')}
+        ${btn('hFr24','plane','الطائرات حولك','تفتح في Flightradar24')}
       </div>
     </section>
     ${shownTrack?`<button class="btn ghost" id="hHideTrack">${ico('x')}إخفاء المسار المعروض</button>`:''}
@@ -260,6 +261,7 @@ home:{html(){
   $('hMenuClose').onclick=()=>{if(window.hmOpen)hmOpen(false,true)};
   $('hShare').onclick=shareApp;
   $('hFatwa').onclick=()=>setView('fatwa',true);
+  $('hFr24').onclick=()=>{const c=(typeof myPos!=='undefined'&&myPos)||[map.getCenter().lat,map.getCenter().lng];window.open(`https://www.flightradar24.com/${(+c[0]).toFixed(2)},${(+c[1]).toFixed(2)}/9`,'_blank','noopener')};
   if($('hSplit'))$('hSplit').onclick=()=>{if(VIEWS.split)setView('split',true);else toast('حدّث التطبيق عشان تفتح حساب الطلعة')};
   $('hBack').onclick=()=>setView('back',true);
   $('hSaved').onclick=()=>{cleanOpen=false;setView('saved',true)};
@@ -308,7 +310,7 @@ wx:{html(){const[ll,where]=wxSpot(),P=ajCurrent(),T=WXT,w=WXC.peek(wxKey(ll)),ht
     <div class="wxplace"><span>📍 ${esc(wxSpot()[1].replace(/^(عند|في) /,''))}</span>${WXP?'<button class="btn sm" id="wxMe">◎ موقعي</button>':''}<button class="btn sm" id="wxOther">🗺️ مكان ثاني</button></div>
     <div class="seg sset" id="wxTabs">${tb.map(([k,n])=>`<button type="button" data-v="${k}" class="${T===k?'on':''}" aria-pressed="${T===k}">${n}</button>`).join('')}</div>
     ${T==='now'?`<div class="wxb" id="wxBox"${html?'':' hidden'}>${html}</div><div id="wxStatus" class="empty"${html?' hidden':''}>${WXX.failed===ajIdentity()?'تعذّر تحميل الطقس؛ جرّب التحديث ↻':'جاري تحميل الطقس…'}</div>
-      ${ajDust()}<div id="wxSea" class="wxsea" hidden></div>`
+      ${ajDust()}`
      :T==='wind'?ajWind():!P?`<div class="empty">${WXX.failed===ajIdentity()?'ما قدرت أجيب التوقعات، تأكد من النت واضغط ↻':'جاري تحميل التوقعات…'}</div>`
      :T==='days'?ajDays(P):ajRain(P)}
     <p class="src">المصدر: Open-Meteo (نماذج ECMWF و GFS و ICON) وجودة الهواء من Copernicus CAMS. توقعات وليست رصد مباشر.</p>
@@ -861,7 +863,7 @@ offline:{html(){const p=off.est||(!offLocked()?(off.est=offPlan('area')):null),m
     <div class="thead"><div class="ttl2">خرائط بدون إنترنت</div><button class="ib" id="ofClose" aria-label="إغلاق">${ico('x')}</button></div>
     ${OFF_PAUSED?`<p class="sub" role="status">⏸️ <b>حفظ الخرائط الجديدة متوقف مؤقتاً.</b> نرتّب ترخيص الخرائط، وبيرجع قريب إن شاء الله. الخرائط اللي حفظتها قبل باقية وتقدر تشوفها تحت.</p>`:`<p class="sub">احفظ الخريطة وأنت متصل، وتظهر لك في البر حتى لو انقطعت الشبكة. تأكد من اكتمال الحفظ وجرب الخريطة قبل مغادرة الشبكة. تحديد الموقع يعتمد على توفر GPS.</p>`}
     ${OFF_PAUSED&&!off.busy&&!off.mutating?'':off.mutating?`<p class="fine" role="status">جارٍ تحديث الخرائط المحفوظة…</p>`:off.busy?`<div class="ofp"><div class="ofbar"><i id="ofBar" style="width:${off.total?off.done/off.total*100:0}%"></i></div><small id="ofTxt">حُفظت ${off.saved||0} من ${off.total} · تعذّر ${off.fail}</small></div><button class="btn danger" id="ofStop">${ico('x')}وقّف الحفظ</button>`:`
-    <div class="galr"><span>نوع الخريطة</span><div class="seg">${['gen','topo','sat','sea'].map(k=>`<button data-ol="${k}" aria-pressed="${(off.layer||curBase())===k}">${L0[k]}</button>`).join('')}</div></div>
+    <div class="galr"><span>نوع الخريطة</span><div class="seg">${['gen','topo','sat'].map(k=>`<button data-ol="${k}" aria-pressed="${(off.layer||curBase())===k}">${L0[k]}</button>`).join('')}</div></div>
     ${p&&p.keys?`<button class="btn pri big" id="ofGo">${ico('save')}${p.kind==='route'?'احفظ الطريق':'احفظ المنطقة الظاهرة'}<small class="ofs">${p.keys.size*OFF_URL[p.layer].length} صورة · حوالي ${mb} ميجا · تفاصيل حتى تقريب ${p.z1}</small></button>`
       :`<div class="empty">${p&&p.kind==='route'?'الطريق طويل مرة، قسّمه لجزئين واحفظ كل جزء.':'المنطقة الظاهرة كبيرة، قرّب الخريطة على المكان اللي بتروحه وارجع هنا.'}</div>`}
     ${p&&p.kind==='route'?`<button class="btn ghost" id="ofArea">بدلها احفظ المنطقة الظاهرة</button>`:jRoute()||pts.length>1?`<button class="btn ghost" id="ofRoute">احفظ على طول طريق المشوار</button>`:''}

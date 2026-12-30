@@ -273,6 +273,8 @@ $('gSeg').querySelectorAll('button').forEach(b=>b.onclick=async()=>{startupGoogl
 }
 // Keep the saved preference independent of provider discovery.
 // المستخدم الجديد يبدأ على «عامة» (TomTom بالعربي، وإذا ما ردّ Esri)، واللي اختار خريطة قبل يبقى عليها
+// مجمّد (31.7): الخريطة البحرية مخفية، فمن كانت قاعدته «بحرية» يرجع لـ«عامة»
+if(LS.get('rafiq.base','')==='sea')LS.set('rafiq.base','gen');
 const startupBase=RafiqMapRuntime.preferredBase(LS.get('rafiq.base',''),[...Object.keys(bases),'hud'],'gen');
 startupGooglePending=startupBase==='goo';
 if(startupBase==='hud'&&hudKey)useHudhud(hudKey);
