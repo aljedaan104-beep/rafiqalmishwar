@@ -335,9 +335,9 @@ const RafiqAlong=(()=>{
  const P=RafiqProviders,limit=20000,band=1200;
  function parse(text){
   if(!text||/[#/:]/.test(text))return;
-  const q=P.placeWords(text),m=q.match(/^(?:اقرب )?(محطه بنزين|محطه وقود|محطه|مسجد|جامع|صراف الي|صراف|مطعم|مقهي|كوفي|صيدليه|بقاله|مخبز|مستشفي) (علي طريقي|بطريقي|في طريقي|علي دربي|بدربي|علي الطريق|علي مساري|قدامي|باتجاه وجهتي|ما يبعدني عن مساري)( قبل الاذان)?$/);
+  const q=P.placeWords(text),m=q.match(/^(?:اقرب )?(محطه بنزين|محطه وقود|محطه|مسجد|جامع|صراف الي|صراف|مطعم|مقهي|كوفي|صيدليه|بقاله|مخبز|مستشفي|مكتبه|قرطاسيه) (علي طريقي|بطريقي|في طريقي|علي دربي|بدربي|علي الطريق|علي مساري|قدامي|باتجاه وجهتي|ما يبعدني عن مساري)( قبل الاذان)?$/);
   if(!m)return;
-  if(m[1]==='جامع')m[1]='مسجد';
+  if(m[1]==='جامع')m[1]='مسجد';if(m[1]==='قرطاسيه')m[1]='مكتبه';
   if(m[3]&&m[1]!=='مسجد')return;
   return {q:'اقرب '+(m[1]==='محطه'?'محطه وقود':m[1]),prayer:!!m[3],nearLine:m[2].startsWith('ما ')}
  }
@@ -421,6 +421,9 @@ const RafiqAlong=(()=>{
   box.hidden=false;box.classList.remove('mzd');box.replaceChildren();
   const note=document.createElement('p');note.className='rf-backup-note';box.append(note);
   const line=route&&A.path(route.geo,typeof myPos!=='undefined'&&Array.isArray(myPos)?myPos:null);
+  // ما فيه طريق مخطط: نعرض الأقرب حولك بدل ما نوقف، ونوضح السبب
+  if(!route){if(req.prayer){note.textContent='خطّط طريقًا بالسيارة أولًا ثم أعد البحث على مسارك.';return}
+   input.value=req.q.replace(/^اقرب /,'أقرب ').replace(/ الي$/,' آلي').replace(/ه(?= |$)/g,'ة');form.dataset.noai='1';typeof toast==='function'&&toast('ما فيه طريق مخطط، هذي الأقرب حولك',3500);return legacy.call(this,e)}
   if(!line){note.textContent='خطّط طريقًا بالسيارة أولًا ثم أعد البحث على مسارك.';return}
   if(!line.gps&&typeof drv!=='undefined'&&drv.on){note.textContent='تعذّر تحديد تقدّمك على المسار. حدّث موقعك أو أعد حساب الطريق.';return}
   const driving=()=>typeof drv!=='undefined'&&drv.on;

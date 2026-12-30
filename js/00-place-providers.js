@@ -58,14 +58,15 @@
  // Normalize only short place requests. Keep names and extra constraints intact.
  function placeWords(q){
   if(typeof q!=='string'||q.length>160||/[#/:=]/.test(q))return '';
-  return key(q).replace(/^يا رفيق /,'').replace(/^(?:لو سمحت|تكفي|الله يعافيك) /,'')
+  return key(q).replace(/^يا رفيق /,'').replace(/^(?:يا )?(?:العزيز|الغالي|حبيبي|الطيب) /,'').replace(/^(?:لو سمحت|تكفي|الله يعافيك) /,'')
+   .replace(/^(?:وصلني|ودني|وديني|خذني|وجهني|روحني) (?:الي |ل )?/,'').replace(/^ل(?=اقرب )/,'')
    .replace(/ (?:لو سمحت|تكفي|الله يعافيك)$/,'')
    .replace(/^(?:وين فيه|وين في|وين القي|وين احصل|وين الاقي|وين|ابي|ابغي|ابغا|ودي|دلني علي|ابحث عن|دور لي علي|دور لي|دورلي|شف لي|شوف لي|طلع لي) /,'')
    .replace(/^اقرب لي /,'اقرب ');
  }
  function nearby(q){
-  const m=placeWords(q).match(/^(اقرب )?(مسجد|جامع|صراف الي|صراف|صيدليه|كوفي|مقهي|محطه بنزين|محطه وقود|محطه|بقاله|مطعم|مخبز|مستشفي|فندق)( حولي| حولنا| قريب مني| قريبه مني| قريب من موقعي| قريبه من موقعي| جنبي| بجنبي| عندي| من موقعي| قريب| قريبه)?$/);
-  if(m&&(m[1]||m[3]))return ({صراف:'صراف الي',كوفي:'مقهي',جامع:'مسجد',محطه:'محطه وقود','محطه بنزين':'محطه وقود'})[m[2]]||m[2]
+  const m=placeWords(q).match(/^(اقرب )?(مسجد|جامع|صراف الي|صراف|صيدليه|كوفي|مقهي|محطه بنزين|محطه وقود|محطه|بقاله|مطعم|مخبز|مستشفي|فندق|مكتبه|قرطاسيه)( حولي| حولنا| قريب مني| قريبه مني| قريب من موقعي| قريبه من موقعي| جنبي| بجنبي| عندي| من موقعي| قريب| قريبه)?$/);
+  if(m&&(m[1]||m[3]))return ({صراف:'صراف الي',كوفي:'مقهي',جامع:'مسجد',محطه:'محطه وقود','محطه بنزين':'محطه وقود',قرطاسيه:'مكتبه'})[m[2]]||m[2]
  }
  function branchTiles(c,q,origin=c){
   if(nearby(q))return tiles(origin);
@@ -152,6 +153,8 @@
      const name=key(row.n);
      const rule=categoryNames[category];
      if(rule&&!rule.test(name))continue;
+     // Overture يجمع الكتب مع الألعاب والفيديو، فنشيل محلات الكمبيوتر والألعاب من «مكتبة»
+     if(category==='مكتبه'&&/(?:^| )(?:كمبيوتر|الكمبيوتر|computer|computers|العاب|game|games|gaming|video|فيديو|music|موسيقي|playstation|بلايستيشن|سيديهات|cd|dvd)(?: |$)/.test(name))continue;
      if(category==='مستشفي'&&/(?:^| )(?:عياده|عيادات|مجمع|clinic|clinics|pharmacy|صيدليه|مختبر|مواقف|بوابه|parking|gate)(?: |$)/.test(name))continue;
      hits.push({...row,name,d:category==='صراف الي'?'صراف آلي':row.d,score:5,meters:distance(center,row),partial:false,fuzzy:false,branchLabel:rule?'تطابق الاسم والنشاط':'مطابقة النشاط'});
      continue
