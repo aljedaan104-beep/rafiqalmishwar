@@ -1,12 +1,17 @@
 // رفيق المشوار: الطبقات فوق الخريطة وطبقة الربيع
 // ================= طبقات فوق الخريطة: مطر، سحب، زحمة، تضاريس، رمال =================
 const OV=Object.assign({quake:false,volc:false,qp:'week',qm:'2.5',ndvi:false,rain:false,cloud:false,traffic:false,relief:false,sand:false,cams:false,chk:false,h:0},LSj('rafiq.ovl',{}));
-if(!TT_KEY)OV.traffic=false;
+// الزحمة الحية: مفتاح مباشر إن وُجد، وإلا عن طريق الخادم (/trf) بدون ما يطلع المفتاح
+function trfOK(){return !!TT_KEY||!!RafiqConfig.workerUrl}
+if(!trfOK())OV.traffic=false;
 const ovSave=()=>LS.set('rafiq.ovl',JSON.stringify(OV));
 for(const[n,z]of[['relief',260],['sandp',380],['wxp',390]]){const p=map.createPane(n);p.style.zIndex=z;if(n!=='sandp')p.style.pointerEvents='none';p.classList.add('pn-'+n)}
 const wxGrid=L.layerGroup().addTo(map),sandL=L.layerGroup().addTo(map);
 const reliefL=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Elevation/World_Hillshade/MapServer/tile/{z}/{y}/{x}',{pane:'relief',maxNativeZoom:15,maxZoom:19,opacity:.6,attribution:'Hillshade &copy; Esri'});
-const trafficL=L.tileLayer(`https://api.tomtom.com/traffic/map/4/tile/flow/relative0/{z}/{x}/{y}.png?key=${TT_KEY}`,{pane:'overlayPane',maxZoom:22,minZoom:6,opacity:.9,zIndex:450,attribution:'Traffic &copy; TomTom'});
+const trafficL=L.tileLayer(TT_KEY?`https://api.tomtom.com/traffic/map/4/tile/flow/relative0/{z}/{x}/{y}.png?key=${TT_KEY}`:RafiqConfig.workerUrl+'/trf?z={z}&x={x}&y={y}&t={t}',{t:()=>Math.floor(Date.now()/18e4),crossOrigin:TT_KEY?undefined:'anonymous',pane:'overlayPane',maxZoom:22,minZoom:6,opacity:.9,zIndex:450,attribution:'Traffic &copy; TomTom'});
+// الزحمة تتغير: نحدّث الصور كل 3 دقايق، ونقول مرة وحدة لو ما تحمّلت
+setInterval(()=>{if(map.hasLayer(trafficL)&&!document.hidden)trafficL.redraw()},18e4);
+trafficL.on('tileerror',()=>{if(trafficL._errSaid)return;trafficL._errSaid=1;toast('🚦 تعذّر تحميل الزحمة الحين')});
 let ovTok=0,ovTimer=null,ovNote={};
 const GC=RafiqRuntime.createBatchCache({maxEntries:512,maxPending:512,batchSize:80,maxConcurrent:2,load:async part=>{
   const la=part.map(k=>k.split(',')[0]).join(','),lo=part.map(k=>k.split(',')[1]).join(',');
@@ -65,7 +70,7 @@ function confirmDel(c){if(confirmDel.id!==c.id){confirmDel.id=c.id;toast('اضغ
   const end=()=>{st=null};b.addEventListener('pointerup',end);b.addEventListener('pointercancel',end);
   b.addEventListener('click',e=>{if(moved){e.preventDefault();e.stopPropagation();moved=false}},true)})();
 function ovBusy(on){const b=$('ovBar');if(b)b.classList.toggle('busy',on)}
-function ovApply(){if(!TT_KEY)OV.traffic=false;ndviApply();if(window.qkApply)qkApply();if(window.shApply)shApply();reliefL[OV.relief?'addTo':'remove'](map);if(!OV.relief)map.removeLayer(reliefL);
+function ovApply(){if(!trfOK())OV.traffic=false;ndviApply();if(window.qkApply)qkApply();if(window.shApply)shApply();reliefL[OV.relief?'addTo':'remove'](map);if(!OV.relief)map.removeLayer(reliefL);
   if(OV.traffic){if(!map.hasLayer(trafficL))trafficL.addTo(map)}else map.removeLayer(trafficL);
   paintGrid();paintSand();paintPts();ovPaint()}
 
@@ -87,7 +92,7 @@ function ovPaint(){const b=$('ovBar');if(!b)return;const any=OV.rain||OV.cloud,b
     +(OV.cams?`<button class="ovc add" id="ovCamAdd">＋ كاميرا</button>`:'')
     +(OV.rain?'<span class="ovlg" aria-label="شدة المطر"><i style="background:#7cc0ff"></i><i style="background:#3d9bff"></i><i style="background:#1662d8"></i><i style="background:#7a2fe0"></i><small>خفيف ← غزير</small></span>':'')
     +(OV.ndvi?`<span class="ovlg" aria-label="الغطاء النباتي"><i style="background:#c8a46e"></i><i style="background:#d9d98a"></i><i style="background:#8fc35a"></i><i style="background:#2f8a3a"></i><small>ناشف ← مخضر · صورة ${ndviLabel()}</small></span>`:'')+(window.qkBarHtml?qkBarHtml():'')+(OV.traffic?'<span class="ovlg"><i style="background:#1fae5b"></i><i style="background:#f5aa28"></i><i style="background:#e5253a"></i><small>سالك ← زحمة</small></span>':'');
-  document.querySelectorAll('#ovBar [data-ov],#layOv [data-ov]').forEach(x=>x.onclick=()=>{const k=x.dataset.ov;if(k==='traffic'&&!TT_KEY)return toast('الزحمة الحية غير متاحة في هذه البيئة');OV[k]=!OV[k];ovSave();ovNote.k=null;
+  document.querySelectorAll('#ovBar [data-ov],#layOv [data-ov]').forEach(x=>x.onclick=()=>{const k=x.dataset.ov;if(k==='traffic'&&!trfOK())return toast('الزحمة الحية غير متاحة في هذه البيئة');OV[k]=!OV[k];ovSave();ovNote.k=null;
     if(k==='traffic'&&OV.traffic&&map.getZoom()<7)toast('🚦 قرّب على مدينة عشان تشوف الزحمة');if(k==='relief'&&OV.relief&&LS.get('rafiq.base','topo')==='topo')toast('⛰️ أوضح شي على الخريطة العامة أو الفضائية');ovApply()});
   if($('ovCamAdd'))$('ovCamAdd').onclick=()=>{live.pickCam=true;pickHintTx('📷 اضغط على مكان الكاميرا في الخريطة');$('pickHint').hidden=false;if(!wide())card.classList.remove('open')};
   if(window.qkBarBind)qkBarBind();

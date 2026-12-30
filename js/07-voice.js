@@ -29,7 +29,7 @@ const ACTIONS={
   weather:['هذا الطقس',()=>setView('wx',true)],route_screen:['فتحت طريق ومسافة',()=>setView('measure',true)],offline_maps:['فتحت الخرائط بدون نت',()=>setView('offline',true)],
   clear_saved:['فتحت مسح المحفوظات',()=>{cleanOpen=true;setView('saved',true)}],clear_search:['مسحت سجل البحث',()=>qhClear()],
   rain_on:['أظهرت المطر',()=>ovSet('rain',true)],rain_off:['أخفيت المطر',()=>ovSet('rain',false)],clouds_on:['أظهرت السحب',()=>ovSet('cloud',true)],clouds_off:['أخفيت السحب',()=>ovSet('cloud',false)],
-  traffic_on:['أظهرت الزحمة',()=>{if(typeof TT_KEY!=='undefined'&&!TT_KEY)return 'notraffic';ovSet('traffic',true)}],traffic_off:['أخفيت الزحمة',()=>ovSet('traffic',false)],cams_on:['أظهرت الكاميرات',()=>ovSet('cams',true)],cams_off:['أخفيت الكاميرات',()=>ovSet('cams',false)],
+  traffic_on:['أظهرت الزحمة',()=>{if(typeof trfOK==='function'&&!trfOK())return 'notraffic';ovSet('traffic',true)}],traffic_off:['أخفيت الزحمة',()=>ovSet('traffic',false)],cams_on:['أظهرت الكاميرات',()=>ovSet('cams',true)],cams_off:['أخفيت الكاميرات',()=>ovSet('cams',false)],
   sand_on:['أظهرت الرمال',()=>ovSet('sand',true)],sand_off:['أخفيت الرمال',()=>ovSet('sand',false)],
   map_satellite:['خريطة القمر الصناعي',()=>showBase('sat')],map_normal:['الخريطة العادية',()=>showBase(gKey?'goo':'vec')],
   route_offroad:['وضع الطريق البري',()=>{setView('measure',true);setMode('bar')}],close:['',()=>{const R=$('res');if(!R.hidden){R.hidden=true;askMode(false)}else if(view!=='home')setView('home')}],

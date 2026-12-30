@@ -1,0 +1,21 @@
+const assert=require('node:assert/strict'),fs=require('node:fs');let n=0;
+(async()=>{
+const {default:w}=await import('data:text/javascript;base64,'+Buffer.from(fs.readFileSync(__dirname+'/../worker/rafiq-ai.js')).toString('base64'));
+const origin='https://rafiqalmishwar.com',store=new Map();let calls=[];
+global.caches={default:{match:async r=>{const v=store.get(r.url);return v?v.clone():undefined},put:async(r,res)=>{store.set(r.url,res)}}};
+const ctx={waitUntil:p=>p};
+global.fetch=async u=>{calls.push(String(u));return new Response(new Uint8Array([137,80,78,71]),{headers:{'content-type':'image/png'}})};
+const get=(q,env={TOMTOM_KEY:'k'})=>w.fetch(new Request('https://worker.test/trf'+q,{headers:{Origin:origin}}),env,ctx);
+let r=await get('?z=10&x=640&y=438&t=1');assert.equal(r.status,200);n++;
+assert.match(calls[0],/traffic\/map\/4\/tile\/flow\/relative0\/10\/640\/438\.png\?key=k/);n++;
+assert.equal(r.headers.get('access-control-allow-origin'),origin);n++;
+r=await get('?z=10&x=640&y=438&t=2');assert.equal(r.status,200);assert.equal(calls.length,1,'cached, t ignored');n++;
+assert.equal((await get('?z=3&x=1&y=1')).status,400,'too far out');n++;
+assert.equal((await get('?z=10&x=5000&y=1')).status,400);n++;
+assert.equal((await get('?z=10&x=1&y=1',{})).status,503,'no key');n++;
+const o=fs.readFileSync(__dirname+'/../js/16-overlays.js','utf8');
+assert.match(o,/function trfOK\(\)\{return !!TT_KEY\|\|!!RafiqConfig\.workerUrl\}/);n++;
+assert.match(o,/RafiqConfig\.workerUrl\+'\/trf\?z=\{z\}&x=\{x\}&y=\{y\}&t=\{t\}'/);n++;
+assert.doesNotMatch(o,/k==='traffic'&&!TT_KEY/);n++;
+console.log('traffic316: '+n+' assertions PASS');
+})().catch(e=>{console.error(e);process.exitCode=1});
