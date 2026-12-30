@@ -1,0 +1,15 @@
+const assert=require('node:assert/strict'),fs=require('node:fs');let n=0;
+const v=fs.readFileSync(__dirname+'/../js/07-voice.js','utf8');
+const m=v.match(/const VCMD=(\[[\s\S]*?\]\]);/);assert.ok(m);n++;
+const VCMD=eval(m[1]);const key=p=>{for(const[re,k]of VCMD)if(re.test(p))return k;return null};
+const ACTIONS=new Proxy({},{get:()=>['x',()=>{}]});
+const mc=v.match(/function multiCmd\(n\)\{[\s\S]*?return keys\}/);assert.ok(mc);n++;
+const multiCmd=eval('('+mc[0].replace('cmdKey','key').replace(/cmdKey/g,'key')+')');
+assert.deepEqual(multiCmd('صغر الخريطه واضف الزحمه'),['zoom_out','traffic_on']);n++;
+assert.deepEqual(multiCmd('شغل الكاميرات والمطر'),['cams_on','rain_on']);n++;
+assert.deepEqual(multiCmd('اخف الزحمه والكاميرات'),['traffic_off','cams_off']);n++;
+assert.equal(multiCmd('وين اقرب مطعم وكم يبعد'),null);n++;
+assert.equal(multiCmd('صغر الخريطه'),null,'single goes to normal path');n++;
+assert.equal(key('حط الرمال'),'sand_on');n++;assert.equal(key('صغر الخريطه شوي'),'zoom_out');n++;assert.equal(key('اضف طبقه الزحمه'),'traffic_on');n++;
+assert.match(v,/r==='notraffic'/);n++;
+console.log('voicemulti315: '+n+' assertions PASS');
