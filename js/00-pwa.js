@@ -103,7 +103,8 @@ const RafiqPWA=(()=>{
     if(e.target.closest?.('button.rf-check'))check(true);
   },true);
   async function start(){
-    if(started||!window.isSecureContext||!('serviceWorker' in navigator))return;
+    // التطبيق الأصلي (آيفون وأندرويد) ملفاته داخله وتتحدث مع تحديث المتجر، فما نسجّل عامل الخدمة عشان ما يقدّم نسخة قديمة
+    if(started||!window.isSecureContext||!('serviceWorker' in navigator)||window.Capacitor?.isNativePlatform?.())return;
     started=true;
     try{
       reg=await navigator.serviceWorker.register('sw.js',{updateViaCache:'none'});

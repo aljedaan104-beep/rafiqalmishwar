@@ -82,7 +82,7 @@ let bip=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();bip=e
 addEventListener('appinstalled',()=>{bip=null;$('instModal').hidden=true;LS.set('rafiq.instx','1');toast('✅ انضاف رفيق المشوار لشاشتك')});
 const UA=navigator.userAgent,isIOS=/iPhone|iPad|iPod/.test(UA)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),isAndroid=/Android/.test(UA);
 const inApp=/FBAN|FBAV|Instagram|Snapchat|Line\/|Twitter|TikTok|GSA\//.test(UA),iosOther=isIOS&&/CriOS|FxiOS|EdgiOS|OPiOS/.test(UA);
-const isStandalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const isStandalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true||!!window.Capacitor?.isNativePlatform?.();
 const SH_IC='<svg viewBox="0 0 24 24" class="ii"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5"/><path d="M6 11H5v10h14V11h-1"/></svg>',ADD_IC='<svg viewBox="0 0 24 24" class="ii"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/></svg>';
 function openInstall(){if(isStandalone())return toast('التطبيق مضاف لشاشتك أصلاً 👍');const b=$('instBody'),go=$('instGo');go.hidden=true;
   if(bip){b.innerHTML='<p class="insts">اضغط الزر وبيطلع لك طلب «تثبيت التطبيق»، وافق عليه وبتلقى الأيقونة في شاشتك.</p>';go.hidden=false;go.textContent='📲 أضف التطبيق الحين';
