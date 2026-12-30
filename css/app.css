@@ -1638,3 +1638,75 @@ width:min(94vw,460px)!important;max-height:calc(90dvh - var(--tb))!important;ove
 @media(max-width:360px){#fSearch #q{padding-inline:3px}}
 
 :where(button,[role="button"]){position:relative}
+
+/* ===== 32.2 شاشة المبتدئ: اختيار الوضع وبطاقة الوضع ===== */
+#rfModePick{position:fixed;top:0;left:0;right:0;height:100vh;height:100dvh;z-index:100000;background:#0F1630;color:#F2EEE6;display:flex;justify-content:center;overflow:auto;font-family:inherit}
+#rfModePick .mpIn{width:100%;max-width:440px;box-sizing:border-box;min-height:100%;padding:max(48px,env(safe-area-inset-top)) 22px max(24px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:18px}
+#rfModePick .mpPin{width:60px;height:60px;align-self:center}
+#rfModePick .mpPin path{fill:#D4A017}#rfModePick .mpPin circle{fill:#0F1630}
+#rfModePick h2{margin:0;text-align:center;font-size:28px;font-weight:800;line-height:1.25}
+#rfModePick p{margin:0;text-align:center;font-size:16px;line-height:1.6;color:#C9C3B6}
+#rfModePick .mpList{display:flex;flex-direction:column;gap:12px;flex-grow:1}
+#rfModePick .mpList button{display:flex;align-items:center;gap:14px;width:100%;min-height:96px;padding:14px;border-radius:22px;border:2px solid rgba(242,238,230,.16);background:rgba(242,238,230,.06);color:#F2EEE6;font:inherit;text-align:start;cursor:pointer}
+#rfModePick .mpList button.on{background:#F2EEE6;color:#0F1630;border-color:#D4A017}
+#rfModePick .mpIc{display:grid;place-items:center;width:52px;height:52px;flex:none;border-radius:16px;background:rgba(212,160,23,.16);color:#D4A017}
+#rfModePick button.on .mpIc{background:#0F1630}
+#rfModePick .mpIc .i{width:28px;height:28px}
+#rfModePick .mpTx{display:flex;flex-direction:column;gap:4px;flex:1}
+#rfModePick .mpTx b{font-size:19px}#rfModePick .mpTx small{font-size:14.5px;line-height:1.5;opacity:.85}
+#rfModePick .mpOk{font-size:22px;font-weight:800;width:22px}
+#rfModePick .mpGo{height:58px;border:0;border-radius:18px;background:#D4A017;color:#0F1630;font:inherit;font-size:19px;font-weight:800;cursor:pointer}
+#rfModePick .mpFine{font-size:13.5px;color:#A9A396}
+#rfModePick button:focus-visible{outline:3px solid #D4A017;outline-offset:3px}
+#rfMC{position:fixed;inset-inline:10px;bottom:76px;z-index:640;max-width:460px;margin-inline:auto;box-sizing:border-box;background:#fff;color:#0F1630;border-radius:24px;box-shadow:0 10px 30px rgba(15,22,48,.24);padding:10px 12px 12px;display:flex;flex-direction:column;gap:10px;font-family:inherit}
+#rfMC[hidden]{display:none}
+#rfMC button{font:inherit;cursor:pointer;color:inherit}
+#rfMC button:focus-visible{outline:3px solid #D4A017;outline-offset:2px}
+#rfMC .mcTop{display:flex;align-items:center;gap:8px}
+#rfMC .mcMode{display:flex;align-items:center;gap:6px;height:40px;padding:0 12px;border:0;border-radius:20px;background:#0F1630;color:#F2EEE6!important;font-size:15px}
+#rfMC .mcMode .i{width:18px;height:18px;color:#D4A017}
+#rfMC .mcCh,#rfMC .mcMin svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+#rfMC .mcSum{flex:1;font-weight:700;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#rfMC .mcMin{margin-inline-start:auto;width:44px;height:40px;border:0;border-radius:14px;background:#F3EEE3;display:grid;place-items:center}
+#rfMC.mini{padding-bottom:10px}
+#rfMC .mcBody{display:flex;flex-direction:column;gap:10px}
+#rfMC .mcRow{display:flex;align-items:center;gap:12px}
+#rfMC .mcCmp{width:68px;height:68px;flex:none;border:0;border-radius:50%;background:#0F1630;display:grid;place-items:center}
+#rfMC .mcCmp i{display:grid;place-items:center;color:#D4A017}
+#rfMC .mcCmp .i{width:34px;height:34px;transform:rotate(-45deg)}
+#rfMC .mcMain{display:flex;flex-direction:column;gap:1px;flex:1;min-width:0}
+#rfMC .mcMain small{font-size:13.5px;color:#545868}
+#rfMC .mcMain b{font-size:24px;font-weight:800;line-height:1.2}
+#rfMC .mcGo{flex:none;min-height:44px;padding:0 16px;border:0;border-radius:14px;background:#D4A017;color:#0F1630!important;font-weight:800}
+#rfMC .mcStats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#rfMC .mcStat{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px;min-height:52px;border:0;border-radius:14px;background:#F6F1E6}
+#rfMC .mcStat small{font-size:12.5px;color:#545868}#rfMC .mcStat b{font-size:16px;font-weight:800}
+#rfMC .mcBtns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#rfMC .mcBtns button{min-height:48px;border-radius:14px;border:2px solid #0F1630;background:#fff;font-weight:700;font-size:15px;padding:4px 6px}
+#rfMC .mcBtns button.pri{background:#0F1630;color:#F2EEE6!important}
+#rfMC .mcList{display:flex;flex-direction:column;border-top:1px solid #ECE6D8}
+#rfMC .mcList button{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:46px;padding:4px 2px;border:0;border-bottom:1px solid #ECE6D8;background:none;text-align:start;font-size:15px}
+#rfMC .mcList button:last-child{border-bottom:0}
+#rfMC .mcList b{white-space:nowrap;color:#8A5A00}
+#rfMC .mcHd2{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#rfMC .mcHd2 b{font-size:17px}
+#rfMC .mcChip{min-height:36px;padding:0 10px;border-radius:18px;border:1px solid #D9D2C2;background:#fff;font-size:13.5px;font-weight:700}
+#rfMC .mcChip.on{background:#0F1630;color:#F2EEE6!important;border-color:#0F1630}
+#rfMC .mcNear{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+#rfMC .mcNear button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 2px;min-height:64px;border:0;border-radius:16px;background:#F6F1E6;font-weight:700;font-size:14px}
+#rfMC .mcNear .i{width:24px;height:24px}
+#rfMC .mcBar{display:flex;align-items:center;gap:10px;padding:8px 8px 8px 12px;padding-inline-start:12px;border-radius:16px;background:#0F1630;color:#F2EEE6}
+#rfMC .mcBar span{flex:1;font-size:15px}
+#rfMC .mcBar button{min-height:44px;padding:0 14px;border:0;border-radius:12px;background:#D4A017;color:#0F1630!important;font-weight:800}
+body.rfMC .locfab{bottom:var(--mcH,0px)!important}
+/* البطاقة في المظهر الليلي والأحمر: ما تبهر النظر بالبر */
+body.drvnight #rfMC{background:#17203D;color:#F2EEE6;box-shadow:0 10px 30px rgba(0,0,0,.45)}
+body.drvnight #rfMC .mcMin,body.drvnight #rfMC .mcStat,body.drvnight #rfMC .mcNear button{background:#232E52}
+body.drvnight #rfMC .mcMain small,body.drvnight #rfMC .mcStat small{color:#B9B4A8}
+body.drvnight #rfMC .mcBtns button{background:transparent;border-color:#C9C3B6}
+body.drvnight #rfMC .mcBtns button.pri{background:#D4A017;border-color:#D4A017;color:#0F1630!important}
+body.drvnight #rfMC .mcMode,body.drvnight #rfMC .mcCmp,body.drvnight #rfMC .mcBar{background:#0B1124}
+body.drvnight #rfMC .mcList,body.drvnight #rfMC .mcList button{border-color:#2E3A60}
+body.drvnight #rfMC .mcList b{color:#E9C46A}
+body.drvnight #rfMC .mcChip{background:transparent;border-color:#4A5580}
+body.redm #rfMC,body.redm #rfModePick{filter:sepia(1) saturate(5) hue-rotate(-50deg) brightness(.75)}

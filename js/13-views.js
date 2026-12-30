@@ -238,6 +238,7 @@ home:{html(){
     ${environmentNotice()}
     ${!isStandalone()&&(isIOS||isAndroid||bip)&&!LS.get('rafiq.instx','')?`<div class="hinst"><button id="hInst">📲 <b>أضف التطبيق لشاشتك</b><small>يفتح مثل أي تطبيق</small></button><button class="ib sm" id="hInstX" aria-label="إخفاء">${ico('x')}</button></div>`:''}
     ${saved&&!live.joined&&!live.room?`<div class="rf-resume"><button class="btn" id="hResume">${ico('users')}استئناف «${esc(saved.title||'الرحلة')}»</button><button id="hForget" class="ib${menuArmed('saved')?' rf-confirm':''}" aria-label="${menuArmed('saved')?'تأكيد حذف سجل الرحلة':'احذف سجل الرحلة من جهازي'}">${ico('trash')}</button></div>`:''}
+    ${window.rfGroups?[['journeys','مشاويري'],['nearby','حولك']].map(([g,t])=>`<section class="rf-group" aria-label="${t}"><h3>${t}</h3><div class="rf-tools">${rfGroups[g].filter(([k])=>!['saved','back','grp'].includes(k)).map(([k,ic,n])=>`<button class="rf-tool" type="button" data-go="${k}"><span class="rf-tool-icon" aria-hidden="true">${ico(ic)}</span><span><b>${k==='route'?esc(RafiqNav.quickState(tripNavState()).route):k==='trip'?esc(RafiqNav.quickState(tripNavState()).trip):n}</b></span></button>`).join('')}</div></section>`).join(''):''}
     <section class="rf-group" aria-label="أدوات المشوار">
       <h3>أدوات المشوار</h3><div class="rf-tools">
         ${btn('hBack','shield','الرجوع الآمن',track.on?'مسارك قيد التسجيل':track.pts.length>1?'لديك مسار مسجّل':'تسجيل المسار والرجوع')}
@@ -252,13 +253,15 @@ home:{html(){
     ${shownTrack?`<button class="btn ghost" id="hHideTrack">${ico('x')}إخفاء المسار المعروض</button>`:''}
     ${pts.length>1?`<div class="rf-current-route"><div><small>طريقك الحالي</small><b>${esc((endName('a')||'البداية')+' ← '+(endName('b')||'الوجهة'))}</b></div><button class="ib" id="hRtOpen" aria-label="افتح الطريق">${ico('nav')}</button><button class="ib${menuArmed('route')?' rf-confirm':''}" id="hRtClr" aria-label="${menuArmed('route')?'تأكيد مسح الطريق':'امسح الطريق'}">${ico('trash')}</button></div>`:''}
     <section class="rf-group" aria-label="التطبيق"><h3>التطبيق</h3><div class="rf-tools">
-      ${btn('hSet','dots','الإعدادات')}${btn('hTour','flag','جولة تعريفية')}
+      ${window.rfModePick?btn('hMode','flag','غيّر الوضع','بر · سفر · مشوار'):''}${btn('hSet','dots','الإعدادات')}${btn('hTour','flag','جولة تعريفية')}
       ${btn('hSugg','chat','أرسل ملاحظة')}
     </div></section>
     <a class="rf-credit" href="https://fadaa4.com/" target="_blank" rel="noopener"><img src="fadaa4-mark.png" alt="" width="24" height="24"><span>من تطوير شركة الفضاء الرابع</span></a>
   </div>`},
  bind(){
   $('hMenuClose').onclick=()=>{if(window.hmOpen)hmOpen(false,true)};
+  document.querySelectorAll('.rf-menu [data-go]').forEach(b=>b.onclick=()=>{try{hmOpen(false,true)}catch(_){}rfGo(b.dataset.go)});
+  if($('hMode'))$('hMode').onclick=()=>{try{hmOpen(false,true)}catch(_){}window.rfModePick&&rfModePick()};
   $('hShare').onclick=shareApp;
   $('hFatwa').onclick=()=>setView('fatwa',true);
   $('hFr24').onclick=()=>{const c=(typeof myPos!=='undefined'&&myPos)||[map.getCenter().lat,map.getCenter().lng];window.open(`https://www.flightradar24.com/${(+c[0]).toFixed(2)},${(+c[1]).toFixed(2)}/9`,'_blank','noopener')};

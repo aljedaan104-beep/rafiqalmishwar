@@ -13,5 +13,5 @@ for(const r of rows){
 }
 assert.ok(rows.some(r=>r[0]==='baz')&&rows.some(r=>r[0]==='uth'));
 assert.match(src,/href="\$\{esc\(url\)\}" target="_blank" rel="noopener noreferrer"/);
-assert.match(fs.readFileSync(__dirname+'/../js/35-dock.js','utf8'),/'fatwa'\]\.includes\(page\)\)return 'more'/);
+assert.match(fs.readFileSync(__dirname+'/../js/35-dock.js','utf8'),/if\(page==='home'\)return 'home';\n return 'more'/); // 32.2: أي صفحة غير الخريطة (ومنها الفتاوى) تتبع «المزيد»
 console.log('fatwa310: '+(n+4)+' assertions PASS ('+rows.length+' fatwas)');

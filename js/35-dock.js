@@ -3,7 +3,8 @@
 'use strict';
 const nav=document.getElementById('tabs'),body=document.body;
 if(!nav||!window.hmOpen||!window.HTMLDialogElement||!HTMLDialogElement.prototype.showModal||document.getElementById('rfDock'))return;
-const sections=[['home','layers','الخريطة'],['journeys','nav','مشاويري'],['nearby','loc','حولك'],['more','dots','المزيد']];
+// ثلاثة أزرار بس: الخريطة، رفيق (الصوت)، المزيد. أدوات «مشاويري» و«حولك» صارت داخل المزيد
+const sections=[['home','layers','الخريطة'],['voice','mic','رفيق'],['more','dots','المزيد']];
 const groups={
  journeys:[['route','nav','خطط طريق'],['trip','users','رحلة جماعية'],['saved','save','محفوظاتي'],['parking','car','موقف سيارتي'],['back','shield','الرجوع الآمن'],['offline','layers','دون اتصال'],['grp','users','مجموعتي']],
  nearby:[['plc','loc','الأماكن'],['shop','flag','بحث المنشآت'],['wx','cloud','الأجواء'],['pray','flag','مواقيت الصلاة'],['barr','leaf','البر'],['bsl','compass','البوصلة']]
@@ -19,9 +20,7 @@ function current(){
  if(body.classList.contains('hmOpen'))return 'more';
  const page=body.dataset.view||'home';
  if(page==='home')return 'home';
- if(['set','sugg','split','fatwa'].includes(page))return 'more';
- if(groups.nearby.some(([key])=>key===page))return 'nearby';
- return 'journeys'
+ return 'more'
 }
 let lastSelection;
 function paint(){
@@ -33,7 +32,7 @@ function paint(){
   const key=button.dataset.section,on=key===selected;
   button.classList.toggle('on',on);
   if(on)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');
-  if(key!=='home')button.setAttribute('aria-expanded',String(key==='more'?body.classList.contains('hmOpen'):panel.open&&on))
+  if(key==='more')button.setAttribute('aria-expanded',String(key==='more'?body.classList.contains('hmOpen'):panel.open&&on))
  }
 }
 function show(key){
@@ -66,7 +65,8 @@ dock.addEventListener('click',e=>{
  if(key==='more'){
   if(view!=='home')go('home');
   window.hmOpen(true);document.getElementById('hMenuClose')?.focus({preventScroll:true});
- }else if(groups[key])show(key);else go('home');
+ }else if(key==='voice'){if(view!=='home')go('home');document.getElementById('bMic')?.click()}
+ else if(groups[key])show(key);else go('home');
  paint()
 });
 panel.querySelector('button').onclick=()=>panel.close();
@@ -79,5 +79,6 @@ new MutationObserver(()=>{
  if(panel.open&&['driving','touring','gmode'].some(k=>body.classList.contains(k)))panel.close();
  paint()
 }).observe(body,{attributes:true,attributeFilter:['data-view','class']});
+window.rfGo=go;window.rfGroups=groups;try{if(view==='home')render()}catch(_){}
 body.appendChild(panel);nav.appendChild(dock);paint();body.classList.add('rfCompact');
 })();
