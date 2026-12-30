@@ -6,6 +6,7 @@ if(typeof VIEWS!=='object'||VIEWS.air)return;
 const AIR={ap:null,apP:null,ac:[],acAt:0,acErr:'',acBusy:false,show:false,layer:null,iv:0,wx:null,wxKey:'',wxAt:0};
 const NM=1852,FT=.3048;
 const gps=()=>typeof myAcc==='number'&&typeof rfFixStamp==='number'&&Number.isFinite(myAcc)&&Number.isFinite(rfFixStamp)&&RafiqProviders.freshFix(myPos,myAcc,rfFixStamp);
+const fr24Url=ll=>`https://www.flightradar24.com/${(+ll[0]).toFixed(2)},${(+ll[1]).toFixed(2)}/9`;
 const spot=()=>gps()?myPos:(()=>{const c=map.getCenter();return[c.lat,c.lng]})();
 async function airports(){
   if(AIR.ap)return AIR.ap;
@@ -191,6 +192,8 @@ html(){const ll=spot(),here=gps()?'من موقعك':'من وسط الخريطة'
   ${!AIR.acAt?`<p class="fine">${AIR.acBusy?'جاري التحميل…':'اضغط الزر عشان تشوف الطائرات خلال 110 كم تقريباً.'}</p>`
    :AIR.ac.length?AIR.ac.slice(0,8).map(a=>`<div class="ex airrow" role="button" tabindex="0" data-pl="${esc(a.id)}"><span><b>${esc(a.cs||a.reg||'طائرة')}</b><small>${a.type?esc(a.type)+' · ':''}${a.gnd?'على الأرض':'ارتفاع '+Math.round(a.alt*FT).toLocaleString('en')+' م · '+Math.round(a.gs*1.852)+' كم/س'}</small></span><b class="num">${fmtD(a.d)}</b></div>`).join('')+`<p class="fine">آخر استلام ${clock(AIR.acAt)} · ${AIR.ac.length} طائرة · المصدر ${AIR.source}</p>`
    :`<p class="fine">${trafficStale()?'لم تظهر طائرات في آخر استلام.':'ما فيه طائرات ظاهرة حولك الحين، أو التغطية ضعيفة هنا.'}</p>`}
+  <a class="btn ghost" id="airFr24" href="${fr24Url(ll)}" target="_blank" rel="noopener">كل الطائرات في Flightradar24</a>
+  <p class="fine">يفتح تطبيقهم إن كان عندك، أو موقعهم، على نفس المكان. تغطيتهم أوسع في المنطقة.</p>
   <h3>🛫 أقرب المطارات</h3>
   ${!AIR.ap?.length?airportStatus():ap.map((x,i)=>`<div class="ex"><span><b>${esc(apName(x.a))}${x.a.iata?' <small class="num">'+esc(x.a.iata)+'</small>':''}</b><small>${SZ[x.a.sz]||''}${x.a.city?' · '+esc(x.a.city):''}${x.a.sch?' · رحلات منتظمة':''}</small></span><span class="airgo"><b class="num">${fmtD(x.d)}</b><button type="button" class="btn sm" data-ap="${AIR.ap.indexOf(x.a)}">توجّه</button></span></div>`).join('')}
   <h3>🛸 الدرون</h3>
