@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """رفيق المشوار — بناء النسخة الخفيفة.
+- يضغط css/app.css إلى css/app.min.css (csso). المتغير CSSO يحدد مكان الأداة
 عدّل دايم الملفات الأصلية في js/ ثم شغّل:  python3 tools/build_lean.py 21.7
 - يضغط كل ملف من js/ إلى js/min/ (terser) ويحدّث روابطه في index.html
 - الجولة الصوتية (27-tour) تنزل وقت الحاجة عن طريق js/min/34-lazy.js
@@ -13,6 +14,9 @@ os.makedirs('js/min',exist_ok=True)
 for f in sorted(os.listdir('js')):
     if not f.endswith('.js'):continue
     subprocess.run(['terser','js/'+f,'-c','passes=1','-m','--comments','false','-o','js/min/'+f],check=True)
+# التنسيقات: css/app.css (المصدر) ← css/app.min.css (مضغوط، بدون إعادة ترتيب عشان ما يتغير شي في الأولوية)
+CSSO=os.environ.get('CSSO','/tmp/csstool/node_modules/.bin/csso')
+subprocess.run([CSSO,'css/app.css','--no-restructure','-o','css/app.min.css'],check=True)
 idx=open('index.html',encoding='utf-8').read()
 def ref(f):return 'js/min/'+f+'?v='+H('js/min/'+f)[:8]
 # الجولة: رابط الملف المضغوط يُكتب داخل المحمّل
@@ -28,6 +32,9 @@ def sub(m):
     return '<script'+d+' src="'+ref(f)+'"></script>'
 # يحافظ على defer (من 22.2 كل السكربتات defer)
 idx=re.sub(r'<script( defer)? src="js/(min/)?([0-9][^"?/]*\.js)\?v=[^"]*"></script>',sub,idx)
+# ملفات ثابتة: التنسيقات المضغوطة وLeaflet المحلي
+for f in ['css/app.min.css','css/leaflet-1.9.4.css','js/vendor/leaflet-1.9.4.js']:
+    idx=re.sub(r'(href|src)="'+re.escape(f)+r'\?v=[^"]*"',lambda m:m.group(1)+'="'+f+'?v='+H(f)[:8]+'"',idx)
 fc='css/fonts.css';idx=re.sub(r'<link rel="stylesheet" href="(?:https://fonts\.googleapis\.com/css2[^"]*|css/fonts\.css\?v=[^"]*)">','<link rel="stylesheet" href="'+fc+'?v='+H(fc)[:8]+'">',idx)
 if ver:idx=re.sub(r'(id="rfVersion" dir="ltr">)[^<]*<',r'\g<1>'+ver+'<',idx)
 open('index.html','w',encoding='utf-8').write(idx)
@@ -41,7 +48,7 @@ seen=set();loc=[]
 for u in [x['url'] for x in keep]+urls:
     if u in seen:continue
     seen.add(u);loc.append({'url':u,'sha256':H(u.split('?')[0])})
-R['local']=loc;R['id']=secrets.token_hex(12);R['worker']=H('sw.js')
+R['local']=loc;R['remote']=[u for u in R.get('remote',[]) if 'leaflet' not in u];R['id']=secrets.token_hex(12);R['worker']=H('sw.js')
 if ver:R['version']=ver
 open('app-release.js','w',encoding='utf-8').write(s[:m.start(1)]+json.dumps(R,indent=2,ensure_ascii=False)+s[m.end(1):])
 bad=[x['url'] for x in loc if H(x['url'].split('?')[0])!=x['sha256']]

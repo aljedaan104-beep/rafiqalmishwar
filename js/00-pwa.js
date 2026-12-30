@@ -9,6 +9,8 @@ const RafiqPWA=(()=>{
       !document.getElementById('q')?.value&&!document.body.classList.contains('asking');
   }
   function tell(){
+    // أول زيارة: الصفحة جاية من النت وهي أحدث نسخة، فما فيه «تحديث» نعرضه (كان يطلع زر التحديث لكل زائر جديد)
+    if(!navigator.serviceWorker?.controller&&!installed)return;
     if(reported||(!reg?.waiting&&!installed))return;
     reported=true;
     document.body?.classList?.add?.('rf-ready');
