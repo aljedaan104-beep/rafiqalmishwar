@@ -15,9 +15,8 @@ const TSTEPS=[
  {say:'وعندما تقرّب الخريطة، تظهر المحلات بأسمائها. اضغط أي محل، لتظهر بطاقته والمسافة إليه.',pre:async()=>{setView('home');map.setView(TR.save.c,17,{animate:false});for(let k=0;k<12&&!document.querySelector('.shmk');k++)await trW(250);await trW(500)},to:()=>{const cx=innerWidth/2,cy=innerHeight*.48;let best=null,bd=1e9;for(const e of document.querySelectorAll('.shmk i')){const r=e.getBoundingClientRect();if(r.top<innerHeight*.25||r.bottom>innerHeight*.7)continue;const d=Math.hypot(r.left+r.width/2-cx,r.top+r.height/2-cy);if(d<bd){bd=d;best=e}}return best&&best.parentElement}},
  {say:'في صفحة الأجواء: الحرارة والرياح والغبار. وتوقعات الأيام القادمة، وأماكن المطر حولك.',pre:()=>{const k=$('qkInfo');if(k)k.hidden=true},to:'#tabs [data-tab="wx"]',after:1500},
  {say:'وفي صفحة البر: حالة الربيع من صور الأقمار الصناعية. وأقرب الفياض، ومؤشر الفقع.',to:'#tabs [data-tab="barr"]',after:1500},
- {say:'ومن زر الطبقات تغيّر شكل الخريطة. وتضيف طبقات مثل الزلازل والبراكين.',pre:()=>{setView('home');map.setView(TR.save.c,13,{animate:false})},to:'#fLay'},
- {say:'هذه آخر الزلازل في المنطقة، والبراكين في المملكة. وينبهك التطبيق إذا وقع زلزال قوي بالقرب منك.',pre:()=>{$('lay').hidden=true;OV.quake=true;OV.volc=true;ovApply();map.setView([24.5,43],5,{animate:false})},after:2500},
- {say:'اضغط وقت الصلاة، لتظهر لك الأوقات كاملة. ومعها منبه للصلاة، أو لأي موعد.',pre:()=>{OV.quake=TR.save.quake;OV.volc=TR.save.volc;ovApply();map.setView(TR.save.c,14,{animate:false})},to:'#mPr',after:1500},
+ {say:'ومن زر الطبقات تغيّر شكل الخريطة. وتضيف طبقات مثل الربيع والمطر والرمال.',pre:()=>{setView('home');map.setView(TR.save.c,13,{animate:false})},to:'#fLay'},
+ {say:'اضغط وقت الصلاة، لتظهر لك الأوقات كاملة. ومعها منبه للصلاة، أو لأي موعد.',pre:()=>{map.setView(TR.save.c,14,{animate:false})},to:'#mPr',after:1500},
  {say:'في الشريط أسفل الخريطة يمكنك تخطيط طريقك، وفتح الرحلة الجماعية، أو حفظ الخرائط قبل الطلعة.',pre:()=>setView('home'),to:'#tabs [data-quick="route"]',tap:false,after:900},
  {say:'ومن هذه القائمة تفتح أدوات المشوار ومجموعتك والإعدادات.',to:'#hamb',after:900},
  {say:'في مجموعتي تضيف أصدقاءك مرة واحدة، ثم تدعوهم لأي رحلة بضغطة. وفي الرحلة ترون مواقع بعضكم، وتتحدثون باللاسلكي.',pre:()=>$('hGrp')?.scrollIntoView({block:'center'}),to:'#hGrp'},
@@ -46,9 +45,9 @@ async function trGo(i){if(!TR.on)return;{const li=$('luxInfo');if(li&&!li.hidden
   try{if(el){await trFinger(el,S.tap);if(tok!==TR.tok)return;if(S.tap!==false){const f=$('tourF').getBoundingClientRect();let t=el.isConnected?el:null;if(!t){f;const fx=f.left+f.width/2,fy=f.top+f.height/2;$('tourF').hidden=true;const u=document.elementFromPoint(fx,fy);$('tourF').hidden=false;t=u&&(u.closest('.shmk,button,[role=button]')||u)}t&&t.click()}}if(S.act)await S.act()}catch(e){}
   await Promise.all([talk,trW(S.after||800)]);if(tok!==TR.tok||!TR.play)return;await trW(350);if(tok===TR.tok&&TR.play)trGo(i+1)}
 function trStart(){if(TR.on)return;trUI();const s=$('tourStart');if(s)s.remove();try{hmOpen(false)}catch(e){}
-  TR.on=true;TR.play=true;TR.save={quake:!!OV.quake,volc:!!OV.volc,c:null};document.body.classList.add('touring');$('tourBar').hidden=false;use&&use('tour');trGo(0)}
+  TR.on=true;TR.play=true;TR.save={c:null};document.body.classList.add('touring');$('tourBar').hidden=false;use&&use('tour');trGo(0)}
 function trEnd(){if(!TR.on)return;TR.on=false;TR.tok++;try{speechSynthesis.cancel()}catch(e){}$('tourF').hidden=true;$('tourBar').hidden=true;document.body.classList.remove('touring');
-  try{if(drv.on)stopDrive()}catch(e){}if(TR.save){OV.quake=TR.save.quake;OV.volc=TR.save.volc;try{ovApply()}catch(e){}}$('lay').hidden=true;const k=$('qkInfo');if(k)k.hidden=true;$('res').hidden=true;try{hmOpen(false)}catch(e){}setView('home')}
+  try{if(drv.on)stopDrive()}catch(e){}$('lay').hidden=true;const k=$('qkInfo');if(k)k.hidden=true;$('res').hidden=true;try{hmOpen(false)}catch(e){}setView('home')}
 // بطاقة البداية: ضغطة منك تشغّل الصوت (الجوال ما يسمح بالصوت بدون ضغطة)
 function trOffer(){if(TR.on||$('tourStart'))return;const c=document.createElement('div');c.id='tourStart';c.setAttribute('role','dialog');c.setAttribute('aria-label','جولة تعريفية');
   c.innerHTML=`<div class="tsc"><div class="tsi">🎬</div><b>جولة على رفيق المشوار</b><p>دقيقتين: التطبيق يشتغل قدامك لحاله، ويشرح لك بالصوت كل ميزة. توقفها وتكمل بيدك أي وقت.</p><button type="button" class="btn pri" id="tourGo">▶ ابدأ الجولة</button><button type="button" class="btn ghost" id="tourLater">لاحقاً</button></div>`;

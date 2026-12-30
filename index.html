@@ -43,7 +43,7 @@ var rest=h.replace(/[#&]import=[A-Za-z0-9_-]+/,'');if(rest&&rest[0]!=='#')rest='
 <link rel="stylesheet" href="css/leaflet-1.9.4.css?v=a7837102">
 <link rel="stylesheet" href="css/06-navigation.css?v=bd00df02">
 <link rel="stylesheet" href="css/fonts.css?v=91fd0c17">
-<link rel="stylesheet" href="css/app.min.css?v=d92dd8d8">
+<link rel="stylesheet" href="css/app.min.css?v=89d95b1d">
 
 </head>
 <body>
@@ -61,8 +61,6 @@ var rest=h.replace(/[#&]import=[A-Za-z0-9_-]+/,'');if(rest&&rest[0]!=='#')rest='
   <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol>
   <symbol id="i-save" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4Z"/></symbol>
   <symbol id="i-car" viewBox="0 0 24 24"><path d="M5 16V11l2-5h10l2 5v5M3 16h18v3H3zM7 19v2M17 19v2"/><circle cx="7.5" cy="13.5" r="1"/><circle cx="16.5" cy="13.5" r="1"/></symbol>
-  <symbol id="i-quake" viewBox="0 0 24 24"><path d="M2 12h4l2-6 3 12 3-9 2 5 1-2h5"/></symbol>
-  <symbol id="i-volcano" viewBox="0 0 24 24"><path d="M3 20h18l-6-10h-6zM10 10l1-3M14 10l-1-3M12 6V3M9 4l1 2M15 4l-1 2"/></symbol>
   <symbol id="i-leaf" viewBox="0 0 24 24"><path d="M5 19c0-8 5-13 14-14 0 9-5 14-13 14M5 19l7-7"/></symbol>
   <symbol id="i-dune" viewBox="0 0 24 24"><path d="M2 18c3-5 6-7 9-7s5 2 6 4c1-1 3-2 5-1M2 21h20"/><circle cx="17" cy="6" r="2"/></symbol>
   <symbol id="i-walk" viewBox="0 0 24 24"><circle cx="13" cy="4" r="1.8"/><path d="M11 21l2-6-3-3 1-5 3 3 3 1M9 12l-2 3M13 15l3 6"/></symbol>
@@ -101,7 +99,7 @@ var rest=h.replace(/[#&]import=[A-Za-z0-9_-]+/,'');if(rest&&rest[0]!=='#')rest='
 </svg><img src="falcon-sticker.svg" alt="" draggable="false"></label>
     <input id="q" type="search" enterkeyhint="search" placeholder="ابحث أو اسأل رفيق…" aria-label="بحث" autocomplete="off">
     <button type="button" class="mic" id="bMic" aria-label="اسأل بصوتك" title="اسأل بصوتك"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3.5"/><path d="M8.5 21.5h7"/></svg></button>
-    <button type="button" class="ib rf-check" aria-label="التحقق من تحديث رفيق" aria-describedby="rfVersion" title="التحقق من تحديث رفيق"><span aria-hidden="true">↻</span><bdi id="rfVersion" dir="ltr">32.0</bdi></button><button type="button" id="rfStore" aria-label="متجر، بحث المنشآت" aria-haspopup="dialog" aria-controls="rfShop"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 10v11h18V10M2 8l2-5h16l2 5v1a2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0V8ZM2 8h20M9 21v-6h6v6"/></svg><span>متجر</span></button>
+    <button type="button" class="ib rf-check" aria-label="التحقق من تحديث رفيق" aria-describedby="rfVersion" title="التحقق من تحديث رفيق"><span aria-hidden="true">↻</span><bdi id="rfVersion" dir="ltr">32.1</bdi></button><button type="button" id="rfStore" aria-label="متجر، بحث المنشآت" aria-haspopup="dialog" aria-controls="rfShop"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 10v11h18V10M2 8l2-5h16l2 5v1a2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0V8ZM2 8h20M9 21v-6h6v6"/></svg><span>متجر</span></button>
     <button type="submit" aria-label="بحث"><svg class="i"><use href="#i-search"/></svg></button>
   </form>
   <dialog id="rfShop" aria-labelledby="rfShopTitle" dir="rtl">
@@ -216,7 +214,7 @@ var rest=h.replace(/[#&]import=[A-Za-z0-9_-]+/,'');if(rest&&rest[0]!=='#')rest='
 
 <script defer src="js/vendor/leaflet-1.9.4.js?v=db49d009"></script>
 <script defer src="js/min/00-config.js?v=6ccc2439"></script>
-<script defer src="js/min/00-data-input.js?v=c59fffc1"></script>
+<script defer src="js/min/00-data-input.js?v=2e769331"></script>
 <script defer src="js/min/00-ingest.js?v=df643225"></script>
 <script defer src="js/min/00-map-runtime.js?v=9cf91288"></script>
 <script defer src="js/min/00-navigation.js?v=95206c51"></script>
@@ -241,7 +239,7 @@ var rest=h.replace(/[#&]import=[A-Za-z0-9_-]+/,'');if(rest&&rest[0]!=='#')rest='
 <script defer src="js/min/13-views.js?v=65863fca"></script>
 <script defer src="js/min/14-offline-gpx.js?v=0754e21a"></script>
 <script defer src="js/min/15-settings-prayer.js?v=9dc14bcb"></script>
-<script defer src="js/min/16-overlays.js?v=18912067"></script>
+<script defer src="js/min/16-overlays.js?v=6231f74a"></script>
 <script defer src="js/min/17-start.js?v=bdfa24eb"></script>
 
 
@@ -316,10 +314,10 @@ var rest=h.replace(/[#&]import=[A-Za-z0-9_-]+/,'');if(rest&&rest[0]!=='#')rest='
 <script defer src="js/min/22-map-credit.js?v=0f1907b5"></script>
 
 <script defer src="js/min/23-card-drag.js?v=89511e26"></script>
-<script defer src="js/min/24-quakes.js?v=185e89a9"></script>
+<script defer src="js/min/24-card.js?v=295cf0bb"></script>
 <script defer src="js/min/25-shops-map.js?v=d3db9489"></script>
 <script defer src="js/min/26-walkie-video.js?v=efa94246"></script>
-<script defer src="js/min/34-lazy.js?v=cbf9159f"></script>
+<script defer src="js/min/34-lazy.js?v=eb400f67"></script>
 <script defer src="js/min/28-clear-routes.js?v=047284b1"></script>
 <script defer src="js/min/29-near-marks.js?v=17e642c1"></script>
 <script defer src="js/min/30-map-pick.js?v=80726749"></script>

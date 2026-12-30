@@ -1,0 +1,1 @@
+function qkShow(n){let e=$("qkInfo");e||(e=document.createElement("div"),e.id="qkInfo",e.setAttribute("role","dialog"),document.body.appendChild(e)),e.innerHTML=`<button class="ib sm" id="qkX" aria-label="إغلاق">${ico("x")}</button>`+n,e.hidden=!1,$("qkX").onclick=()=>{e.hidden=!0}}map.on("click",()=>{const n=$("qkInfo");n&&(n.hidden=!0)});

@@ -85,7 +85,7 @@ const RafiqData=(()=>{
     mycams:v=>list(v,300,p=>record(p)&&id(p.id)&&ll(p.p)&&(p.max===null||num(p.max,0,200))&&(p.dir===null||num(p.dir,0,360)))?v.map(p=>({id:p.id,p:ll(p.p),max:p.max,dir:p.dir,mine:true})):undefined,
     alarms:v=>list(v,100,alarm)?v.map(a=>({id:a.id,h:a.h,m:a.m,d:[...new Set(a.d)],on:a.on,once:a.once||0,label:name(a.label,100),snd:a.snd==='chime'?'chime':'siren'})):undefined,
     pralarm:v=>record(v)&&record(v.on)&&[0,5,10,15,30].includes(v.off)?{on:Object.fromEntries(['fajr','dhuhr','asr','maghrib','isha'].filter(k=>typeof v.on[k]==='boolean').map(k=>[k,v.on[k]])),off:v.off,voice:v.voice!==false,snd:v.snd==='siren'?'siren':'chime',fired:{}}:undefined,
-    ovl:v=>record(v)?Object.fromEntries(Object.entries(v).filter(([k,x])=>(['quake','volc','ndvi','rain','cloud','traffic','relief','sand','cams','chk','shops'].includes(k)&&typeof x==='boolean')||(k==='h'&&[0,3,6,12].includes(x))||(k==='qp'&&['day','week','month'].includes(x))||(k==='qm'&&['2.5','4.5','all'].includes(x)))):undefined
+    ovl:v=>record(v)?Object.fromEntries(Object.entries(v).filter(([k,x])=>(['ndvi','rain','cloud','traffic','relief','sand','cams','chk','shops'].includes(k)&&typeof x==='boolean')||(k==='h'&&[0,3,6,12].includes(x))||(k==='qp'&&['day','week','month'].includes(x))||(k==='qm'&&['2.5','4.5','all'].includes(x)))):undefined
   };
   function portable(key,value){
     if(typeof key!=='string'||!key.startsWith('rafiq.'))return {skip:true};
