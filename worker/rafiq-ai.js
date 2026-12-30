@@ -8,7 +8,7 @@
 // الإصدار 6: حد يومي 60 سؤال لكل جوال (التطبيق نفسه يوقف عند 50)
 // الإصدار 7: GET /places يجيب المحلات القريبة من Google Places API (New) — مفتاحها Secret باسم GOOGLE_PLACES_KEY
 //   حد يومي عام (GP_DAY، الافتراضي 160 ≈ 5000 شهرياً = المجاني) وحد لكل جهاز 60 في اليوم. ما نخزّن نتائج قوقل (شروطهم)
-// الإصدار 9.4: يقبل طلبات تطبيق الآيفون (capacitor://rafiqalmishwar.com). الإصدار 9.3: GET /trf?z=&x=&y= يمرر صور الزحمة الحية من TomTom Traffic Flow بنفس مفتاح TOMTOM_KEY، مع تخزين دقيقتين وحد يومي TRF_TILES_DAY (الافتراضي 20000). الإصدار 9.2: /air يقرأ رد adsb.fi الصحيح (المفتاح اسمه aircraft مو ac)، قبلها كان يتجاهله. الإصدار 9.1: /air يسأل adsb.lol وadsb.fi مع بعض ويدمجهم حسب رمز الطائرة. الإصدار 9.0: GET /tt?z=&x=&y= يمرر صور خريطة TomTom بالعربي (512 بكسل) بمفتاح TOMTOM_KEY بدون ما يطلع المفتاح للجوال، مع تخزين يوم في Cloudflare وحد يومي TT_TILES_DAY (الافتراضي 40000). الإصدار 8.9: GET /gtiles يعطي التطبيق مفتاح خرائط قوقل (Secret باسم GOOGLE_TILES_KEY، مقيّد على نطاق الموقع وMap Tiles API). الإصدار 8.8: كل مسار يقبل طرقه بس، وحد لحجم الطلب لكل مسار، ورد 502 مرتب إذا صار خطأ. الإصدار 8.7: /airroute يجرّب adsbdb إذا ما رد adsb.lol، وما يخزّن النتيجة الفاضية. الإصدار 8.6: GET /airroute مسار الرحلة (من وين لوين) من adsb.lol routeset (ODbL)، و/air يرجع معدل الصعود والنزول ورمز الطوارئ. الإصدار 8.5: GET /esri يعطي التطبيق مفتاح Esri (Secret باسم ESRI_KEY، مقيّد على نطاق الموقع وخرائط الأساس). الإصدار 8.4: GET /link يفك روابط قوقل ماب القصيرة (maps.app.goo.gl) ويرجع الإحداثيات. الإصدار 8.3: /usage و /feedback ورمز المالك السري (OWNER_CODE). الإصدار 8.2: مسار /air للطائرات. الإصدار 8.1: مسار /status لشاشة «حالة الخدمات» (يذكر المهيأ فقط، بدون مفاتيح). الإصدار 8: نفس /places يستخدم TomTom Search إذا ما فيه مفتاح قوقل — مفتاحه Secret باسم TOMTOM_KEY (2,500 طلب مجاني يومياً، الحد هنا TT_DAY الافتراضي 2000)
+// الإصدار 9.4: يقبل طلبات تطبيق الآيفون (capacitor://rafiqalmishwar.com). وانحذفت مسارات الطائرات /air و/airroute (الطائرات صارت رابط Flightradar24 في التطبيق). الإصدار 9.3: GET /trf?z=&x=&y= يمرر صور الزحمة الحية من TomTom Traffic Flow بنفس مفتاح TOMTOM_KEY، مع تخزين دقيقتين وحد يومي TRF_TILES_DAY (الافتراضي 20000). الإصدار 9.2: /air يقرأ رد adsb.fi الصحيح (المفتاح اسمه aircraft مو ac)، قبلها كان يتجاهله. الإصدار 9.1: /air يسأل adsb.lol وadsb.fi مع بعض ويدمجهم حسب رمز الطائرة. الإصدار 9.0: GET /tt?z=&x=&y= يمرر صور خريطة TomTom بالعربي (512 بكسل) بمفتاح TOMTOM_KEY بدون ما يطلع المفتاح للجوال، مع تخزين يوم في Cloudflare وحد يومي TT_TILES_DAY (الافتراضي 40000). الإصدار 8.9: GET /gtiles يعطي التطبيق مفتاح خرائط قوقل (Secret باسم GOOGLE_TILES_KEY، مقيّد على نطاق الموقع وMap Tiles API). الإصدار 8.8: كل مسار يقبل طرقه بس، وحد لحجم الطلب لكل مسار، ورد 502 مرتب إذا صار خطأ. الإصدار 8.7: /airroute يجرّب adsbdb إذا ما رد adsb.lol، وما يخزّن النتيجة الفاضية. الإصدار 8.6: GET /airroute مسار الرحلة (من وين لوين) من adsb.lol routeset (ODbL)، و/air يرجع معدل الصعود والنزول ورمز الطوارئ. الإصدار 8.5: GET /esri يعطي التطبيق مفتاح Esri (Secret باسم ESRI_KEY، مقيّد على نطاق الموقع وخرائط الأساس). الإصدار 8.4: GET /link يفك روابط قوقل ماب القصيرة (maps.app.goo.gl) ويرجع الإحداثيات. الإصدار 8.3: /usage و /feedback ورمز المالك السري (OWNER_CODE). الإصدار 8.2: مسار /air للطائرات. الإصدار 8.1: مسار /status لشاشة «حالة الخدمات» (يذكر المهيأ فقط، بدون مفاتيح). الإصدار 8: نفس /places يستخدم TomTom Search إذا ما فيه مفتاح قوقل — مفتاحه Secret باسم TOMTOM_KEY (2,500 طلب مجاني يومياً، الحد هنا TT_DAY الافتراضي 2000)
 
 // capacitor://rafiqalmishwar.com = تطبيق الآيفون (أندرويد أصله https://rafiqalmishwar.com نفسه)
 const ALLOWED = ['https://rafiqalmishwar.com', 'https://www.rafiqalmishwar.com', 'capacitor://rafiqalmishwar.com'];
@@ -301,77 +301,6 @@ async function feedback(req, env, origin) {
   return json({ ok: true }, 200, origin);
 }
 
-// الإصدار 8.2: GET /air?lat=&lon=&dist= — الطائرات حول نقطة من adsb.lol (واحتياطي adsb.fi)، لأن المتصفح ما يقدر يوصلها مباشرة.
-//   بدون مفاتيح. نخزن النتيجة 10 ثواني لكل منطقة (0.1°) عشان ما نضغط المصدر.
-async function air(req, origin, ctx) {
-  if (req.method !== 'GET') return json({ error: 'method' }, 405, origin);
-  const u = new URL(req.url), la = +u.searchParams.get('lat'), lo = +u.searchParams.get('lon');
-  const dist = Math.max(5, Math.min(100, Math.round(+u.searchParams.get('dist') || 60)));
-  if (!u.searchParams.get('lat')?.trim() || !u.searchParams.get('lon')?.trim() || !isFinite(la) || !isFinite(lo) || Math.abs(la) > 90 || Math.abs(lo) > 180) return json({ error: 'bad' }, 400, origin);
-  const rl = la.toFixed(1), ro = lo.toFixed(1);
-  const key = new Request(`https://air.cache/${rl}/${ro}/${dist}`), cache = caches.default;
-  let hit = await cache.match(key);
-  if (!hit) {
-    // نسأل المصدرين مع بعض وندمجهم: تغطية كل واحد تعتمد على متطوعين، وأحيانًا واحد يشوف طيارة أو ثنتين بس
-    const srcs = [`https://api.adsb.lol/v2/lat/${rl}/lon/${ro}/dist/${dist}`, `https://opendata.adsb.fi/api/v2/lat/${rl}/lon/${ro}/dist/${dist}`];
-    const got = await Promise.all(srcs.map(async s => {
-      const c = new AbortController(), t = setTimeout(() => c.abort(), 6000);
-      try { const r = await fetch(s, { signal: c.signal, headers: { 'User-Agent': 'rafiqalmishwar.com (contact via site)' }, cf: { cacheTtl: 0 } }); if (!r.ok) return null; const j = await r.json(); const list = Array.isArray(j?.ac) ? j.ac : Array.isArray(j?.aircraft) ? j.aircraft : null; return list ? { host: new URL(s).hostname, ac: list } : null; } catch (_) { return null; } finally { clearTimeout(t); }
-    }));
-    let data = null, src = '';
-    const ok = got.filter(Boolean);
-    if (ok.length) {
-      const seen = new Map();
-      for (const g of ok) for (const a of g.ac) { const k = String(a?.hex || ''); if (!k) continue; const old = seen.get(k); if (!old || (+a.seen_pos || 99) < (+old.seen_pos || 99)) seen.set(k, a); }
-      data = { ac: [...seen.values()] };
-      src = ok.filter(g => g.ac.length).map(g => g.host).join('+') || ok[0].host;
-    }
-    if (!data) return json({ error: 'air' }, 502, origin);
-    const ac = data.ac.filter(a => Number.isFinite(a?.lat) && Math.abs(a.lat)<=90 && Number.isFinite(a.lon) && Math.abs(a.lon)<=180).slice(0, 150).map(a => ({ hex: a.hex, flight: a.flight, r: a.r, t: a.t, lat: a.lat, lon: a.lon, alt_baro: a.alt_baro, alt_geom: a.alt_geom, gs: a.gs, track: a.track, baro_rate: a.baro_rate, geom_rate: a.geom_rate, squawk: a.squawk, emergency: a.emergency, category: a.category, dbFlags: a.dbFlags }));
-    hit = new Response(JSON.stringify({ ac, src, now: Date.now() }), { headers: { 'content-type': 'application/json', 'Cache-Control': 'max-age=10' } });
-    ctx.waitUntil(cache.put(key, hit.clone()));
-  }
-  const res = new Response(hit.body, { status: 200, headers: { ...cors(origin), 'content-type': 'application/json', 'Cache-Control': 'no-store' } });
-  return res;
-}
-
-// ===== /airroute: من وين لوين للرحلة، من قاعدة مسارات adsb.lol (ODbL). ADS-B نفسه ما يرسل المسار =====
-const routeHits = new Map();
-async function airroute(req, origin, ctx) {
-  if (req.method !== 'GET') return json({ error: 'method' }, 405, origin);
-  const ip = req.headers.get('CF-Connecting-IP') || 'x', min = Math.floor(Date.now() / 60000), h = routeHits.get(ip);
-  if (h && h.m === min) { if (++h.n > 20) return json({ error: 'rate' }, 429, origin); } else routeHits.set(ip, { m: min, n: 1 });
-  if (routeHits.size > 5000) routeHits.clear();
-  const u = new URL(req.url), cs = (u.searchParams.get('cs') || '').trim().toUpperCase(), la = +u.searchParams.get('lat'), lo = +u.searchParams.get('lon');
-  if (!/^[A-Z0-9]{3,8}$/.test(cs) || !isFinite(la) || !isFinite(lo) || Math.abs(la) > 90 || Math.abs(lo) > 180) return json({ error: 'bad' }, 400, origin);
-  const key = new Request('https://route2.cache/' + cs), cache = caches.default;
-  let hit = await cache.match(key);
-  if (!hit) {
-    const UA = { 'User-Agent': 'rafiqalmishwar.com (contact via site)', Accept: 'application/json' };
-    let out = null, dbg = '';
-    // 1) adsb.lol routeset
-    try {
-      const r = await fetch('https://api.adsb.lol/api/0/routeset', { method: 'POST', headers: { ...UA, 'Content-Type': 'application/json' }, body: JSON.stringify({ planes: [{ callsign: cs, lat: la, lng: lo }] }) });
-      const t = await r.text(); dbg = 'lol ' + r.status + ' ' + t.slice(0, 60);
-      let x = null; try { const j = JSON.parse(t); x = Array.isArray(j) ? j[0] : null; } catch (_) {}
-      const ap = Array.isArray(x?._airports) ? x._airports.slice(0, 4).map(a => ({ icao: String(a.icao || '').slice(0, 4), iata: String(a.iata || '').slice(0, 3), name: String(a.name || '').slice(0, 80), city: String(a.location || '').slice(0, 60), cc: String(a.countryiso2 || '').slice(0, 2), lat: +a.lat, lon: +a.lon })) : [];
-      if (ap.length >= 2) out = { cs, airline: String(x.airline_code || '').slice(0, 4), number: String(x.number || '').slice(0, 6), plausible: !!x.plausible, route: ap, src: 'adsb.lol' };
-    } catch (e) { dbg = 'lol err'; }
-    // 2) adsbdb (احتياط)
-    if (!out) try {
-      const r = await fetch('https://api.adsbdb.com/v0/callsign/' + cs, { headers: UA });
-      dbg += ' | db ' + r.status;
-      if (r.ok) { const f = (await r.json())?.response?.flightroute;
-        const m = a => a && ({ icao: String(a.icao_code || '').slice(0, 4), iata: String(a.iata_code || '').slice(0, 3), name: String(a.name || '').slice(0, 80), city: String(a.municipality || '').slice(0, 60), cc: String(a.country_iso_name || '').slice(0, 2), lat: +a.latitude, lon: +a.longitude });
-        if (f && f.origin && f.destination) out = { cs, airline: String(f.airline?.icao || '').slice(0, 4), number: String(f.callsign_iata || '').replace(/^[A-Z0-9]{2}/, '').slice(0, 6), plausible: false, route: [m(f.origin), ...(f.midpoint ? [m(f.midpoint)] : []), m(f.destination)], src: 'adsbdb' }; }
-    } catch (e) { dbg += ' | db err'; }
-    if (!out) return json({ cs, route: [], dbg: dbg.slice(0, 160) }, 200, origin);
-    hit = new Response(JSON.stringify(out), { headers: { 'content-type': 'application/json', 'Cache-Control': 'max-age=21600' } });
-    ctx.waitUntil(cache.put(key, hit.clone()));
-  }
-  return new Response(hit.body, { status: 200, headers: { ...cors(origin), 'content-type': 'application/json', 'Cache-Control': 'no-store' } });
-}
-
 // ===== /link: يفك روابط قوقل ماب (القصيرة خصوصاً) ويرجع الإحداثيات =====
 // يتبع التحويلات بنفسه، وكل خطوة لازم تكون على نطاقات قوقل ماب فقط (ما يفتح أي موقع ثاني)
 const LINK_HOST = /^(?:maps\.app\.goo\.gl|goo\.gl|g\.co|consent\.google\.[a-z.]{2,6}|(?:www\.|maps\.)?google\.(?:com|com\.[a-z]{2}|[a-z]{2}|co\.[a-z]{2}))$/i;
@@ -495,7 +424,7 @@ export default {
     if (!ALLOWED.includes(origin)) return new Response('forbidden', { status: 403 });
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(origin) });
     const path = new URL(req.url).pathname;
-    const methods = {'/':['POST'], '/gis':['GET','POST'], '/status':['GET'], '/places':['GET'], '/air':['GET'], '/link':['GET'], '/airroute':['GET'], '/esri':['GET'], '/gtiles':['GET'], '/tt':['GET'], '/trf':['GET'], '/vapid':['GET'], '/push':['POST'], '/usage':['POST'], '/feedback':['POST']};
+    const methods = {'/':['POST'], '/gis':['GET','POST'], '/status':['GET'], '/places':['GET'], '/link':['GET'], '/esri':['GET'], '/gtiles':['GET'], '/tt':['GET'], '/trf':['GET'], '/vapid':['GET'], '/push':['POST'], '/usage':['POST'], '/feedback':['POST']};
     if (!Object.hasOwn(methods,path)) return json({error:'not_found'},404,origin);
     if (!methods[path].includes(req.method)) return json({error:'method'},405,origin);
     if (req.method === 'POST') {
@@ -522,9 +451,7 @@ export default {
     }
     if (new URL(req.url).pathname === '/gis') return req.method === 'GET' ? gis(env, origin, ctx) : gisAdd(req, env, origin);
     if (new URL(req.url).pathname === '/places') return places(req, env, origin, ctx);
-    if (new URL(req.url).pathname === '/air') return air(req, origin, ctx);
     if (new URL(req.url).pathname === '/link') return link(req, origin, ctx);
-    if (new URL(req.url).pathname === '/airroute') return airroute(req, origin, ctx);
     if (new URL(req.url).pathname === '/tt') return ttTile(req, env, origin, ctx);
     if (new URL(req.url).pathname === '/trf') return trfTile(req, env, origin, ctx);
     if (new URL(req.url).pathname === '/gtiles') { const r = json({ key: typeof env.GOOGLE_TILES_KEY === 'string' ? env.GOOGLE_TILES_KEY.trim() : '' }, 200, origin); r.headers.set('Cache-Control', 'no-store'); return r; }

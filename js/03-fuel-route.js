@@ -206,7 +206,7 @@ function wxHtml(w,where,ll){const now=Date.now(),x=wxAt(w,now);if(!x)return'';
   if(x.gust>=50)tips.push('💨 هبات رياح تصل '+Math.round(x.gust)+' كم/س، انتبه لو بتخيّم');
   if(best)tips.push(best.k===0?`🚶 الجو الحين مناسب للمشي (حوالي ${best.feel}°)، استغله للساعتين الجاية`:`🚶 أنسب وقت للمشي: من ${hr(best.t)} إلى ${hr(best.t+7200000)} (حوالي ${best.feel}°)`);
   return`<div class="wxn"><span class="wxi">${wxIc(x)}</span><b>${Math.round(x.tmp)}°</b><div><span>${wxTx(x)} · يحس كأنه ${Math.round(x.feel)}°</span><small>${esc(where)} · ${dark}</small></div></div>
-    <div class="wxr"><span class="${rain>=40?'hot':''}">💧 مطر ${rain}%<small>خلال 3 ساعات</small></span><span>💨 ${wsp(x.wind)}<small>هبات ${seaUnits()?Math.round(x.gust/1.852):Math.round(x.gust)}</small></span><span>🔆 ${x.day?Math.round(x.uv):'—'}<small>${x.day?'أشعة '+uvTx(x.uv):'ليل'}</small></span><span>🕌 ${PRN[nx[0]]}<small>${clock(nx[1])}</small></span></div>
+    <div class="wxr"><span class="${rain>=40?'hot':''}">💧 مطر ${rain}%<small>خلال 3 ساعات</small></span><span>💨 ${wsp(x.wind)}<small>هبات ${Math.round(x.gust)}</small></span><span>🔆 ${x.day?Math.round(x.uv):'—'}<small>${x.day?'أشعة '+uvTx(x.uv):'ليل'}</small></span><span>🕌 ${PRN[nx[0]]}<small>${clock(nx[1])}</small></span></div>
     <div class="wxh" aria-label="الساعات الجاية">${hs.map(y=>`<div><small>${hr(y.t)}</small><i>${wxIc(y)}</i><b>${Math.round(y.tmp)}°</b><em class="${y.pp>=40?'hot':''}">${y.pp?y.pp+'%':''}</em></div>`).join('')}</div>
     ${tips.length?`<ul class="wxt">${tips.map(t=>'<li>'+t+'</li>').join('')}</ul>`:''}`}
 let wxPaintKey='',wxPaintAt=0,wxPaintPending=null,wxLastKey='';

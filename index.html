@@ -310,7 +310,7 @@ body.playing #card,body.playing .fabs{opacity:0;pointer-events:none;transition:o
 </svg><img src="falcon-sticker.svg" alt="" draggable="false"></label>
     <input id="q" type="search" enterkeyhint="search" placeholder="ابحث أو اسأل رفيق…" aria-label="بحث" autocomplete="off">
     <button type="button" class="mic" id="bMic" aria-label="اسأل بصوتك" title="اسأل بصوتك"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3.5"/><path d="M8.5 21.5h7"/></svg></button>
-    <button type="button" class="ib rf-check" aria-label="التحقق من تحديث رفيق" aria-describedby="rfVersion" title="التحقق من تحديث رفيق"><span aria-hidden="true">↻</span><bdi id="rfVersion" dir="ltr">31.8</bdi></button><button type="button" id="rfStore" aria-label="متجر، بحث المنشآت" aria-haspopup="dialog" aria-controls="rfShop"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 10v11h18V10M2 8l2-5h16l2 5v1a2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0V8ZM2 8h20M9 21v-6h6v6"/></svg><span>متجر</span></button>
+    <button type="button" class="ib rf-check" aria-label="التحقق من تحديث رفيق" aria-describedby="rfVersion" title="التحقق من تحديث رفيق"><span aria-hidden="true">↻</span><bdi id="rfVersion" dir="ltr">31.9</bdi></button><button type="button" id="rfStore" aria-label="متجر، بحث المنشآت" aria-haspopup="dialog" aria-controls="rfShop"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 10v11h18V10M2 8l2-5h16l2 5v1a2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0V8ZM2 8h20M9 21v-6h6v6"/></svg><span>متجر</span></button>
     <button type="submit" aria-label="بحث"><svg class="i"><use href="#i-search"/></svg></button>
   </form>
   <dialog id="rfShop" aria-labelledby="rfShopTitle" dir="rtl">
@@ -352,28 +352,7 @@ body.playing #card,body.playing .fabs{opacity:0;pointer-events:none;transition:o
 .tile i{display:block;height:46px;margin-bottom:5px}
 .tile[aria-pressed=true]{border-color:var(--acc)}
 .sw-topo{background:repeating-radial-gradient(circle at 30% 70%,#e8dcc0 0 5px,#c9a874 6px 7px)}
-.wxsea .sh{margin-top:14px}.wxsea-r{display:grid;gap:4px;padding:12px 14px;border-radius:14px;background:var(--chip);border-inline-start:4px solid #2f8fd0}.wxsea-r.warn{border-color:#d4a64a}.wxsea-r.bad{border-color:#b3261e}.wxsea-r>b{font-size:16px}
 .galr .seg button{min-width:0;white-space:normal;line-height:1.15}
-body:not([data-base="sea"]) #fSea{display:none!important}
-.ancbar{position:fixed;z-index:1390;right:12px;top:calc(env(safe-area-inset-top,0px) + 150px);max-width:calc(100vw - 150px);padding:9px 16px;border-radius:999px;border:1px solid #2f8fd0;background:#0e2a44;color:#fff;font:700 14px Tajawal,system-ui,sans-serif;box-shadow:0 4px 14px #0005;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ancbar.bad{background:#b3261e;border-color:#fff;animation:ancPulse 1s ease-in-out infinite}
-@keyframes ancPulse{50%{transform:scale(1.05)}}
-@media(prefers-reduced-motion:reduce){.ancbar.bad{animation:none}}
-.seav h3{margin:10px 0 0;font:700 16px/1.3 "Readex Pro",Tajawal,sans-serif}
-.seav .seast{padding:10px 14px;border-radius:14px;background:var(--chip);border-inline-start:4px solid #2f8fd0;font-weight:700}.seav .seast.bad{border-color:#b3261e;color:#b3261e}
-.seav .ex{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:var(--chip)}
-.seav .ex small{display:block;color:var(--mut);font-size:13px}
-.airmk{width:24px;height:24px;filter:drop-shadow(0 1px 2px #0006)}.airmk svg{display:block}
-.airmk{cursor:pointer}.airmk.sel svg path{fill:#d4a017}.airmk.sel{transform-origin:center;scale:1.35}.airmk.emg svg path{fill:#c62828}
-.plroute{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:14px;background:rgba(212,160,23,.12);margin:6px 0}.plroute div{display:grid;text-align:center;flex:1}.plroute small{opacity:.7}.plroute span{font-size:20px}.airrow{cursor:pointer}
-.apmk{width:26px;height:26px;display:grid;place-items:center;border-radius:50%;background:#fff;border:2px solid #1d4f91;font-size:14px;box-shadow:0 1px 4px #0004}
-.airv h3{margin:10px 0 0;font:700 16px/1.3 "Readex Pro",Tajawal,sans-serif}
-.airv .ex{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:var(--chip)}
-.airv .ex small{display:block;color:var(--mut);font-size:13px}
-.plv .ex{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:9px 12px;border-bottom:1px solid var(--line)}.plv .ex span{color:var(--mut)}.plv .grid2{margin-top:12px}.airv .airgo{display:flex;align-items:center;gap:8px}
-.airv .seast{padding:10px 14px;border-radius:14px;background:var(--chip);border-inline-start:4px solid #2f8fd0;font-weight:700}.airv .seast.ok{border-color:#1f8a4c}.airv .seast.warn{border-color:#d4a64a}.airv .seast.bad{border-color:#b3261e}
-.airt{width:100%;border-collapse:collapse;font-size:14.5px}.airt td{padding:7px 4px;border-bottom:1px solid var(--line)}.airt td.num{text-align:left;font-weight:700;white-space:nowrap}
-.sw-sea{background:radial-gradient(circle at 78% 22%,#e9e3cf 0 16%,transparent 17%),linear-gradient(160deg,#cfe6f3,#7fb4d6 45%,#2f6f9f)}
 .sw-sat{background:radial-gradient(circle at 70% 30%,#8a7552,#4b3d27 60%,#2b3a2a)}
 .sw-ter{background:radial-gradient(circle at 30% 30%,#e9e3cf 0 18%,transparent 19%),linear-gradient(135deg,#cfd8b4,#b9a27c 55%,#8f7a5a)}
 .sw-goo{background:conic-gradient(from 200deg,#4285f4 0 25%,#34a853 0 50%,#fbbc05 0 75%,#ea4335 0);mask:radial-gradient(circle,transparent 30%,#000 31%);-webkit-mask:radial-gradient(circle,transparent 30%,#000 31%)}
@@ -400,14 +379,12 @@ body.gmode .ovbar,body.gmode .top,body.gmode .fabs,body.gmode #card{visibility:h
 <div class="lay glass" id="lay" hidden>
   <div class="map-actions">  <button type="button" class="btn" id="fFit" aria-label="اعرض الكل" title="اعرض الكل"><svg class="i"><use href="#i-fit"/></svg><span>اعرض الكل</span></button>
   <button type="button" class="btn" id="fDrive" aria-label="وضع القيادة" title="وضع القيادة: السرعة وكاميرات ساهر"><svg class="i" viewBox="0 0 24 24"><path d="M5 17h14v-4l-2-5H7l-2 5z"/><path d="M5 13h14"/><circle cx="8" cy="17" r="1.6"/><circle cx="16" cy="17" r="1.6"/></svg><span>القيادة</span></button>
-  <button type="button" class="btn" id="fSea" hidden aria-label="أدوات البحر" title="أدوات البحر: مرساي، تنبيه المرساة، أماكن الصيد"><span aria-hidden="true" style="font-size:18px;line-height:1">⚓</span><span>البحر</span></button>
 </div>
   <h3>نوع الخريطة</h3>
   <div class="tiles">
     <button class="tile" id="tVec"><i class="sw-vec"></i>حديثة</button>
     <button class="tile" id="tTopo"><i class="sw-topo"></i>برّية</button>
     <button class="tile" id="tTer"><i class="sw-ter"></i>تضاريس</button>
-    <button class="tile" id="tSea" hidden><i class="sw-sea"></i>بحرية</button>
     <button class="tile" id="tSat"><i class="sw-sat"></i>فضائية</button>
     <button class="tile" id="tGen"><i class="sw-gen"></i>عامة</button>
     <button class="tile" id="tGoo"><i class="sw-goo"></i>قوقل</button>
@@ -581,7 +558,7 @@ details summary{cursor:pointer;color:var(--mut);font-weight:700;min-height:40px;
 <div id="toast" class="glass" role="status"></div>
 
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script defer src="js/min/00-config.js?v=7fff4e7a"></script>
+<script defer src="js/min/00-config.js?v=6ccc2439"></script>
 <script defer src="js/min/00-data-input.js?v=c59fffc1"></script>
 <script defer src="js/min/00-ingest.js?v=df643225"></script>
 <script defer src="js/min/00-map-runtime.js?v=9cf91288"></script>
@@ -592,11 +569,11 @@ details summary{cursor:pointer;color:var(--mut);font-weight:700;min-height:40px;
 <script defer src="js/min/00-pwa.js?v=3b7c9be4"></script>
 <script defer src="js/min/00-runtime.js?v=113b3081"></script>
 <script defer src="js/min/00-services.js?v=d5232666"></script>
-<script defer src="js/min/01-core.js?v=fd9ce8fc"></script>
+<script defer src="js/min/01-core.js?v=7dff8613"></script>
 <script defer src="js/min/02-location.js?v=3e4f1e86"></script>
-<script defer src="js/min/03-fuel-route.js?v=8278224d"></script>
-<script defer src="js/min/04-weather.js?v=5cbdce0f"></script>
-<script defer src="js/min/05-drive.js?v=4adef88f"></script>
+<script defer src="js/min/03-fuel-route.js?v=3185aef6"></script>
+<script defer src="js/min/04-weather.js?v=013ffcd1"></script>
+<script defer src="js/min/05-drive.js?v=9a7c785e"></script>
 <script defer src="js/min/06-search-ai.js?v=3e3ecb74"></script>
 <script defer src="js/min/07-voice.js?v=f722984f"></script>
 <script defer src="js/min/08-saved-barr.js?v=a1bfb001"></script>
@@ -604,8 +581,8 @@ details summary{cursor:pointer;color:var(--mut);font-weight:700;min-height:40px;
 <script defer src="js/min/10-compass-places.js?v=5743dddd"></script>
 <script defer src="js/min/11-group.js?v=5edb8126"></script>
 <script defer src="js/min/12-walkie.js?v=d58b8842"></script>
-<script defer src="js/min/13-views.js?v=2806c7b6"></script>
-<script defer src="js/min/14-offline-gpx.js?v=998b5919"></script>
+<script defer src="js/min/13-views.js?v=65863fca"></script>
+<script defer src="js/min/14-offline-gpx.js?v=0754e21a"></script>
 <script defer src="js/min/15-settings-prayer.js?v=9dc14bcb"></script>
 <script defer src="js/min/16-overlays.js?v=18912067"></script>
 <script defer src="js/min/17-start.js?v=bdfa24eb"></script>
@@ -686,7 +663,6 @@ body{font-size:15.5px;letter-spacing:0}
 .fabs{gap:0;border-radius:18px;overflow:hidden;background:var(--glass);-webkit-backdrop-filter:blur(22px) saturate(1.6);backdrop-filter:blur(22px) saturate(1.6);border:1px solid var(--line);box-shadow:var(--sh)}
 .fabs .fab{border-radius:0;border:0;border-bottom:1px solid var(--line);box-shadow:none;background:transparent;width:50px;height:50px;-webkit-backdrop-filter:none;backdrop-filter:none}
 .fabs .fab:last-child{border-bottom:0}
-#fAir[aria-pressed="true"]{background:rgba(212,160,23,.28)!important;color:#7a5a00}
 .search{border-radius:20px;height:56px}
 .brand{box-shadow:0 4px 12px rgba(229,80,27,.35)}
 .res{border-radius:18px}
@@ -1680,8 +1656,6 @@ body.redm::after{content:"";position:fixed;left:0;right:0;top:0;bottom:calc(-1 *
 <script defer src="js/min/32-places-search.js?v=35337290"></script>
 <script defer src="js/min/33-suggestions.js?v=5164d511"></script>
 <script defer src="js/min/36-split.js?v=493973dd"></script>
-<!-- مجمّد: البحر (js/37-sea.js) -->
-<!-- مجمّد: الطائرات (js/38-air.js) — يكفي زر Flightradar24 في المزيد -->
 <script defer src="js/min/39-native.js?v=655f5571"></script>
 <style>@media(min-width:900px){body:not([data-view="home"]) #card .grab,body:not([data-view="home"]) #card .thead{cursor:move}#card.cdrag{transition:none!important;user-select:none;box-shadow:0 24px 60px rgba(8,12,30,.5)!important}}</style>
 <link rel="stylesheet" href="css/07-brand.css?v=1860267e">
@@ -1709,7 +1683,7 @@ width:min(94vw,460px)!important;max-height:calc(90dvh - var(--tb))!important;ove
 #rfHub button:focus-visible{outline:3px solid #996b09;outline-offset:1px}
 #rfHub button:disabled{opacity:.6}
 </style>
-<script defer src="js/35-dock.js?v=5db3c5eb"></script>
+<script defer src="js/35-dock.js?v=f801a6df"></script>
 <style>
 #fSearch{overflow:visible}#fSearch #q{min-width:0}
 #fSearch .brand{position:relative;background:transparent!important;box-shadow:none!important;cursor:text;touch-action:manipulation}

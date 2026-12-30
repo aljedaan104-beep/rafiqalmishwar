@@ -30,7 +30,7 @@
 - إذا ما فيه `GOOGLE_PLACES_KEY`، يستخدم `/places` خدمة TomTom Search بسرّ اسمه `TOMTOM_KEY`.
 - `GET /tt?z=&x=&y=` يمرر صور خريطة TomTom بالعربي (512 بكسل) بنفس `TOMTOM_KEY`، مع تخزين يوم في Cloudflare وحد يومي `TT_TILES_DAY` (الافتراضي 40000). المفتاح ما يطلع للجوال.
 - `GET /trf?z=&x=&y=` (9.3) صور الزحمة الحية من TomTom Traffic Flow بمفتاح `TOMTOM_KEY` (لازم Traffic API مفعّل على المفتاح)، تتخزن دقيقتين، وحد يومي `TRF_TILES_DAY` (الافتراضي 20000).
-- `GET /air` (9.2) يسأل adsb.lol وadsb.fi مع بعض ويدمجهم حسب رمز الطائرة، لأن تغطية كل واحد تعتمد على متطوعين. ملاحظة: adsb.fi يرجّع القائمة باسم `aircraft` مو `ac`.
+- (9.4) انحذفت مسارات الطائرات `/air` و`/airroute`: الطائرات في التطبيق صارت رابط Flightradar24. وصار الخادم يقبل `capacitor://rafiqalmishwar.com` لتطبيق الآيفون.
 - حد يومي `TT_DAY` (اختياري، الافتراضي 2000؛ المجاني عند TomTom 2,500 طلب يومياً).
 
 ## الإصدار 8.1: فحص الخدمات

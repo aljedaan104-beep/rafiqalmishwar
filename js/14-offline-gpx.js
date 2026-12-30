@@ -1,10 +1,8 @@
 // رفيق المشوار: الخرائط بدون نت، GPX، نقاط وتنبيهات الربع
 // ================= خرائط بدون إنترنت =================
 const TILES='rafiq-tiles-v1',TILE_MAX=9000;
-const OFF_URL={gen:[ESRI+'World_Street_Map/MapServer/tile/{z}/{y}/{x}'],topo:[ESRI+'World_Topo_Map/MapServer/tile/{z}/{y}/{x}'],sat:[ESRI+'World_Imagery/MapServer/tile/{z}/{y}/{x}',ESRI+'Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}'],
-  // البحرية: أساس المحيطات وأسماؤه (أقصى دقة 13). علامات OpenSeaMap ما تنحفظ احتراماً لسيرفرهم التطوعي
-  sea:[ESRI+'Ocean/World_Ocean_Base/MapServer/tile/{z}/{y}/{x}',ESRI+'Ocean/World_Ocean_Reference/MapServer/tile/{z}/{y}/{x}']};
-const OFF_KB={gen:16,topo:20,sat:30,sea:14};const OFF_ZMAX={sea:13};
+const OFF_URL={gen:[ESRI+'World_Street_Map/MapServer/tile/{z}/{y}/{x}'],topo:[ESRI+'World_Topo_Map/MapServer/tile/{z}/{y}/{x}'],sat:[ESRI+'World_Imagery/MapServer/tile/{z}/{y}/{x}',ESRI+'Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}']};
+const OFF_KB={gen:16,topo:20,sat:30};const OFF_ZMAX={};
 let offAreas=LSj('rafiq.offAreas',[]);if(!Array.isArray(offAreas))offAreas=[];
 const off={busy:false,mutating:false,done:0,total:0,fail:0,layer:null,est:null};
 const offLocked=()=>off.busy||off.mutating;

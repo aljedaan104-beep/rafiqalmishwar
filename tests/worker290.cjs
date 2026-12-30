@@ -8,7 +8,7 @@ const check=async(r,status)=>assert.equal((await w.fetch(r,{},{})).status,status
 await check(req('/unknown','POST','{}'),404);
 await check(req('/gis','DELETE'),405);
 await check(req('/esri','POST','{}'),405);
-await check(req('/air?lon=0'),400);
+await check(req('/air?lon=0'),404);
 await check(req('/','POST','null'),400);
 await check(req('/feedback','POST','x'.repeat(6001)),413);
 await check(req('/usage','POST','ع'.repeat(4001)),413);

@@ -18,7 +18,7 @@ function current(){
  if(panel.open)return panel.dataset.section;
  if(body.classList.contains('hmOpen'))return 'more';
  const page=body.dataset.view||'home';
- if(page==='home'||page==='sea')return 'home';
+ if(page==='home')return 'home';
  if(['set','sugg','split','fatwa'].includes(page))return 'more';
  if(groups.nearby.some(([key])=>key===page))return 'nearby';
  return 'journeys'

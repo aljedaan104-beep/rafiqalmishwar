@@ -320,7 +320,7 @@ wx:{html(){const[ll,where]=wxSpot(),P=ajCurrent(),T=WXT,w=WXC.peek(wxKey(ll)),ht
   $('wxOther').onclick=()=>{const c=map.getCenter(),ll=[c.lat,c.lng];WXP={ll,n:nearName(ll)||'وسط الخريطة'};toast('🗺️ هذا طقس وسط الخريطة. حرّك الخريطة واضغط «مكان ثاني» لمكان غيره');render()};
   if($('wxMe'))$('wxMe').onclick=()=>{WXP=null;render()};
   if($('wxAsk'))$('wxAsk').onclick=()=>aiAsk('وش رأيك بالأجواء اليوم وبكرة عند '+(WXP?WXP.n:'موقعي')+' للطلعة البرية؟ اذكر المطر والغبار والرياح والبرد');
-  ajLoad();if($('wxSea'))seaWx(wxSpot()[0])}},
+  ajLoad()}},
 
 
 pray:{html(){const[ll,where]=prSpot(),now=Date.now(),p=prayers(ll[0],ll[1],now),nx=prNext(ll,now),A=prCfg(),K=[21.422487,39.826206],qb=Math.round(brg(ll,K)),qd=hav(ll,K);
@@ -858,7 +858,7 @@ measure:{html(){const d=cur.dist||cur.line,has=pts.length>1;return`<div class="v
   $('bGpx').onclick=()=>pts.length<2?toast('حدد نقطتين على الأقل'):saveGpx(mname||((endName('a')||'')+' - '+(endName('b')||'')),curGeo(),ptsWpts());
   $('bOffR').onclick=()=>{if(pts.length<2)return toast('حدد الطريق أول');off.layer=null;off.est=offPlan('route');off.from='measure';setView('offline',true)}}},
 
-offline:{html(){const p=off.est||(!offLocked()?(off.est=offPlan('area')):null),mb=offMB(p),L0={gen:'عادية',topo:'تضاريس',sat:'قمر صناعي',sea:'بحرية'};
+offline:{html(){const p=off.est||(!offLocked()?(off.est=offPlan('area')):null),mb=offMB(p),L0={gen:'عادية',topo:'تضاريس',sat:'قمر صناعي'};
   return`<div class="v">
     <div class="thead"><div class="ttl2">خرائط بدون إنترنت</div><button class="ib" id="ofClose" aria-label="إغلاق">${ico('x')}</button></div>
     ${OFF_PAUSED?`<p class="sub" role="status">⏸️ <b>حفظ الخرائط الجديدة متوقف مؤقتاً.</b> نرتّب ترخيص الخرائط، وبيرجع قريب إن شاء الله. الخرائط اللي حفظتها قبل باقية وتقدر تشوفها تحت.</p>`:`<p class="sub">احفظ الخريطة وأنت متصل، وتظهر لك في البر حتى لو انقطعت الشبكة. تأكد من اكتمال الحفظ وجرب الخريطة قبل مغادرة الشبكة. تحديد الموقع يعتمد على توفر GPS.</p>`}
@@ -979,7 +979,6 @@ map.on('click',e=>{if(!$('lay').hidden){$('lay').hidden=true;return}$('res').hid
   // الخريطة الرئيسية: ضغطة أولى تقفل أي بطاقة مفتوحة، والضغطة على مكان فاضي تفتح بطاقة النقطة
   if(view==='home'&&!document.body.classList.contains('driving')&&window.mpCard){const q=$('qkInfo');if(q&&!q.hidden)return;setTimeout(()=>mpCard(ll),0)}});
 
-$('fSea').onclick=()=>{$('lay').hidden=true;if(VIEWS.sea)setView('sea',true);else toast('حدّث التطبيق عشان تفتح أدوات البحر')};
 $('fFit').onclick=()=>{const all=[...pts];for(const m of live.members.values())all.push([m.la,m.ln]);if(myPos)all.push(myPos);if(live.dest)all.push([live.dest.la,live.dest.ln]);for(const p of track.pts)all.push([p[0],p[1]]);
   if(!all.length)return toast('ما فيه شي أعرضه للحين');if(all.length===1)map.setView(all[0],15);else map.fitBounds(L.latLngBounds(all).pad(.25))};
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){if(live.joined){maybeSend(true);wake()}}else saveTrack(true)});
