@@ -8,7 +8,7 @@
 // الإصدار 6: حد يومي 60 سؤال لكل جوال (التطبيق نفسه يوقف عند 50)
 // الإصدار 7: GET /places يجيب المحلات القريبة من Google Places API (New) — مفتاحها Secret باسم GOOGLE_PLACES_KEY
 //   حد يومي عام (GP_DAY، الافتراضي 160 ≈ 5000 شهرياً = المجاني) وحد لكل جهاز 60 في اليوم. ما نخزّن نتائج قوقل (شروطهم)
-// الإصدار 9.0: GET /tt?z=&x=&y= يمرر صور خريطة TomTom بالعربي (512 بكسل) بمفتاح TOMTOM_KEY بدون ما يطلع المفتاح للجوال، مع تخزين يوم في Cloudflare وحد يومي TT_TILES_DAY (الافتراضي 40000). الإصدار 8.9: GET /gtiles يعطي التطبيق مفتاح خرائط قوقل (Secret باسم GOOGLE_TILES_KEY، مقيّد على نطاق الموقع وMap Tiles API). الإصدار 8.8: كل مسار يقبل طرقه بس، وحد لحجم الطلب لكل مسار، ورد 502 مرتب إذا صار خطأ. الإصدار 8.7: /airroute يجرّب adsbdb إذا ما رد adsb.lol، وما يخزّن النتيجة الفاضية. الإصدار 8.6: GET /airroute مسار الرحلة (من وين لوين) من adsb.lol routeset (ODbL)، و/air يرجع معدل الصعود والنزول ورمز الطوارئ. الإصدار 8.5: GET /esri يعطي التطبيق مفتاح Esri (Secret باسم ESRI_KEY، مقيّد على نطاق الموقع وخرائط الأساس). الإصدار 8.4: GET /link يفك روابط قوقل ماب القصيرة (maps.app.goo.gl) ويرجع الإحداثيات. الإصدار 8.3: /usage و /feedback ورمز المالك السري (OWNER_CODE). الإصدار 8.2: مسار /air للطائرات. الإصدار 8.1: مسار /status لشاشة «حالة الخدمات» (يذكر المهيأ فقط، بدون مفاتيح). الإصدار 8: نفس /places يستخدم TomTom Search إذا ما فيه مفتاح قوقل — مفتاحه Secret باسم TOMTOM_KEY (2,500 طلب مجاني يومياً، الحد هنا TT_DAY الافتراضي 2000)
+// الإصدار 9.1: /air يسأل adsb.lol وadsb.fi مع بعض ويدمجهم حسب رمز الطائرة. الإصدار 9.0: GET /tt?z=&x=&y= يمرر صور خريطة TomTom بالعربي (512 بكسل) بمفتاح TOMTOM_KEY بدون ما يطلع المفتاح للجوال، مع تخزين يوم في Cloudflare وحد يومي TT_TILES_DAY (الافتراضي 40000). الإصدار 8.9: GET /gtiles يعطي التطبيق مفتاح خرائط قوقل (Secret باسم GOOGLE_TILES_KEY، مقيّد على نطاق الموقع وMap Tiles API). الإصدار 8.8: كل مسار يقبل طرقه بس، وحد لحجم الطلب لكل مسار، ورد 502 مرتب إذا صار خطأ. الإصدار 8.7: /airroute يجرّب adsbdb إذا ما رد adsb.lol، وما يخزّن النتيجة الفاضية. الإصدار 8.6: GET /airroute مسار الرحلة (من وين لوين) من adsb.lol routeset (ODbL)، و/air يرجع معدل الصعود والنزول ورمز الطوارئ. الإصدار 8.5: GET /esri يعطي التطبيق مفتاح Esri (Secret باسم ESRI_KEY، مقيّد على نطاق الموقع وخرائط الأساس). الإصدار 8.4: GET /link يفك روابط قوقل ماب القصيرة (maps.app.goo.gl) ويرجع الإحداثيات. الإصدار 8.3: /usage و /feedback ورمز المالك السري (OWNER_CODE). الإصدار 8.2: مسار /air للطائرات. الإصدار 8.1: مسار /status لشاشة «حالة الخدمات» (يذكر المهيأ فقط، بدون مفاتيح). الإصدار 8: نفس /places يستخدم TomTom Search إذا ما فيه مفتاح قوقل — مفتاحه Secret باسم TOMTOM_KEY (2,500 طلب مجاني يومياً، الحد هنا TT_DAY الافتراضي 2000)
 
 const ALLOWED = ['https://rafiqalmishwar.com', 'https://www.rafiqalmishwar.com'];
 const MODEL = 'claude-haiku-5-5';
@@ -311,10 +311,19 @@ async function air(req, origin, ctx) {
   const key = new Request(`https://air.cache/${rl}/${ro}/${dist}`), cache = caches.default;
   let hit = await cache.match(key);
   if (!hit) {
+    // نسأل المصدرين مع بعض وندمجهم: تغطية كل واحد تعتمد على متطوعين، وأحيانًا واحد يشوف طيارة أو ثنتين بس
     const srcs = [`https://api.adsb.lol/v2/lat/${rl}/lon/${ro}/dist/${dist}`, `https://opendata.adsb.fi/api/v2/lat/${rl}/lon/${ro}/dist/${dist}`];
+    const got = await Promise.all(srcs.map(async s => {
+      const c = new AbortController(), t = setTimeout(() => c.abort(), 6000);
+      try { const r = await fetch(s, { signal: c.signal, headers: { 'User-Agent': 'rafiqalmishwar.com (contact via site)' }, cf: { cacheTtl: 0 } }); if (!r.ok) return null; const j = await r.json(); return j && Array.isArray(j.ac) ? { host: new URL(s).hostname, ac: j.ac } : null; } catch (_) { return null; } finally { clearTimeout(t); }
+    }));
     let data = null, src = '';
-    for (const s of srcs) {
-      try { const r = await fetch(s, { headers: { 'User-Agent': 'rafiqalmishwar.com (contact via site)' }, cf: { cacheTtl: 0 } }); if (r.ok) { const j = await r.json(); if (j && Array.isArray(j.ac)) { data = j; src = new URL(s).hostname; break; } } } catch (_) {}
+    const ok = got.filter(Boolean);
+    if (ok.length) {
+      const seen = new Map();
+      for (const g of ok) for (const a of g.ac) { const k = String(a?.hex || ''); if (!k) continue; const old = seen.get(k); if (!old || (+a.seen_pos || 99) < (+old.seen_pos || 99)) seen.set(k, a); }
+      data = { ac: [...seen.values()] };
+      src = ok.filter(g => g.ac.length).map(g => g.host).join('+') || ok[0].host;
     }
     if (!data) return json({ error: 'air' }, 502, origin);
     const ac = data.ac.filter(a => Number.isFinite(a?.lat) && Math.abs(a.lat)<=90 && Number.isFinite(a.lon) && Math.abs(a.lon)<=180).slice(0, 150).map(a => ({ hex: a.hex, flight: a.flight, r: a.r, t: a.t, lat: a.lat, lon: a.lon, alt_baro: a.alt_baro, alt_geom: a.alt_geom, gs: a.gs, track: a.track, baro_rate: a.baro_rate, geom_rate: a.geom_rate, squawk: a.squawk, emergency: a.emergency, category: a.category, dbFlags: a.dbFlags }));

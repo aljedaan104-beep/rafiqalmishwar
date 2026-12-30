@@ -54,7 +54,7 @@ async function loadPlanes(force){
       const x=await r.json();if(!Array.isArray(x?.ac))continue;
       const ac=x.ac.filter(a=>Number.isFinite(a?.lat)&&Math.abs(a.lat)<=90&&Number.isFinite(a.lon)&&Math.abs(a.lon)<=180);
       if(x.ac.length&&!ac.length)continue;
-      j={ac,source:i?'adsb.lol':x.src==='opendata.adsb.fi'?'adsb.fi':x.src==='api.adsb.lol'?'adsb.lol':'خادم رفيق'};break
+      j={ac,source:i?'adsb.lol':String(x.src||'').includes('+')?'adsb.lol و adsb.fi':x.src==='opendata.adsb.fi'?'adsb.fi':x.src==='api.adsb.lol'?'adsb.lol':'خادم رفيق'};break
     }catch(_){}finally{clearTimeout(timer);if(activeRequest===controller)activeRequest=null}
   }
   if(epoch!==generation)return;
@@ -89,7 +89,8 @@ document.addEventListener('visibilitychange',()=>{
 });
 window.addEventListener?.('online',()=>{if(AIR.show&&!document.hidden&&!driving())loadPlanes(true)});
 function setShow(on){stopPolling();clearTraffic();AIR.show=on;if(on&&!document.hidden){startPolling();loadPlanes(true)}drawPlanes();
-  const b=document.getElementById('fAir');if(b&&b.setAttribute)b.setAttribute('aria-pressed',on?'true':'false')}
+  // الزر يولّع بس لما المستخدم شغّلها، مو أثناء التعريف أول الفتح
+  const b=document.getElementById('fAir');if(b&&b.setAttribute)b.setAttribute('aria-pressed',on&&!AIR.intro?'true':'false')}
 // زر ✈️ جنب الطبقات: ضغطة تشغّل الطائرات وتطفيها (ويتذكّرها)، وضغطة مطوّلة تفتح المطارات والدرون والأجواء.
 // عند كل فتح للتطبيق تطلع الطائرات 5 ثواني كتعريف «رفيق معك في البر والبحر والجو» وبعدها تختفي
 (()=>{const fabs=typeof document.querySelector==='function'&&document.querySelector('.fabs');if(!fabs||document.getElementById('fAir'))return;
