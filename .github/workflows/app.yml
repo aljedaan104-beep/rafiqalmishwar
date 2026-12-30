@@ -8,6 +8,8 @@ on:
     branches: [app-native]
   workflow_dispatch:
 concurrency: { group: build-app, cancel-in-progress: true }
+permissions:
+  contents: write
 env:
   SITE_REF: pilot-phase10-20261225
 jobs:
@@ -59,6 +61,17 @@ jobs:
           cp app/build/outputs/bundle/release/app-release.aab ../out/rafiq-almishwar-store.aab
       - uses: actions/upload-artifact@v4
         with: { name: rafiq-android, path: app/out/, retention-days: 30 }
+      - name: رابط تحميل مباشر لنسخة التجربة (إصدار app-test)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: app
+        run: |
+          VER=$(cat www/native-version.txt)
+          cp out/*-test.apk out/rafiq-almishwar-test.apk
+          gh release delete app-test --cleanup-tag -y -R "$GITHUB_REPOSITORY" || true
+          gh release create app-test out/rafiq-almishwar-test.apk -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+            --title "رفيق المشوار — نسخة تجربة أندرويد ($VER)" \
+            --notes "نسخة تجربة للأندرويد مبنية من نسخة الموقع $VER. حمّلها وافتحها، واسمح بالتثبيت من هذا المصدر لو طلب الجوال. مو للمتجر."
 
   ios:
     runs-on: macos-latest
