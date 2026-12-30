@@ -74,7 +74,7 @@ jobs:
             --notes "نسخة تجربة للأندرويد مبنية من نسخة الموقع $VER. حمّلها وافتحها، واسمح بالتثبيت من هذا المصدر لو طلب الجوال. مو للمتجر."
 
   ios:
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     timeout-minutes: 60
     env:
       HAS_ASC: ${{ secrets.ASC_KEY_P8_BASE64 != '' }}
