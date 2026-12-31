@@ -75,6 +75,20 @@ startDrive=function(){const was=drv.on,r=oStart.apply(this,arguments);if(!was&&d
  setTimeout(()=>{if(drv.on)say('وبنبهك على المطبات والإشارات ونقاط التفتيش والزحمة قدّامك')},4500);
  dest();if(myPos)load(myPos)}return r};
 stopDrive=function(){const r=oStop.apply(this,arguments);safe(()=>{if(HZ.trfWas===false){OV.traffic=false;ovApply();HZ.trfWas=null}});const el=$i('dvHaz');if(el)el.hidden=true;document.body.classList.remove('dvq');return r};
+// ---------- حد السرعة من TomTom لما OpenStreetMap ما فيه الحد (أغلب شوارع المملكة) ----------
+const LIM={at:null,h:null,v:null,street:'',t:0,busy:false};window.__lim=LIM;
+// نسأل كل 300 م تقريباً أو لما تلف (أقل شي 5 ثواني بين سؤال وسؤال)، والحد يبقى لين يجينا غيره
+const same=p=>LIM.at&&(drv.head==null||LIM.h==null||adiff(LIM.h,drv.head)<40);
+async function limFetch(p){const now=Date.now();if(LIM.busy||now-LIM.t<5000||typeof RafiqConfig==='undefined'||!RafiqConfig.workerUrl)return;
+ if(same(p)&&hav(LIM.at,p)<300)return;
+ LIM.busy=true;LIM.t=now;const h=drv.head!=null&&drv.spd>8?Math.round(drv.head):'';
+ try{const r=await RafiqConfig.workerFetch('/limit?lat='+p[0].toFixed(5)+'&lng='+p[1].toFixed(5)+'&h='+h);if(r.ok){const j=await r.json();Object.assign(LIM,{at:p,h:h===''?null:h,v:j.limit||null,street:j.street||''});paint()}}catch(_){}
+ LIM.busy=false}
+if(typeof matchRoad==='function'){const oMR=matchRoad;
+ matchRoad=function(p){const r=oMR.apply(this,arguments);
+  if(drv.on){if(drv.limit==null){limFetch(p);if(LIM.v&&same(p)&&hav(LIM.at,p)<700){drv.limit=LIM.v;drv.limSrc='tt'}}else drv.limSrc='osm';
+   if(!drv.road&&LIM.street&&same(p)&&hav(LIM.at,p)<700)drv.road=LIM.street}
+  return r}}
 // ---------- سرعتك على السيارة المتحركة ----------
 setInterval(()=>{const car=document.querySelector('.mecar'),host=car&&car.parentElement;let t=document.querySelector('.mespd');
  if(!drv.on||!host){if(t)t.remove();return}
