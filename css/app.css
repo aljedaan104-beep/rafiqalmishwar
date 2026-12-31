@@ -1723,3 +1723,12 @@ body.driving.dvq .top{display:grid!important;z-index:1400!important}
 #rfModePick .mpCancel{background:transparent;color:#F2EEE6;border:2px solid rgba(242,238,230,.35)}
 #drive .dvdest{display:block;width:100%;min-height:46px;margin-top:8px;border:0;border-radius:14px;background:#D4A017;color:#0F1630;font:inherit;font-weight:800;font-size:16px;cursor:pointer}
 #drive .dvdest:focus-visible{outline:3px solid #fff;outline-offset:2px}
+/* 32.6 لوحة القيادة تتحرك */
+#drive .dvgrip{display:flex;align-items:center;justify-content:center;width:100%;height:22px;margin:-6px 0 4px;padding:0;border:0;background:none;cursor:grab;touch-action:none}
+#drive .dvgrip i{display:block;width:44px;height:5px;border-radius:3px;background:rgba(255,255,255,.35)}
+#drive .dvgrip:hover i,#drive .dvgrip:focus-visible i{background:#F2B544}
+#drive .dvgrip:focus-visible{outline:2px solid #F2B544;outline-offset:2px;border-radius:8px}
+#drive.dvmoved{right:auto!important;bottom:auto!important;margin:0!important}
+#drive.dvdrag{cursor:grabbing;user-select:none;opacity:.94;transition:none!important}
+#drive.dvmini{touch-action:none}
+#drive.dvmini .dvgrip{display:none}
