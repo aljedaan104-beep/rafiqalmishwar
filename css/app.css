@@ -1667,7 +1667,7 @@ width:min(94vw,460px)!important;max-height:calc(90dvh - var(--tb))!important;ove
 #rfMC .mcMode .i{width:18px;height:18px;color:#D4A017}
 #rfMC .mcCh,#rfMC .mcMin svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 #rfMC .mcSum{flex:1;min-width:0;min-height:40px;border:0;background:none;padding:0 4px;text-align:start;font-weight:700;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#rfMC .mcMin{margin-inline-start:auto;width:44px;height:40px;border:0;border-radius:14px;background:#F3EEE3;display:grid;place-items:center}
+#rfMC .mcMin{width:44px;height:40px;border:0;border-radius:14px;background:#F3EEE3;display:grid;place-items:center}
 #rfMC.mini{padding-bottom:10px}
 #rfMC .mcBody{display:flex;flex-direction:column;gap:10px}
 #rfMC .mcRow{display:flex;align-items:center;gap:12px}
@@ -1713,3 +1713,5 @@ body.redm #rfMC,body.redm #rfModePick{filter:sepia(1) saturate(5) hue-rotate(-50
 
 /* الشاشة العريضة: البطاقة في الزاوية مو في نص الخريطة */
 @media (min-width:900px){#rfMC{inset-inline-start:16px;inset-inline-end:auto;width:380px;max-width:380px;margin:0}}
+#rfMC .mcTop .mcMin:not(.mcX){margin-inline-start:auto}
+#rfMC .mcSum+.mcMin{margin-inline-start:0}

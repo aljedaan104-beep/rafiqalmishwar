@@ -13,6 +13,7 @@ const E=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','
 const get=(k,d)=>{try{return localStorage.getItem(k)??d}catch(_){return d}},put=(k,v)=>{try{localStorage.setItem(k,v)}catch(_){}};
 let M=get('rafiq.mode','');if(!MODES[M])M='';
 let mini=get('rafiq.mcmin','')==='1';
+let off=get('rafiq.mcoff','')==='1';// المستخدم سكّر البطاقة: ترجع لما يختار وضع من «المزيد ← غيّر الوضع»
 let auto=false;// تتصغّر لحالها أول ما تحرّك الخريطة، وترجع لما تضغطها
 const safe=f=>{try{return f()}catch(_){return undefined}};
 const here=()=>safe(()=>typeof myPos!=='undefined'&&myPos?myPos:null);
@@ -65,13 +66,13 @@ const C=document.createElement('section');C.id='rfMC';C.setAttribute('aria-label
 function paint(){if(!M){C.hidden=true;return}const m=MODES[M],mini=small();
  if(C.classList.contains('mini')!==mini)C.classList.toggle('mini',mini);
  C.innerHTML=`<div class="mcTop"><button type="button" class="mcMode" data-a="pick" aria-label="غيّر الوضع، الحالي ${m.n}">${I(m.ic)}<b>${m.s}</b><svg class="mcCh" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
-  ${mini?`<button type="button" class="mcSum" data-a="open" aria-label="افتح البطاقة">${E(summary())}</button>`:''}<button type="button" class="mcMin" data-a="min" aria-expanded="${!mini}" aria-label="${mini?'كبّر البطاقة':'صغّر البطاقة'}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${mini?'M6 15l6-6 6 6':'M6 9l6 6 6-6'}"/></svg></button></div>
+  ${mini?`<button type="button" class="mcSum" data-a="open" aria-label="افتح البطاقة">${E(summary())}</button>`:''}<button type="button" class="mcMin" data-a="min" aria-expanded="${!mini}" aria-label="${mini?'كبّر البطاقة':'صغّر البطاقة'}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${mini?'M6 15l6-6 6 6':'M6 9l6 6 6-6'}"/></svg></button><button type="button" class="mcMin mcX" data-a="close" aria-label="سكّر البطاقة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   ${mini?'':`<div class="mcBody">${M==='barr'?barr():M==='safar'?safar():mashwar()}</div>`}`;
  place()}
 function blocked(){const v=body.dataset.view||'home',cd=$i('card');
  return v!=='home'||body.classList.contains('hmOpen')||['driving','touring','gmode','tourOn'].some(k=>body.classList.contains(k))||(cd&&cd.classList.contains('open')&&v!=='home')||!!$i('rfModePick')||!!$i('wel')||(()=>{const r=$i('res');return!!r&&!r.hidden&&r.offsetHeight>0})()||(document.activeElement===$i('q')&&innerWidth<700)}
 function small(){return mini||auto}
-function place(){const show=!!M&&!blocked();if(C.hidden!==!show)C.hidden=!show;
+function place(){const show=!!M&&!off&&!blocked();if(C.hidden!==!show)C.hidden=!show;
  // نغيّر بس لو فيه فرق فعلي، عشان ما ندخل في حلقة مع مراقبات الصفحة الثانية
  if(!show){if(body.classList.contains('rfMC'))body.classList.remove('rfMC');if(body.style.getPropertyValue('--mcH'))body.style.removeProperty('--mcH');return}
  // نحسب من حدود الحاوية الفعلية (قد تكون أقصر من الشاشة) عشان ما تغطي البطاقة الشريط ولا زر الموقع
@@ -84,6 +85,7 @@ function act(a,el){
  switch(a){
   case'pick':return pick(true);
   case'min':if(auto){auto=false;return paint()}mini=!mini;put('rafiq.mcmin',mini?'1':'');return paint();
+  case'close':off=true;put('rafiq.mcoff','1');place();return toast('سكّرت البطاقة. ترجّعها من «المزيد» ← «غيّر الوضع»',5000);
   case'open':auto=false;mini=false;put('rafiq.mcmin','');return paint();
   case'bsl':return setView('bsl',true);
   case'camp':return campSave();
@@ -114,7 +116,7 @@ function pick(force){
   <p class="mpFine">الأدوات الباقية في «المزيد» لمن يبيها</p></div>`;
   W.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{sel=b.dataset.m;draw();W.querySelector('[data-m="'+sel+'"]').focus()});
   W.querySelector('#rfMPgo').onclick=done};
- const done=()=>{M=sel;put('rafiq.mode',M);put('rafiq.welcome','1');safe(()=>use('mode_'+M));W.remove();paint();document.removeEventListener('keydown',esc,true)};
+ const done=()=>{M=sel;put('rafiq.mode',M);off=false;put('rafiq.mcoff','');put('rafiq.welcome','1');safe(()=>use('mode_'+M));W.remove();paint();document.removeEventListener('keydown',esc,true)};
  const esc=e=>{if(e.key==='Escape'&&M){e.preventDefault();W.remove();paint();document.removeEventListener('keydown',esc,true)}};
  document.addEventListener('keydown',esc,true);
  document.body.appendChild(W);draw();place();setTimeout(()=>{const b=W.querySelector('[aria-checked="true"]');b&&b.focus()},50)}

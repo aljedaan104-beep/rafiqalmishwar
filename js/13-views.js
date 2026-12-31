@@ -253,7 +253,7 @@ home:{html(){
     ${shownTrack?`<button class="btn ghost" id="hHideTrack">${ico('x')}إخفاء المسار المعروض</button>`:''}
     ${pts.length>1?`<div class="rf-current-route"><div><small>طريقك الحالي</small><b>${esc((endName('a')||'البداية')+' ← '+(endName('b')||'الوجهة'))}</b></div><button class="ib" id="hRtOpen" aria-label="افتح الطريق">${ico('nav')}</button><button class="ib${menuArmed('route')?' rf-confirm':''}" id="hRtClr" aria-label="${menuArmed('route')?'تأكيد مسح الطريق':'امسح الطريق'}">${ico('trash')}</button></div>`:''}
     <section class="rf-group" aria-label="التطبيق"><h3>التطبيق</h3><div class="rf-tools">
-      ${window.rfModePick?btn('hMode','flag','غيّر الوضع','بر · سفر · مشوار'):''}${btn('hSet','dots','الإعدادات')}${btn('hTour','flag','جولة تعريفية')}
+      ${window.rfModePick?btn('hMode','flag','غيّر الوضع',localStorage.getItem('rafiq.mcoff')==='1'?'وترجع بطاقة الوضع':'بر · سفر · مشوار'):''}${btn('hSet','dots','الإعدادات')}${btn('hTour','flag','جولة تعريفية')}
       ${btn('hSugg','chat','أرسل ملاحظة')}
     </div></section>
     <a class="rf-credit" href="https://fadaa4.com/" target="_blank" rel="noopener"><img src="fadaa4-mark.png" alt="" width="24" height="24"><span>من تطوير شركة الفضاء الرابع</span></a>
