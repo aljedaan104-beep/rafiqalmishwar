@@ -1740,9 +1740,15 @@ body.driving.dvq .top{display:grid!important;z-index:1400!important}
 #drive.dvmini{grid-template-columns:auto auto 1fr auto}
 #drive.dvmini #dvDest{display:none!important}
 #drive.dvhid{display:none!important}
-.dvshow{position:fixed;z-index:2500;inset-inline-start:12px;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 84px);display:flex;flex-direction:column;align-items:center;justify-content:center;width:64px;height:64px;border:2px solid rgba(242,181,68,.7);border-radius:50%;background:rgba(15,22,48,.94);color:#F2EEE6;font:inherit;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.35)}
-.dvshow[hidden]{display:none}.dvshow b{font-size:22px;font-weight:800;line-height:1}.dvshow small{font-size:10px;opacity:.8}.dvshow.over{border-color:#ff3b4f;background:rgba(70,10,20,.94)}
+.dvshow{position:fixed;z-index:1160;top:120px;inset-inline-end:16px;display:grid;place-items:center;width:58px;height:58px;padding:0;border:6px solid #D7262E;border-radius:50%;background:#fff;color:#111;font:inherit;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.3)}
+.dvshow[hidden]{display:none}.dvshow b{font-size:20px;font-weight:800;line-height:1}.dvshow.over{animation:dvPulse 1s ease-in-out infinite}
 .dvshow:focus-visible{outline:3px solid #F2B544;outline-offset:3px}
 body.driving.dvTopFree:has(#drive.dvmini) .top{top:max(8px,env(safe-area-inset-top))!important}
 @media (min-width:900px){body.driving.dvTopFree:has(#drive.dvmini) .top{top:max(12px,env(safe-area-inset-top))!important}}
 body.driving.dvTopFree.dvq .top{top:max(8px,env(safe-area-inset-top))!important}
+/* 32.8 سرعتك على السيارة */
+.mespd{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) translateY(36px);min-width:34px;padding:2px 7px;border-radius:11px;background:#0F1630;color:#fff;font:800 14px/1.25 Tajawal,system-ui,sans-serif;text-align:center;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.35);pointer-events:none;border:1.5px solid #fff}
+.mespd.over{background:#D7262E}
+/* الخريطة تدور مع السير: نعاكس الدوران عشان الرقم يبقى معتدل وتحت السيارة على الشاشة */
+body.hup .mespd{transform:translate(-50%,-50%) rotate(calc(-1 * var(--mr,0deg))) translateY(36px)}
+@media (prefers-reduced-motion:reduce){.dvshow.over{animation:none}}

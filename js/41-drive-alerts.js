@@ -75,6 +75,11 @@ startDrive=function(){const was=drv.on,r=oStart.apply(this,arguments);if(!was&&d
  setTimeout(()=>{if(drv.on)say('وبنبهك على المطبات والإشارات ونقاط التفتيش والزحمة قدّامك')},4500);
  dest();if(myPos)load(myPos)}return r};
 stopDrive=function(){const r=oStop.apply(this,arguments);safe(()=>{if(HZ.trfWas===false){OV.traffic=false;ovApply();HZ.trfWas=null}});const el=$i('dvHaz');if(el)el.hidden=true;document.body.classList.remove('dvq');return r};
+// ---------- سرعتك على السيارة المتحركة ----------
+setInterval(()=>{const car=document.querySelector('.mecar'),host=car&&car.parentElement;let t=document.querySelector('.mespd');
+ if(!drv.on||!host){if(t)t.remove();return}
+ if(!t||t.parentElement!==host){if(t)t.remove();t=document.createElement('span');t.className='mespd';t.setAttribute('aria-hidden','true');host.appendChild(t)}
+ const v=Math.round(drv.spd||0);if(t.textContent!==String(v))t.textContent=v;t.classList.toggle('over',!!drv.over)},500);
 // أزرار مربوطة بالدالة القديمة مباشرة: نربطها بالجديدة
 {const e=$i('dvEnd');if(e)e.onclick=()=>stopDrive()}
 // ---------- «وين رايح؟» وقت القيادة: يبحث ويرسم كل الطرق المؤدية للوجهة ----------
@@ -97,7 +102,13 @@ if(typeof placeSheet==='function'){const oPS=placeSheet;
  // زر «إخفاء»: يخفي اللوحة كلها ويخلي زر صغير فيه السرعة يرجّعها
  const hb=document.createElement('button');hb.type='button';hb.id='dvHide';hb.className='dvhide';hb.setAttribute('aria-label','أخفِ لوحة القيادة');hb.innerHTML='إخفاء <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';P.prepend(hb);
  const sh=document.createElement('button');sh.type='button';sh.id='dvShow';sh.className='dvshow';sh.hidden=true;sh.setAttribute('aria-label','أظهر لوحة القيادة');document.body.appendChild(sh);
- let shT=0;const shPaint=()=>{const v=($i('dvSpd')||{}).textContent||'0';sh.innerHTML='<b>'+v+'</b><small>كم/س</small>';sh.classList.toggle('over',P.classList.contains('over'))};
+ // وهي مخفية: شارة حد السرعة فوق زر الطبقات، والضغط عليها يرجّع اللوحة (السرعة نفسها على السيارة)
+ let shT=0;const shPaint=()=>{const l=($i('dvLim')||{}).textContent||'';const n=/\d+/.test(l)?l.match(/\d+/)[0]:'؟';
+  sh.innerHTML='<b>'+n+'</b>';sh.setAttribute('aria-label',(n==='؟'?'حد السرعة غير مسجّل':'حد السرعة '+n)+'، اضغط لإظهار لوحة القيادة');sh.classList.toggle('over',P.classList.contains('over'));shPlace()};
+ const shPlace=()=>{const f=$i('fLay'),r=f&&f.getBoundingClientRect();if(!r||!r.width){sh.style.removeProperty('top');sh.style.removeProperty('left');return}
+  const t=document.querySelector('.top'),tb=t&&getComputedStyle(t).display!=='none'?t.getBoundingClientRect().bottom:0,S=58,cx=r.left+r.width/2;
+  let y=r.top-S-10;if(y<tb+6)y=r.bottom+10;sh.style.setProperty('left',Math.round(cx-S/2)+'px','important');sh.style.setProperty('top',Math.round(y)+'px','important')};
+ addEventListener('resize',()=>{if(!sh.hidden)shPlace()});
  const hide=on=>{P.classList.toggle('dvhid',on);sh.hidden=!on||P.hidden;clearInterval(shT);if(on){shPaint();shT=setInterval(shPaint,1000)}topFree()};
  // 05-drive يكبّر اللوحة المصغّرة بأي ضغطة عليها (مستمع capture)، فنمسك زر الإخفاء قبله على مستوى الصفحة
  document.addEventListener('click',e=>{if(e.target.closest('#dvHide')){e.preventDefault();e.stopPropagation();hide(true);sh.focus()}},true);
