@@ -1666,7 +1666,7 @@ width:min(94vw,460px)!important;max-height:calc(90dvh - var(--tb))!important;ove
 #rfMC .mcMode{display:flex;align-items:center;gap:6px;height:40px;padding:0 12px;border:0;border-radius:20px;background:#0F1630;color:#F2EEE6!important;font-size:15px}
 #rfMC .mcMode .i{width:18px;height:18px;color:#D4A017}
 #rfMC .mcCh,#rfMC .mcMin svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
-#rfMC .mcSum{flex:1;font-weight:700;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#rfMC .mcSum{flex:1;min-width:0;min-height:40px;border:0;background:none;padding:0 4px;text-align:start;font-weight:700;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #rfMC .mcMin{margin-inline-start:auto;width:44px;height:40px;border:0;border-radius:14px;background:#F3EEE3;display:grid;place-items:center}
 #rfMC.mini{padding-bottom:10px}
 #rfMC .mcBody{display:flex;flex-direction:column;gap:10px}
@@ -1710,3 +1710,6 @@ body.drvnight #rfMC .mcList,body.drvnight #rfMC .mcList button{border-color:#2E3
 body.drvnight #rfMC .mcList b{color:#E9C46A}
 body.drvnight #rfMC .mcChip{background:transparent;border-color:#4A5580}
 body.redm #rfMC,body.redm #rfModePick{filter:sepia(1) saturate(5) hue-rotate(-50deg) brightness(.75)}
+
+/* الشاشة العريضة: البطاقة في الزاوية مو في نص الخريطة */
+@media (min-width:900px){#rfMC{inset-inline-start:16px;inset-inline-end:auto;width:380px;max-width:380px;margin:0}}

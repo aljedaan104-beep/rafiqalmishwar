@@ -13,6 +13,7 @@ const E=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','
 const get=(k,d)=>{try{return localStorage.getItem(k)??d}catch(_){return d}},put=(k,v)=>{try{localStorage.setItem(k,v)}catch(_){}};
 let M=get('rafiq.mode','');if(!MODES[M])M='';
 let mini=get('rafiq.mcmin','')==='1';
+let auto=false;// تتصغّر لحالها أول ما تحرّك الخريطة، وترجع لما تضغطها
 const safe=f=>{try{return f()}catch(_){return undefined}};
 const here=()=>safe(()=>typeof myPos!=='undefined'&&myPos?myPos:null);
 const spot=()=>here()||safe(()=>{const c=map.getCenter();return[c.lat,c.lng]});
@@ -61,14 +62,15 @@ function summary(){if(M==='barr'){const p=here(),c=safe(()=>BS.camp&&BS.camp.ll)
 
 // ===== البطاقة =====
 const C=document.createElement('section');C.id='rfMC';C.setAttribute('aria-label','بطاقة الوضع');C.hidden=true;document.body.appendChild(C);
-function paint(){if(!M){C.hidden=true;return}const m=MODES[M];
+function paint(){if(!M){C.hidden=true;return}const m=MODES[M],mini=small();
  if(C.classList.contains('mini')!==mini)C.classList.toggle('mini',mini);
  C.innerHTML=`<div class="mcTop"><button type="button" class="mcMode" data-a="pick" aria-label="غيّر الوضع، الحالي ${m.n}">${I(m.ic)}<b>${m.s}</b><svg class="mcCh" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
-  ${mini?`<span class="mcSum">${E(summary())}</span>`:''}<button type="button" class="mcMin" data-a="min" aria-expanded="${!mini}" aria-label="${mini?'كبّر البطاقة':'صغّر البطاقة'}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${mini?'M6 15l6-6 6 6':'M6 9l6 6 6-6'}"/></svg></button></div>
+  ${mini?`<button type="button" class="mcSum" data-a="open" aria-label="افتح البطاقة">${E(summary())}</button>`:''}<button type="button" class="mcMin" data-a="min" aria-expanded="${!mini}" aria-label="${mini?'كبّر البطاقة':'صغّر البطاقة'}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${mini?'M6 15l6-6 6 6':'M6 9l6 6 6-6'}"/></svg></button></div>
   ${mini?'':`<div class="mcBody">${M==='barr'?barr():M==='safar'?safar():mashwar()}</div>`}`;
  place()}
 function blocked(){const v=body.dataset.view||'home',cd=$i('card');
  return v!=='home'||body.classList.contains('hmOpen')||['driving','touring','gmode','tourOn'].some(k=>body.classList.contains(k))||(cd&&cd.classList.contains('open')&&v!=='home')||!!$i('rfModePick')||!!$i('wel')||(()=>{const r=$i('res');return!!r&&!r.hidden&&r.offsetHeight>0})()||(document.activeElement===$i('q')&&innerWidth<700)}
+function small(){return mini||auto}
 function place(){const show=!!M&&!blocked();if(C.hidden!==!show)C.hidden=!show;
  // نغيّر بس لو فيه فرق فعلي، عشان ما ندخل في حلقة مع مراقبات الصفحة الثانية
  if(!show){if(body.classList.contains('rfMC'))body.classList.remove('rfMC');if(body.style.getPropertyValue('--mcH'))body.style.removeProperty('--mcH');return}
@@ -81,7 +83,8 @@ function place(){const show=!!M&&!blocked();if(C.hidden!==!show)C.hidden=!show;
 function act(a,el){
  switch(a){
   case'pick':return pick(true);
-  case'min':mini=!mini;put('rafiq.mcmin',mini?'1':'');return paint();
+  case'min':if(auto){auto=false;return paint()}mini=!mini;put('rafiq.mcmin',mini?'1':'');return paint();
+  case'open':auto=false;mini=false;put('rafiq.mcmin','');return paint();
   case'bsl':return setView('bsl',true);
   case'camp':return campSave();
   case'fuel':safe(()=>{fu.open=true});if(!hasRoute())toast('حط وجهتك أول، وبعدها حدّد كم يمشي فيك البنزين',5000);return setView('measure',false);
@@ -129,6 +132,8 @@ paint();
 new MutationObserver(()=>place()).observe(body,{attributes:true,attributeFilter:['data-view','class']});
 const cd=$i('card');if(cd)new MutationObserver(()=>place()).observe(cd,{attributes:true,attributeFilter:['class']});
 addEventListener('resize',()=>place());
+safe(()=>map.on('dragstart',()=>{if(!M||C.hidden||small()||C.contains(document.activeElement))return;auto=true;paint()}));
+C.addEventListener('keydown',e=>{if(e.key==='Escape'&&!small()){auto=true;paint();C.querySelector('.mcMin')?.focus()}});
 const rs=$i('res');if(rs)new MutationObserver(()=>place()).observe(rs,{attributes:true,childList:true,attributeFilter:['hidden','class','style']});
 const qq=$i('q');if(qq){qq.addEventListener('focus',()=>place());qq.addEventListener('blur',()=>setTimeout(place,150))}
 setInterval(()=>{if(!document.hidden&&!C.hidden&&!C.contains(document.activeElement))paint()},20000);
