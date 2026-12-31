@@ -94,14 +94,26 @@ if(typeof placeSheet==='function'){const oPS=placeSheet;
 (()=>{const P=$i('drive');if(!P)return;
  const g=document.createElement('button');g.type='button';g.className='dvgrip';g.setAttribute('aria-label','حرّك لوحة القيادة: اسحبها، أو استخدم الأسهم. ضغطتين ترجعها مكانها');g.title='اسحب لتحريك اللوحة';g.innerHTML='<i></i>';
  P.prepend(g);
+ // زر «إخفاء»: يخفي اللوحة كلها ويخلي زر صغير فيه السرعة يرجّعها
+ const hb=document.createElement('button');hb.type='button';hb.id='dvHide';hb.className='dvhide';hb.setAttribute('aria-label','أخفِ لوحة القيادة');hb.innerHTML='إخفاء <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';P.prepend(hb);
+ const sh=document.createElement('button');sh.type='button';sh.id='dvShow';sh.className='dvshow';sh.hidden=true;sh.setAttribute('aria-label','أظهر لوحة القيادة');document.body.appendChild(sh);
+ let shT=0;const shPaint=()=>{const v=($i('dvSpd')||{}).textContent||'0';sh.innerHTML='<b>'+v+'</b><small>كم/س</small>';sh.classList.toggle('over',P.classList.contains('over'))};
+ const hide=on=>{P.classList.toggle('dvhid',on);sh.hidden=!on||P.hidden;clearInterval(shT);if(on){shPaint();shT=setInterval(shPaint,1000)}topFree()};
+ // 05-drive يكبّر اللوحة المصغّرة بأي ضغطة عليها (مستمع capture)، فنمسك زر الإخفاء قبله على مستوى الصفحة
+ document.addEventListener('click',e=>{if(e.target.closest('#dvHide')){e.preventDefault();e.stopPropagation();hide(true);sh.focus()}},true);
+ sh.addEventListener('click',()=>{hide(false);hb.focus()});
+ new MutationObserver(()=>{if(P.hidden){hide(false);sh.hidden=true}}).observe(P,{attributes:true,attributeFilter:['hidden']});
+ // شريط البحث فوق: إذا اللوحة المصغّرة مو في أعلى الشاشة (أو مخفية) يطلع الشريط لأعلى بدل ما ينزل تحتها
+ function topFree(){const r=P.getBoundingClientRect(),free=P.hidden||P.classList.contains('dvhid')||r.top>140;document.body.classList.toggle('dvTopFree',free)}
+ window.__dvTopFree=topFree;
  const get=()=>{try{return JSON.parse(localStorage.getItem('rafiq.dvpos')||'null')}catch(_){return null}};
  const save=v=>{try{v?localStorage.setItem('rafiq.dvpos',JSON.stringify(v)):localStorage.removeItem('rafiq.dvpos')}catch(_){}};
  const clamp=(x,y)=>{const r=P.getBoundingClientRect(),m=6;return[Math.round(Math.min(Math.max(m,x),innerWidth-r.width-m)),Math.round(Math.min(Math.max(m,y),innerHeight-Math.min(r.height,innerHeight)-m))]};
  function put(x,y){const r=P.getBoundingClientRect();if(!P.classList.contains('dvmoved')){P.style.width=Math.round(r.width)+'px';P.classList.add('dvmoved')}
-  const[cx,cy]=clamp(x,y);pos(cx,cy);return[cx,cy]}
+  const[cx,cy]=clamp(x,y);pos(cx,cy);topFree();return[cx,cy]}
  const fullW=()=>{const v=get();return Math.min(v&&v.w||520,innerWidth-20)};
  const pos=(x,y)=>{P.style.setProperty('left',x+'px','important');P.style.setProperty('top',y+'px','important')};
- function reset(){P.classList.remove('dvmoved');P.style.removeProperty('left');P.style.removeProperty('top');P.style.width='';save(null)}
+ function reset(){P.classList.remove('dvmoved');P.style.removeProperty('left');P.style.removeProperty('top');P.style.width='';save(null);topFree()}
  function restore(){const v=get();if(!v||P.hidden)return;P.style.width=P.classList.contains('dvmini')?'':fullW()+'px';P.classList.add('dvmoved');const[cx,cy]=clamp(v.x,v.y);pos(cx,cy)}
  let st=null,moved=false;
  P.addEventListener('pointerdown',e=>{const mini=P.classList.contains('dvmini');if(e.button>0)return;if(!(e.target.closest('.dvgrip')||(mini&&!e.target.closest('button:not(.dvgrip),a,input'))))return;
@@ -121,8 +133,8 @@ if(typeof placeSheet==='function'){const oPS=placeSheet;
   if(k){e.preventDefault();const r=P.getBoundingClientRect(),[x,y]=put(r.left+k[0],r.top+k[1]);save({x,y,w:P.classList.contains('dvmini')?(get()||{}).w||0:Math.round(r.width)})}
   else if(e.key==='Home'){e.preventDefault();reset()}});
  // لما تتصغّر أو تتكبّر أو يتغيّر حجم الشاشة: نخليها داخل الشاشة
- const fit=()=>{if(!P.classList.contains('dvmoved')||P.hidden)return;if(P.classList.contains('dvmini'))P.style.width='';else P.style.width=fullW()+'px';const r=P.getBoundingClientRect(),[cx,cy]=clamp(r.left,r.top);pos(cx,cy)};
- new MutationObserver(()=>{if(!P.hidden&&!P.classList.contains('dvmoved'))restore();fit()}).observe(P,{attributes:true,attributeFilter:['hidden','class']});
+ const fit=()=>{if(!P.classList.contains('dvmoved')||P.hidden)return;if(P.classList.contains('dvmini'))P.style.width='';else P.style.width=fullW()+'px';const r=P.getBoundingClientRect(),[cx,cy]=clamp(r.left,r.top);pos(cx,cy);topFree()};
+ new MutationObserver(()=>{if(!P.hidden&&!P.classList.contains('dvmoved'))restore();fit();topFree()}).observe(P,{attributes:true,attributeFilter:['hidden','class']});
  addEventListener('resize',fit);restore()})();
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('dvq')){wantDest=false;document.body.classList.remove('dvq')}});
 const q=$i('q');if(q)q.addEventListener('blur',()=>setTimeout(()=>{if(wantDest&&document.activeElement!==q&&($i('res')||{}).hidden!==false){wantDest=false;document.body.classList.remove('dvq')}},400));

@@ -1724,7 +1724,7 @@ body.driving.dvq .top{display:grid!important;z-index:1400!important}
 #drive .dvdest{display:block;width:100%;min-height:46px;margin-top:8px;border:0;border-radius:14px;background:#D4A017;color:#0F1630;font:inherit;font-weight:800;font-size:16px;cursor:pointer}
 #drive .dvdest:focus-visible{outline:3px solid #fff;outline-offset:2px}
 /* 32.6 لوحة القيادة تتحرك */
-#drive .dvgrip{display:flex;align-items:center;justify-content:center;width:100%;height:22px;margin:-6px 0 4px;padding:0;border:0;background:none;cursor:grab;touch-action:none}
+#drive .dvgrip{display:flex;align-items:center;justify-content:center;width:100%;height:34px;margin:-6px 0 4px;padding:0;border:0;background:none;cursor:grab;touch-action:none}
 #drive .dvgrip i{display:block;width:44px;height:5px;border-radius:3px;background:rgba(255,255,255,.35)}
 #drive .dvgrip:hover i,#drive .dvgrip:focus-visible i{background:#F2B544}
 #drive .dvgrip:focus-visible{outline:2px solid #F2B544;outline-offset:2px;border-radius:8px}
@@ -1732,3 +1732,17 @@ body.driving.dvq .top{display:grid!important;z-index:1400!important}
 #drive.dvdrag{cursor:grabbing;user-select:none;opacity:.94;transition:none!important}
 #drive.dvmini{touch-action:none}
 #drive.dvmini .dvgrip{display:none}
+/* 32.7 إخفاء لوحة القيادة، وشريط البحث فوق لما اللوحة مو فوق */
+#drive .dvhide{position:absolute;top:6px;inset-inline-end:10px;z-index:2;display:inline-flex;align-items:center;gap:4px;min-height:32px;padding:0 10px;border:0;border-radius:16px;background:rgba(255,255,255,.1);color:#E8E2D4;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+#drive .dvhide svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+#drive .dvhide:focus-visible{outline:2px solid #F2B544;outline-offset:2px}
+#drive.dvmini .dvhide{position:static;grid-column:auto;align-self:center;min-height:40px}
+#drive.dvmini{grid-template-columns:auto auto 1fr auto}
+#drive.dvmini #dvDest{display:none!important}
+#drive.dvhid{display:none!important}
+.dvshow{position:fixed;z-index:2500;inset-inline-start:12px;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 84px);display:flex;flex-direction:column;align-items:center;justify-content:center;width:64px;height:64px;border:2px solid rgba(242,181,68,.7);border-radius:50%;background:rgba(15,22,48,.94);color:#F2EEE6;font:inherit;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+.dvshow[hidden]{display:none}.dvshow b{font-size:22px;font-weight:800;line-height:1}.dvshow small{font-size:10px;opacity:.8}.dvshow.over{border-color:#ff3b4f;background:rgba(70,10,20,.94)}
+.dvshow:focus-visible{outline:3px solid #F2B544;outline-offset:3px}
+body.driving.dvTopFree:has(#drive.dvmini) .top{top:max(8px,env(safe-area-inset-top))!important}
+@media (min-width:900px){body.driving.dvTopFree:has(#drive.dvmini) .top{top:max(12px,env(safe-area-inset-top))!important}}
+body.driving.dvTopFree.dvq .top{top:max(8px,env(safe-area-inset-top))!important}
