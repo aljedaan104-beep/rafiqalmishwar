@@ -73,7 +73,7 @@ const oStart=startDrive,oStop=stopDrive;
 startDrive=function(){const was=drv.on,r=oStart.apply(this,arguments);if(!was&&drv.on){HZ.warned={};HZ.flow=null;HZ.flowT=0;
  safe(()=>{if(trfOK()&&!OV.traffic){HZ.trfWas=false;OV.traffic=true;ovApply()}});
  setTimeout(()=>{if(drv.on)say('وبنبهك على المطبات والإشارات ونقاط التفتيش والزحمة قدّامك')},4500);
- dest();if(myPos)load(myPos)}return r};
+ if(myPos)load(myPos)}return r};
 stopDrive=function(){const r=oStop.apply(this,arguments);safe(()=>{if(HZ.trfWas===false){OV.traffic=false;ovApply();HZ.trfWas=null}});const el=$i('dvHaz');if(el)el.hidden=true;document.body.classList.remove('dvq');return r};
 // ---------- حد السرعة من TomTom لما OpenStreetMap ما فيه الحد (أغلب شوارع المملكة) ----------
 const LIM={at:null,h:null,v:null,street:'',t:0,busy:false};window.__lim=LIM;
@@ -98,10 +98,7 @@ setInterval(()=>{const car=document.querySelector('.mecar'),host=car&&car.parent
 {const e=$i('dvEnd');if(e)e.onclick=()=>stopDrive()}
 // ---------- «وين رايح؟» وقت القيادة: يبحث ويرسم كل الطرق المؤدية للوجهة ----------
 let wantDest=false;
-function dest(){const host=$i('dvCam');if(!host||$i('dvDest'))return;
- const b=document.createElement('button');b.id='dvDest';b.className='dvdest';b.type='button';b.textContent='📍 وين رايح؟ ارسم لي الطرق';
- b.onclick=()=>{wantDest=true;document.body.classList.add('dvq');const q=$i('q');if(q){q.value='';q.focus()}};
- (($i('dvHaz'))||host).after(b)}
+function askDest(){wantDest=true;document.body.classList.add('dvq');const q=$i('q');if(q){q.value='';q.focus()}}
 if(typeof placeSheet==='function'){const oPS=placeSheet;
  placeSheet=function(lat,lng,name){if(drv.on&&wantDest&&myPos){wantDest=false;document.body.classList.remove('dvq');
    safe(()=>{$i('res').hidden=true;$i('q').blur()});drv.follow=Date.now()+20000;
@@ -109,61 +106,50 @@ if(typeof placeSheet==='function'){const oPS=placeSheet;
    setTimeout(()=>{const c=$i('dvCard');if(c&&!c.hidden&&c.getAttribute('aria-pressed')!=='true')c.click()},900);
    say('رسمت لك الطرق إلى '+(name||'الوجهة')+'. اختر اللي يناسبك');return}
   return oPS.apply(this,arguments)}}
-// ---------- لوحة القيادة تتحرك: اسحبها من المقبض (أو من أي مكان وهي مصغّرة)، ومكانها ينحفظ ----------
+// ---------- وضع القيادة الخفيف (34.0): بدون لوحة كبيرة ----------
+// اللوحة القديمة #drive تبقى مخفية تماماً، ونكمّل نستخدم عناصرها (05-drive يحدّثها) ونعرض المهم بس:
+//  فوق: تعليمات اللف لو فيه مسار، وتحتها شريط تنبيه يطلع بس لما يقرب شي (كاميرا، مطب، إشارة، تفتيش، زحمة)
+//  تحت: إنهاء، الصوت، وين رايح، المزيد. وعلى الخريطة: السيارة وسرعتك، ودائرة حد السرعة فوق زر الطبقات
 (()=>{const P=$i('drive');if(!P)return;
- const g=document.createElement('button');g.type='button';g.className='dvgrip';g.setAttribute('aria-label','حرّك لوحة القيادة: اسحبها، أو استخدم الأسهم. ضغطتين ترجعها مكانها');g.title='اسحب لتحريك اللوحة';g.innerHTML='<i></i>';
- P.prepend(g);
- // زر «إخفاء»: يخفي اللوحة كلها ويخلي زر صغير فيه السرعة يرجّعها
- const hb=document.createElement('button');hb.type='button';hb.id='dvHide';hb.className='dvhide';hb.setAttribute('aria-label','أخفِ لوحة القيادة');hb.innerHTML='إخفاء <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';P.prepend(hb);
- const sh=document.createElement('button');sh.type='button';sh.id='dvShow';sh.className='dvshow';sh.hidden=true;sh.setAttribute('aria-label','أظهر لوحة القيادة');document.body.appendChild(sh);
- // وهي مخفية: شارة حد السرعة فوق زر الطبقات، والضغط عليها يرجّع اللوحة (السرعة نفسها على السيارة)
- let shT=0;const shPaint=()=>{const l=($i('dvLim')||{}).textContent||'';const n=/\d+/.test(l)?l.match(/\d+/)[0]:'؟';
-  // إذا ما عرفنا حد الطريق تبقى الدائرة فاضية
-  const hid=P.classList.contains('dvhid');sh.innerHTML=n==='؟'?'':'<b>'+n+'</b>';sh.classList.toggle('empty',n==='؟');sh.setAttribute('aria-label',(n==='؟'?'حد السرعة لهذا الطريق غير معروف':'حد السرعة '+n+' كم/س')+(hid?'، اضغط لإظهار لوحة القيادة':'، اضغط لإخفاء لوحة القيادة'));sh.classList.toggle('over',P.classList.contains('over'));shPlace()};
- const shPlace=()=>{const f=$i('fLay'),r=f&&f.getBoundingClientRect();if(!r||!r.width){sh.style.removeProperty('top');sh.style.removeProperty('left');return}
-  const t=document.querySelector('.top'),tb=t&&getComputedStyle(t).display!=='none'?t.getBoundingClientRect().bottom:0,S=58,cx=r.left+r.width/2;
-  let y=r.top-S-10;if(y<tb+6)y=r.bottom+10;sh.style.setProperty('left',Math.round(cx-S/2)+'px','important');sh.style.setProperty('top',Math.round(y)+'px','important')};
- addEventListener('resize',()=>{if(!sh.hidden)shPlace()});
- // الدائرة الحمراء تبان طول القيادة (اللوحة ظاهرة أو مخفية)، والضغط عليها يخفي اللوحة أو يرجّعها
- const shOn=()=>{const on=!P.hidden&&drv.on;sh.hidden=!on;clearInterval(shT);if(on){shPaint();shT=setInterval(shPaint,1000)}};
- const hide=on=>{P.classList.toggle('dvhid',on);shOn();topFree()};
- // 05-drive يكبّر اللوحة المصغّرة بأي ضغطة عليها (مستمع capture)، فنمسك زر الإخفاء قبله على مستوى الصفحة
- document.addEventListener('click',e=>{if(e.target.closest('#dvHide')){e.preventDefault();e.stopPropagation();hide(true);sh.focus()}},true);
- sh.addEventListener('click',()=>{const h=!P.classList.contains('dvhid');hide(h);if(!h)hb.focus()});
- new MutationObserver(()=>{if(P.hidden)P.classList.remove('dvhid');shOn()}).observe(P,{attributes:true,attributeFilter:['hidden']});shOn();
- // شريط البحث فوق: إذا اللوحة المصغّرة مو في أعلى الشاشة (أو مخفية) يطلع الشريط لأعلى بدل ما ينزل تحتها
- function topFree(){const r=P.getBoundingClientRect(),free=P.hidden||P.classList.contains('dvhid')||r.top>140;document.body.classList.toggle('dvTopFree',free)}
- window.__dvTopFree=topFree;
- const get=()=>{try{return JSON.parse(localStorage.getItem('rafiq.dvpos')||'null')}catch(_){return null}};
- const save=v=>{try{v?localStorage.setItem('rafiq.dvpos',JSON.stringify(v)):localStorage.removeItem('rafiq.dvpos')}catch(_){}};
- const clamp=(x,y)=>{const r=P.getBoundingClientRect(),m=6;return[Math.round(Math.min(Math.max(m,x),innerWidth-r.width-m)),Math.round(Math.min(Math.max(m,y),innerHeight-Math.min(r.height,innerHeight)-m))]};
- function put(x,y){const r=P.getBoundingClientRect();if(!P.classList.contains('dvmoved')){P.style.width=Math.round(r.width)+'px';P.classList.add('dvmoved')}
-  const[cx,cy]=clamp(x,y);pos(cx,cy);topFree();return[cx,cy]}
- const fullW=()=>{const v=get();return Math.min(v&&v.w||520,innerWidth-20)};
- const pos=(x,y)=>{P.style.setProperty('left',x+'px','important');P.style.setProperty('top',y+'px','important')};
- function reset(){P.classList.remove('dvmoved');P.style.removeProperty('left');P.style.removeProperty('top');P.style.width='';save(null);topFree()}
- function restore(){const v=get();if(!v||P.hidden)return;P.style.width=P.classList.contains('dvmini')?'':fullW()+'px';P.classList.add('dvmoved');const[cx,cy]=clamp(v.x,v.y);pos(cx,cy)}
- let st=null,moved=false;
- P.addEventListener('pointerdown',e=>{const mini=P.classList.contains('dvmini');if(e.button>0)return;if(!(e.target.closest('.dvgrip')||(mini&&!e.target.closest('button:not(.dvgrip),a,input'))))return;
-  const r=P.getBoundingClientRect();st={dx:e.clientX-r.left,dy:e.clientY-r.top,x0:e.clientX,y0:e.clientY,id:e.pointerId};moved=false;st.grip=!!e.target.closest('.dvgrip');
-  try{P.setPointerCapture(e.pointerId)}catch(_){}});
- P.addEventListener('pointermove',e=>{if(!st||e.pointerId!==st.id)return;if(!moved&&Math.hypot(e.clientX-st.x0,e.clientY-st.y0)<6)return;
-  if(!moved){moved=true;P.classList.add('dvdrag')}e.preventDefault();put(e.clientX-st.dx,e.clientY-st.dy)});
- let lastTap=0;
- const end=e=>{if(!st||(e&&e.pointerId!==st.id))return;const wasGrip=st.grip;st=null;P.classList.remove('dvdrag');
-  // ضغطتين سريعة على المقبض ترجّع اللوحة مكانها الأصلي
-  if(!moved&&wasGrip&&e&&e.type==='pointerup'){const t=Date.now();if(t-lastTap<400){lastTap=0;reset();return}lastTap=t}
-  if(moved){const r=P.getBoundingClientRect();save({x:r.left,y:r.top,w:P.classList.contains('dvmini')?(get()||{}).w||0:Math.round(r.width)});
-   // السحب ما يحسب ضغطة (اللوحة المصغّرة تتكبّر لو انضغطت)
-   const stop=ev=>{ev.stopPropagation();ev.preventDefault()};document.addEventListener('click',stop,{capture:true,once:true});setTimeout(()=>document.removeEventListener('click',stop,{capture:true}),300)}};
- P.addEventListener('pointerup',end);P.addEventListener('pointercancel',end);
- g.addEventListener('keydown',e=>{const k={ArrowUp:[0,-24],ArrowDown:[0,24],ArrowLeft:[-24,0],ArrowRight:[24,0]}[e.key];
-  if(k){e.preventDefault();const r=P.getBoundingClientRect(),[x,y]=put(r.left+k[0],r.top+k[1]);save({x,y,w:P.classList.contains('dvmini')?(get()||{}).w||0:Math.round(r.width)})}
-  else if(e.key==='Home'){e.preventDefault();reset()}});
- // لما تتصغّر أو تتكبّر أو يتغيّر حجم الشاشة: نخليها داخل الشاشة
- const fit=()=>{if(!P.classList.contains('dvmoved')||P.hidden)return;if(P.classList.contains('dvmini'))P.style.width='';else P.style.width=fullW()+'px';const r=P.getBoundingClientRect(),[cx,cy]=clamp(r.left,r.top);pos(cx,cy);topFree()};
- new MutationObserver(()=>{if(!P.hidden&&!P.classList.contains('dvmoved'))restore();fit();topFree()}).observe(P,{attributes:true,attributeFilter:['hidden','class']});
- addEventListener('resize',fit);restore()})();
+ const T=document.createElement('div');T.id='dvLean';T.hidden=true;T.setAttribute('aria-live','polite');document.body.appendChild(T);
+ // نقل عناصر اللف والاقتراح من اللوحة (نفس العناصر، فتبقى تشتغل مثل قبل)
+ ['dvTurn','dvAdvice'].forEach(id=>{const e=$i(id);if(e)T.appendChild(e)});
+ const A=document.createElement('div');A.id='dvAlert';A.className='dvalert';A.hidden=true;T.appendChild(A);
+ const B=document.createElement('nav');B.id='dvBar';B.className='dvbar';B.hidden=true;B.setAttribute('aria-label','أزرار القيادة');
+ B.innerHTML=`<button type="button" data-k="end">✕ <span>إنهاء</span></button><button type="button" data-k="mute" id="dvBarMute">🔊 <span>الصوت</span></button><button type="button" data-k="dest" class="pri">📍 <span>وين رايح؟</span></button><button type="button" data-k="more" aria-expanded="false" aria-controls="dvMore">⋯ <span>المزيد</span></button>`;
+ document.body.appendChild(B);
+ const M=document.createElement('div');M.id='dvMore';M.className='dvmore';M.hidden=true;M.setAttribute('role','menu');document.body.appendChild(M);
+ const more=on=>{M.hidden=!on;B.querySelector('[data-k=more]').setAttribute('aria-expanded',String(on));
+  if(on){const c=$i('dvCard');M.innerHTML=[c&&!c.hidden?['card','🗺️ بطاقة المسار']:null,['night',($i('dvNight')||{}).textContent||'🌙 ليلي'],['hup',($i('dvHup')||{}).textContent||'🧭 السير'],['me','◎ موقعي'],['add','📷 أضف كاميرا هنا']].filter(Boolean).map(([k,t])=>`<button type="button" role="menuitem" data-k="${k}">${t}</button>`).join('');M.querySelector('button')?.focus()}};
+ const click=id=>{const e=$i(id);if(e)e.click()};
+ B.addEventListener('click',e=>{const k=e.target.closest('[data-k]')?.dataset.k;if(!k)return;
+  if(k==='end'){more(false);return stopDrive()}if(k==='mute'){click('dvMute');return paintBar()}if(k==='dest'){more(false);return askDest()}if(k==='more')return more(M.hidden)});
+ M.addEventListener('click',e=>{const k=e.target.closest('[data-k]')?.dataset.k;if(!k)return;more(false);
+  ({card:()=>click('dvCard'),night:()=>click('dvNight'),hup:()=>click('dvHup'),me:()=>click('dvMe'),add:()=>click('dvAdd')})[k]?.()});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!M.hidden){more(false);B.querySelector('[data-k=more]').focus()}});
+ document.addEventListener('pointerdown',e=>{if(!M.hidden&&!M.contains(e.target)&&!e.target.closest('#dvBar [data-k=more]'))more(false)},true);
+ function paintBar(){const m=$i('dvBarMute');if(m)m.innerHTML=drv.mute?'🔇 <span>الصوت</span>':'🔊 <span>الصوت</span>'}
+ // دائرة حد السرعة: فوق زر الطبقات، فاضية لو ما عرفنا الحد. ما تنضغط (معلومة بس)
+ const sh=document.createElement('div');sh.id='dvShow';sh.className='dvshow';sh.hidden=true;sh.setAttribute('role','img');document.body.appendChild(sh);
+ const shPlace=()=>{const f=$i('fLay'),r=f&&f.getBoundingClientRect();if(!r||!r.width)return;
+  const t=document.querySelector('.top'),tb=t&&getComputedStyle(t).display!=='none'?t.getBoundingClientRect().bottom:0,ln=T.hidden?0:T.getBoundingClientRect().bottom,S=58,cx=r.left+r.width/2;
+  let y=r.top-S-10;if(y<Math.max(tb,ln)+6)y=r.bottom+10;sh.style.setProperty('left',Math.round(cx-S/2)+'px','important');sh.style.setProperty('top',Math.round(y)+'px','important')};
+ function alertNow(){const p=myPos;if(!p)return null;
+  const nc=drv.nc;if(nc&&nc.d<1000&&!(drv.spd<5&&nc.d<60))return{hot:nc.d<350,ic:nc.c.red?'🚦':'📷',t:(nc.c.red?'كاميرا إشارة':'كاميرا ساهر')+(nc.c.max?' · '+nc.c.max+' كم/س':''),d:nc.d};
+  const a=safe(()=>ahead(p));if(a){const K=KIND[a.h.k];return{hot:a.d<(K.near||200),ic:K.ic,t:K.n,d:a.d}}
+  const f=HZ.flow;if(f&&Date.now()-f.at<150000&&f.free&&(f.closed||f.cur<f.free*.5))return{hot:true,ic:'🚗',t:f.closed?'الطريق قدّام مسكّر':'زحمة قدّام · '+f.cur+' كم/س',d:null};
+  return null}
+ const fmt=d=>d<1000?Math.round(d/10)*10+' م':(d/1000).toFixed(1)+' كم';
+ let iv=0;function tickUI(){if(!drv.on)return;
+  const l=($i('dvLim')||{}).textContent||'',n=/\d+/.test(l)?l.match(/\d+/)[0]:'';
+  sh.innerHTML=n?'<b>'+n+'</b>':'';sh.setAttribute('aria-label',n?'حد السرعة '+n+' كم/س':'حد السرعة لهذا الطريق غير معروف');sh.classList.toggle('over',!!drv.over);
+  const a=alertNow();A.hidden=!a;if(a){A.className='dvalert'+(a.hot?' hot':'');A.innerHTML=`<span class="ic" aria-hidden="true">${a.ic}</span><span class="tx">${a.t}</span>${a.d!=null?`<b>${fmt(a.d)}</b>`:''}`}
+  const turn=$i('dvTurn'),adv=$i('dvAdvice');T.hidden=!(a||(turn&&!turn.hidden)||(adv&&!adv.hidden))||document.body.classList.contains('dvq');
+  paintBar();shPlace()}
+ function on(v){T.hidden=B.hidden=sh.hidden=!v;more(false);clearInterval(iv);document.body.classList.toggle('dvlean',v);
+  if(v){P.classList.remove('dvmini');try{localStorage.setItem('rafiq.dvmini','0')}catch(_){}tickUI();iv=setInterval(tickUI,700)}}
+ new MutationObserver(()=>on(!P.hidden&&drv.on)).observe(P,{attributes:true,attributeFilter:['hidden']});on(!P.hidden&&drv.on);
+ addEventListener('resize',()=>{if(drv.on)shPlace()});window.__dvLean=tickUI})();
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('dvq')){wantDest=false;document.body.classList.remove('dvq')}});
 const q=$i('q');if(q)q.addEventListener('blur',()=>setTimeout(()=>{if(wantDest&&document.activeElement!==q&&($i('res')||{}).hidden!==false){wantDest=false;document.body.classList.remove('dvq')}},400));
 })();
