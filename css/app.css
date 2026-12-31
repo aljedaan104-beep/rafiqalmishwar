@@ -1752,3 +1752,6 @@ body.driving.dvTopFree.dvq .top{top:max(8px,env(safe-area-inset-top))!important}
 /* الخريطة تدور مع السير: نعاكس الدوران عشان الرقم يبقى معتدل وتحت السيارة على الشاشة */
 body.hup .mespd{transform:translate(-50%,-50%) rotate(calc(-1 * var(--mr,0deg))) translateY(36px)}
 @media (prefers-reduced-motion:reduce){.dvshow.over{animation:none}}
+/* 33.0 دائرة حد السرعة طول القيادة، وفاضية لو ما عرفنا الحد */
+.dvshow.empty{background:#fff}
+#dvLim b.q{visibility:hidden}

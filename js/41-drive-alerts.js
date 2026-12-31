@@ -118,16 +118,19 @@ if(typeof placeSheet==='function'){const oPS=placeSheet;
  const sh=document.createElement('button');sh.type='button';sh.id='dvShow';sh.className='dvshow';sh.hidden=true;sh.setAttribute('aria-label','أظهر لوحة القيادة');document.body.appendChild(sh);
  // وهي مخفية: شارة حد السرعة فوق زر الطبقات، والضغط عليها يرجّع اللوحة (السرعة نفسها على السيارة)
  let shT=0;const shPaint=()=>{const l=($i('dvLim')||{}).textContent||'';const n=/\d+/.test(l)?l.match(/\d+/)[0]:'؟';
-  sh.innerHTML='<b>'+n+'</b>';sh.setAttribute('aria-label',(n==='؟'?'حد السرعة غير مسجّل':'حد السرعة '+n)+'، اضغط لإظهار لوحة القيادة');sh.classList.toggle('over',P.classList.contains('over'));shPlace()};
+  // إذا ما عرفنا حد الطريق تبقى الدائرة فاضية
+  const hid=P.classList.contains('dvhid');sh.innerHTML=n==='؟'?'':'<b>'+n+'</b>';sh.classList.toggle('empty',n==='؟');sh.setAttribute('aria-label',(n==='؟'?'حد السرعة لهذا الطريق غير معروف':'حد السرعة '+n+' كم/س')+(hid?'، اضغط لإظهار لوحة القيادة':'، اضغط لإخفاء لوحة القيادة'));sh.classList.toggle('over',P.classList.contains('over'));shPlace()};
  const shPlace=()=>{const f=$i('fLay'),r=f&&f.getBoundingClientRect();if(!r||!r.width){sh.style.removeProperty('top');sh.style.removeProperty('left');return}
   const t=document.querySelector('.top'),tb=t&&getComputedStyle(t).display!=='none'?t.getBoundingClientRect().bottom:0,S=58,cx=r.left+r.width/2;
   let y=r.top-S-10;if(y<tb+6)y=r.bottom+10;sh.style.setProperty('left',Math.round(cx-S/2)+'px','important');sh.style.setProperty('top',Math.round(y)+'px','important')};
  addEventListener('resize',()=>{if(!sh.hidden)shPlace()});
- const hide=on=>{P.classList.toggle('dvhid',on);sh.hidden=!on||P.hidden;clearInterval(shT);if(on){shPaint();shT=setInterval(shPaint,1000)}topFree()};
+ // الدائرة الحمراء تبان طول القيادة (اللوحة ظاهرة أو مخفية)، والضغط عليها يخفي اللوحة أو يرجّعها
+ const shOn=()=>{const on=!P.hidden&&drv.on;sh.hidden=!on;clearInterval(shT);if(on){shPaint();shT=setInterval(shPaint,1000)}};
+ const hide=on=>{P.classList.toggle('dvhid',on);shOn();topFree()};
  // 05-drive يكبّر اللوحة المصغّرة بأي ضغطة عليها (مستمع capture)، فنمسك زر الإخفاء قبله على مستوى الصفحة
  document.addEventListener('click',e=>{if(e.target.closest('#dvHide')){e.preventDefault();e.stopPropagation();hide(true);sh.focus()}},true);
- sh.addEventListener('click',()=>{hide(false);hb.focus()});
- new MutationObserver(()=>{if(P.hidden){hide(false);sh.hidden=true}}).observe(P,{attributes:true,attributeFilter:['hidden']});
+ sh.addEventListener('click',()=>{const h=!P.classList.contains('dvhid');hide(h);if(!h)hb.focus()});
+ new MutationObserver(()=>{if(P.hidden)P.classList.remove('dvhid');shOn()}).observe(P,{attributes:true,attributeFilter:['hidden']});shOn();
  // شريط البحث فوق: إذا اللوحة المصغّرة مو في أعلى الشاشة (أو مخفية) يطلع الشريط لأعلى بدل ما ينزل تحتها
  function topFree(){const r=P.getBoundingClientRect(),free=P.hidden||P.classList.contains('dvhid')||r.top>140;document.body.classList.toggle('dvTopFree',free)}
  window.__dvTopFree=topFree;
