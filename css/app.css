@@ -1755,3 +1755,5 @@ body.hup .mespd{transform:translate(-50%,-50%) rotate(calc(-1 * var(--mr,0deg)))
 /* 33.0 دائرة حد السرعة طول القيادة، وفاضية لو ما عرفنا الحد */
 .dvshow.empty{background:#fff}
 #dvLim b.q{visibility:hidden}
+/* 33.1 اللوحة المصغّرة كانت تطلع وأنت مو في وضع القيادة: display:grid!important كان يغلب [hidden] */
+#drive[hidden],#drive.dvmini[hidden]{display:none!important}
