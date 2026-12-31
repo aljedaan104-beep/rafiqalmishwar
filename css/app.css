@@ -1715,3 +1715,11 @@ body.redm #rfMC,body.redm #rfModePick{filter:sepia(1) saturate(5) hue-rotate(-50
 @media (min-width:900px){#rfMC{inset-inline-start:16px;inset-inline-end:auto;width:380px;max-width:380px;margin:0}}
 #rfMC .mcTop .mcMin:not(.mcX){margin-inline-start:auto}
 #rfMC .mcSum+.mcMin{margin-inline-start:0}
+/* 32.5 وضع القيادة: تنبيهات المطبات والإشارات والتفتيش والزحمة */
+.dvhaz{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.dvhaz[hidden]{display:none}
+.dvhaz .hz{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:4px 12px;border-radius:17px;background:rgba(255,255,255,.12);color:inherit;font-weight:700;font-size:15px}
+.dvhaz .hz b{font-weight:800}#drive .dvhaz .hz.hot,#drive .dvhaz .hz.hot b{background:#C62828;color:#fff!important}#drive .dvhaz .hz.ok{color:#E8F5EC!important}.dvhaz .hz.ok{background:rgba(59,178,115,.25)}
+body.driving.dvq .top{display:grid!important;z-index:1400!important}
+#rfModePick .mpCancel{background:transparent;color:#F2EEE6;border:2px solid rgba(242,238,230,.35)}
+#drive .dvdest{display:block;width:100%;min-height:46px;margin-top:8px;border:0;border-radius:14px;background:#D4A017;color:#0F1630;font:inherit;font-weight:800;font-size:16px;cursor:pointer}
+#drive .dvdest:focus-visible{outline:3px solid #fff;outline-offset:2px}

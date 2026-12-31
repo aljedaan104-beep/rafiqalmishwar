@@ -83,7 +83,7 @@ function place(){const show=!!M&&!off&&!blocked();if(C.hidden!==!show)C.hidden=!
  const lf=document.querySelector('.locfab'),lr=lf&&lf.getBoundingClientRect();const up=!!lr&&lr.width>0&&lr.left<r.right&&lr.right>r.left;if(up!==body.classList.contains('rfMC'))body.classList.toggle('rfMC',up)}
 function act(a,el){
  switch(a){
-  case'pick':return pick(true);
+  case'pick':return pick(true,true);
   case'min':if(auto){auto=false;return paint()}mini=!mini;put('rafiq.mcmin',mini?'1':'');return paint();
   case'close':off=true;put('rafiq.mcoff','1');place();return toast('سكّرت البطاقة. ترجّعها من «المزيد» ← «غيّر الوضع»',5000);
   case'open':auto=false;mini=false;put('rafiq.mcmin','');return paint();
@@ -105,22 +105,24 @@ function act(a,el){
 C.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;safe(()=>use('mc_'+b.dataset.a));try{act(b.dataset.a,b)}catch(err){console.error(err)}});
 
 // ===== اختيار الوضع =====
-function pick(force){
+const DRIVE={n:'قيادة الآن',s:'قيادة',ic:'car',d:'سيارتك على الطريق، وتنبيهات الزحمة والإشارات والمطبات والكاميرات ونقاط التفتيش'};
+function pick(force,quick){
  if($i('rfModePick'))return;
- let sel=M||'barr';
+ let sel=M||'barr';const list=quick?{...MODES,drive:DRIVE}:MODES;
  const W=document.createElement('div');W.id='rfModePick';W.setAttribute('role','dialog');W.setAttribute('aria-modal','true');W.setAttribute('aria-labelledby','rfMPh');
  const draw=()=>{W.innerHTML=`<div class="mpIn"><svg class="mpPin" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 4c-11 0-20 9-20 20 0 15 20 36 20 36s20-21 20-36C52 13 43 4 32 4z"/><circle cx="32" cy="24" r="8"/></svg>
-  <h2 id="rfMPh">وش طلعتك اليوم؟</h2><p>اختر وحدة، ورفيق يجهّز لك الشاشة على قدّها. تقدر تغيّرها بأي وقت.</p>
-  <div class="mpList" role="radiogroup" aria-label="الوضع">${Object.entries(MODES).map(([k,m])=>`<button type="button" role="radio" aria-checked="${k===sel}" data-m="${k}"${k===sel?' class="on"':''}><span class="mpIc">${I(m.ic)}</span><span class="mpTx"><b>${m.n}</b><small>${m.d}</small></span><span class="mpOk" aria-hidden="true">${k===sel?'✓':''}</span></button>`).join('')}</div>
-  <button type="button" class="mpGo" id="rfMPgo">يلا نبدأ</button>
+  <h2 id="rfMPh">${quick?'اختر الوضع':'وش طلعتك اليوم؟'}</h2><p>${quick?'رفيق يجهّز لك الشاشة على قدّ مشوارك':'اختر وحدة، ورفيق يجهّز لك الشاشة على قدّها. تقدر تغيّرها بأي وقت.'}</p>
+  <div class="mpList" role="radiogroup" aria-label="الوضع">${Object.entries(list).map(([k,m])=>`<button type="button" role="radio" aria-checked="${k===sel}" data-m="${k}"${k===sel?' class="on"':''}><span class="mpIc">${I(m.ic)}</span><span class="mpTx"><b>${m.n}</b><small>${m.d}</small></span><span class="mpOk" aria-hidden="true">${k===sel?'✓':''}</span></button>`).join('')}</div>
+  ${quick?'<button type="button" class="mpGo mpCancel" id="rfMPx">رجوع للخريطة</button>':'<button type="button" class="mpGo" id="rfMPgo">يلا نبدأ</button>'}
   <p class="mpFine">الأدوات الباقية في «المزيد» لمن يبيها</p></div>`;
-  W.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{sel=b.dataset.m;draw();W.querySelector('[data-m="'+sel+'"]').focus()});
-  W.querySelector('#rfMPgo').onclick=done};
- const done=()=>{M=sel;put('rafiq.mode',M);off=false;put('rafiq.mcoff','');put('rafiq.welcome','1');safe(()=>use('mode_'+M));W.remove();paint();document.removeEventListener('keydown',esc,true)};
- const esc=e=>{if(e.key==='Escape'&&M){e.preventDefault();W.remove();paint();document.removeEventListener('keydown',esc,true)}};
+  W.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{sel=b.dataset.m;if(quick)return done();draw();W.querySelector('[data-m="'+sel+'"]').focus()});
+  if(quick)W.querySelector('#rfMPx').onclick=()=>close();else W.querySelector('#rfMPgo').onclick=done};
+ const close=()=>{W.remove();paint();document.removeEventListener('keydown',esc,true)};
+ const done=()=>{if(sel==='drive'){close();safe(()=>use('mode_drive'));return safe(()=>startDrive())}M=sel;put('rafiq.mode',M);off=false;put('rafiq.mcoff','');put('rafiq.welcome','1');safe(()=>use('mode_'+M));W.remove();paint();document.removeEventListener('keydown',esc,true)};
+ const esc=e=>{if(e.key==='Escape'&&(M||quick)){e.preventDefault();close()}};
  document.addEventListener('keydown',esc,true);
  document.body.appendChild(W);draw();place();setTimeout(()=>{const b=W.querySelector('[aria-checked="true"]');b&&b.focus()},50)}
-window.rfModePick=()=>pick(true);
+window.rfModePick=q=>pick(true,!!q);
 window.rfModeGet=()=>M;
 
 // أول فتحة: نسأل عن الوضع بدل شاشة الترحيب (والترحيب يبقى في الإعدادات)

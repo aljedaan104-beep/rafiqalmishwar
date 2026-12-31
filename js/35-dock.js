@@ -4,7 +4,8 @@
 const nav=document.getElementById('tabs'),body=document.body;
 if(!nav||!window.hmOpen||!window.HTMLDialogElement||!HTMLDialogElement.prototype.showModal||document.getElementById('rfDock'))return;
 // ثلاثة أزرار بس: الخريطة، رفيق (الصوت)، المزيد. أدوات «مشاويري» و«حولك» صارت داخل المزيد
-const sections=[['home','layers','الخريطة'],['voice','mic','رفيق'],['more','dots','المزيد']];
+// زر «الوضع» مكان «الخريطة»: يرجّعك للخريطة ويفتح الأوضاع الأربعة (بر، سفر، مشوار، قيادة الآن)
+const sections=[['home','nav','الوضع'],['voice','mic','رفيق'],['more','dots','المزيد']];
 const groups={
  journeys:[['route','nav','خطط طريق'],['trip','users','رحلة جماعية'],['saved','save','محفوظاتي'],['parking','car','موقف سيارتي'],['back','shield','الرجوع الآمن'],['offline','layers','دون اتصال'],['grp','users','مجموعتي']],
  nearby:[['plc','loc','الأماكن'],['shop','flag','بحث المنشآت'],['wx','cloud','الأجواء'],['pray','flag','مواقيت الصلاة'],['barr','leaf','البر'],['bsl','compass','البوصلة']]
@@ -66,7 +67,7 @@ dock.addEventListener('click',e=>{
   if(view!=='home')go('home');
   window.hmOpen(true);document.getElementById('hMenuClose')?.focus({preventScroll:true});
  }else if(key==='voice'){if(view!=='home')go('home');document.getElementById('bMic')?.click()}
- else if(groups[key])show(key);else go('home');
+ else if(groups[key])show(key);else{go('home');if(key==='home'&&window.rfModePick)window.rfModePick(true)}
  paint()
 });
 panel.querySelector('button').onclick=()=>panel.close();

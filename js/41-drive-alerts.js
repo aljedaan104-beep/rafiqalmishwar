@@ -1,0 +1,95 @@
+// رفيق المشوار: تنبيهات وضع القيادة الآني — المطبات، إشارات المرور، نقاط التفتيش، والزحمة قدّامك
+// الكاميرات وحد السرعة في 05-drive. هنا نضيف الباقي فوقها بدون ما نلمس منطقها.
+(()=>{
+'use strict';
+if(typeof drvPos!=='function'||typeof drv==='undefined')return;
+const $i=id=>document.getElementById(id);
+const safe=f=>{try{return f()}catch(_){return undefined}};
+const HZ={box:null,loading:false,list:[],warned:{},flowT:0,flowWarn:0,flow:null,trfWas:null};
+window.__hz=HZ;
+const KIND={
+ bump:{ic:'🔺',n:'مطب',far:260,near:110,say:d=>'مطب بعد '+(d>180?'مية وخمسين':'مية')+' متر'},
+ sig:{ic:'🚦',n:'إشارة مرور',far:320,near:0,say:()=>'إشارة مرور قدّام'},
+ chk:{ic:'🛑',n:'نقطة تفتيش',far:1500,near:450,say:d=>d>800?'نقطة تفتيش بعد كيلو تقريباً، خفّف وجهّز الهوية':'نقطة تفتيش قريبة، خفّف السرعة'}
+};
+// ---------- جلب النقاط حول الموقع (OpenStreetMap + طبقة التفتيش الخاصة) ----------
+async function load(p){
+ if(HZ.loading)return;const b=HZ.box;
+ if(b&&p[0]>b[0]+.01&&p[0]<b[2]-.01&&p[1]>b[1]+.01&&p[1]<b[3]-.01)return;
+ HZ.loading=true;const box=[p[0]-.035,p[1]-.035,p[0]+.035,p[1]+.035],bs=box.map(x=>x.toFixed(4)).join(',');
+ try{
+  const[els,g]=await Promise.all([overpass(`[out:json][timeout:25];(node["traffic_calming"~"^(bump|hump|table|cushion|yes|rumble_strip)$"](${bs});node["highway"="speed_bump"](${bs});node["highway"="traffic_signals"](${bs});node["barrier"="checkpoint"](${bs});node["police"="checkpoint"](${bs});node["military"="checkpoint"](${bs}););out 1500;`),safe(()=>gisPts())]);
+  if(els){const a=[];
+   for(const e of els){if(e.lat==null)continue;const t=e.tags||{},q=[e.lat,e.lon];
+    const k=t.highway==='traffic_signals'?'sig':(t.barrier==='checkpoint'||t.police==='checkpoint'||t.military==='checkpoint')?'chk':'bump';
+    // الإشارات في التقاطع الواحد كثيرة: نخليها وحدة لكل 70 متر
+    if(k==='sig'&&a.some(x=>x.k==='sig'&&hav(x.p,q)<70))continue;
+    a.push({id:'o'+e.id,k,p:q})}
+   ((await g)||[]).forEach(x=>{if(x.k==='chk'&&x.p&&hav(x.p,p)<6000)a.push({id:'g'+x.id,k:'chk',p:x.p})});
+   HZ.list=a;HZ.box=box}
+ }catch(_){}
+ HZ.loading=false}
+// ---------- أقرب شي قدّامك ----------
+function ahead(p){if(!HZ.list.length)return null;let best=null;
+ for(const h of HZ.list){const K=KIND[h.k],d=hav(p,h.p);if(d>K.far+200)continue;
+  if(drv.head!=null&&drv.spd>8){if(d>40&&adiff(brg(p,h.p),drv.head)>(d<120?55:30))continue}else if(drv.spd<=8)continue;
+  if(!best||d<best.d)best={h,d}}
+ return best}
+// ---------- الزحمة: نسأل عن سرعة الطريق بعد كيلو قدّامك ----------
+function project(p,deg,m){const R=6371e3,r=Math.PI/180,b=deg*r,la=p[0]*r,lo=p[1]*r,dr=m/R;
+ const la2=Math.asin(Math.sin(la)*Math.cos(dr)+Math.cos(la)*Math.sin(dr)*Math.cos(b));
+ const lo2=lo+Math.atan2(Math.sin(b)*Math.sin(dr)*Math.cos(la),Math.cos(dr)-Math.sin(la)*Math.sin(la2));return[la2/r,lo2/r]}
+function onRouteAhead(p,m){return safe(()=>{const g=drv.guide&&drv.guide.route&&drv.guide.route.geo;if(!g||g.length<2)return null;
+ let k=0,md=1e9;for(let i=0;i<g.length;i++){const d=hav(p,g[i]);if(d<md){md=d;k=i}}if(md>300)return null;
+ let acc=0;for(let i=k+1;i<g.length;i++){acc+=hav(g[i-1],g[i]);if(acc>=m)return g[i]}return null})}
+async function flow(p){const now=Date.now();
+ if(now-HZ.flowT<60000||drv.spd<15||drv.head==null||typeof RafiqConfig==='undefined'||!RafiqConfig.workerUrl)return;HZ.flowT=now;
+ const q=onRouteAhead(p,1200)||project(p,drv.head,1200);
+ try{const r=await RafiqConfig.workerFetch('/flow?lat='+q[0].toFixed(4)+'&lng='+q[1].toFixed(4));if(!r.ok)return;const f=await r.json();
+  HZ.flow={...f,at:Date.now()};
+  const jam=f.closed||(f.free>=30&&f.cur>0&&f.cur<f.free*.5&&f.conf>=.5);
+  if(jam&&Date.now()-HZ.flowWarn>300000){HZ.flowWarn=Date.now();beep('cam');buzz([120,80,120]);
+   say(f.closed?'انتبه، الطريق قدّامك مسكّر':'زحمة قدّام بعد كيلو تقريباً، السرعة هناك '+f.cur+' كيلو')}
+ }catch(_){}}
+// ---------- اللوحة ----------
+function chip(){let el=$i('dvHaz');const host=$i('dvCam');if(!host)return null;
+ if(!el){el=document.createElement('div');el.id='dvHaz';el.className='dvhaz';el.setAttribute('aria-live','polite');host.after(el)}return el}
+function paintHaz(a){const el=chip();if(!el)return;const parts=[];
+ if(a){const K=KIND[a.h.k],d=a.d;parts.push(`<span class="hz ${a.d<(K.near||200)?'hot':''}">${K.ic} ${K.n} <b>${d<1000?Math.round(d/10)*10+' م':(d/1000).toFixed(1)+' كم'}</b></span>`)}
+ const f=HZ.flow;if(f&&Date.now()-f.at<150000&&f.free){const jam=f.closed||(f.cur<f.free*.5);parts.push(`<span class="hz ${jam?'hot':'ok'}">🚗 ${f.closed?'الطريق قدّام مسكّر':jam?'زحمة قدّام · '+f.cur+' كم/س':'الطريق قدّام ماشي'}</span>`)}
+ el.innerHTML=parts.join('');el.hidden=!parts.length}
+function tick(p){if(!drv.on)return;load(p);const a=ahead(p);
+ if(a){const id=a.h.id,K=KIND[a.h.k],w=HZ.warned[id]||0;
+  if(a.d<K.far&&w<1){HZ.warned[id]=1;beep(a.h.k==='sig'?'near':'cam');if(a.h.k!=='sig')buzz([120,80,120]);say(K.say(a.d))}
+  else if(K.near&&a.d<K.near&&w<2){HZ.warned[id]=2;beep('near');buzz([200,90,200]);if(a.h.k==='bump'&&drv.spd>30)say('خفّف، المطب قريب');else if(a.h.k==='chk')say(K.say(a.d))}}
+ for(const k in HZ.warned){const h=HZ.list.find(x=>x.id===k);if(!h||hav(p,h.p)>1800)delete HZ.warned[k]}
+ flow(p);paintHaz(a)}
+// نركّب فوق drvPos: كل تحديث موقع وقت القيادة يمر على تنبيهاتنا بعد الكاميرات
+const orig=drvPos;
+drvPos=function(pos){const r=orig.apply(this,arguments);try{tick([pos.coords.latitude,pos.coords.longitude])}catch(_){}return r};
+window.__hzTick=tick;
+// تشغيل وإيقاف: الزحمة تبان على الخريطة طول القيادة وترجع مثل ما كانت بعدها
+const oStart=startDrive,oStop=stopDrive;
+startDrive=function(){const was=drv.on,r=oStart.apply(this,arguments);if(!was&&drv.on){HZ.warned={};HZ.flow=null;HZ.flowT=0;
+ safe(()=>{if(trfOK()&&!OV.traffic){HZ.trfWas=false;OV.traffic=true;ovApply()}});
+ setTimeout(()=>{if(drv.on)say('وبنبهك على المطبات والإشارات ونقاط التفتيش والزحمة قدّامك')},4500);
+ dest();if(myPos)load(myPos)}return r};
+stopDrive=function(){const r=oStop.apply(this,arguments);safe(()=>{if(HZ.trfWas===false){OV.traffic=false;ovApply();HZ.trfWas=null}});const el=$i('dvHaz');if(el)el.hidden=true;document.body.classList.remove('dvq');return r};
+// أزرار مربوطة بالدالة القديمة مباشرة: نربطها بالجديدة
+{const e=$i('dvEnd');if(e)e.onclick=()=>stopDrive()}
+// ---------- «وين رايح؟» وقت القيادة: يبحث ويرسم كل الطرق المؤدية للوجهة ----------
+let wantDest=false;
+function dest(){const host=$i('dvCam');if(!host||$i('dvDest'))return;
+ const b=document.createElement('button');b.id='dvDest';b.className='dvdest';b.type='button';b.textContent='📍 وين رايح؟ ارسم لي الطرق';
+ b.onclick=()=>{wantDest=true;document.body.classList.add('dvq');const q=$i('q');if(q){q.value='';q.focus()}};
+ (($i('dvHaz'))||host).after(b)}
+if(typeof placeSheet==='function'){const oPS=placeSheet;
+ placeSheet=function(lat,lng,name){if(drv.on&&wantDest&&myPos){wantDest=false;document.body.classList.remove('dvq');
+   safe(()=>{$i('res').hidden=true;$i('q').blur()});drv.follow=Date.now()+20000;
+   routeTo(myPos,[lat,lng],'الطريق إلى '+(name||'الوجهة'));
+   setTimeout(()=>{const c=$i('dvCard');if(c&&!c.hidden&&c.getAttribute('aria-pressed')!=='true')c.click()},900);
+   say('رسمت لك الطرق إلى '+(name||'الوجهة')+'. اختر اللي يناسبك');return}
+  return oPS.apply(this,arguments)}}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('dvq')){wantDest=false;document.body.classList.remove('dvq')}});
+const q=$i('q');if(q)q.addEventListener('blur',()=>setTimeout(()=>{if(wantDest&&document.activeElement!==q&&($i('res')||{}).hidden!==false){wantDest=false;document.body.classList.remove('dvq')}},400));
+})();

@@ -261,7 +261,7 @@ home:{html(){
  bind(){
   $('hMenuClose').onclick=()=>{if(window.hmOpen)hmOpen(false,true)};
   document.querySelectorAll('.rf-menu [data-go]').forEach(b=>b.onclick=()=>{try{hmOpen(false,true)}catch(_){}rfGo(b.dataset.go)});
-  if($('hMode'))$('hMode').onclick=()=>{try{hmOpen(false,true)}catch(_){}window.rfModePick&&rfModePick()};
+  if($('hMode'))$('hMode').onclick=()=>{try{hmOpen(false,true)}catch(_){}window.rfModePick&&rfModePick(true)};
   $('hShare').onclick=shareApp;
   $('hFatwa').onclick=()=>setView('fatwa',true);
   $('hFr24').onclick=()=>{const c=(typeof myPos!=='undefined'&&myPos)||[map.getCenter().lat,map.getCenter().lng];window.open(`https://www.flightradar24.com/${(+c[0]).toFixed(2)},${(+c[1]).toFixed(2)}/9`,'_blank','noopener')};

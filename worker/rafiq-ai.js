@@ -10,6 +10,7 @@
 //   حد يومي عام (GP_DAY، الافتراضي 160 ≈ 5000 شهرياً = المجاني) وحد لكل جهاز 60 في اليوم. ما نخزّن نتائج قوقل (شروطهم)
 // الإصدار 9.4: يقبل طلبات تطبيق الآيفون (capacitor://rafiqalmishwar.com). وانحذفت مسارات الطائرات /air و/airroute (الطائرات صارت رابط Flightradar24 في التطبيق). الإصدار 9.3: GET /trf?z=&x=&y= يمرر صور الزحمة الحية من TomTom Traffic Flow بنفس مفتاح TOMTOM_KEY، مع تخزين دقيقتين وحد يومي TRF_TILES_DAY (الافتراضي 20000). الإصدار 9.2: /air يقرأ رد adsb.fi الصحيح (المفتاح اسمه aircraft مو ac)، قبلها كان يتجاهله. الإصدار 9.1: /air يسأل adsb.lol وadsb.fi مع بعض ويدمجهم حسب رمز الطائرة. الإصدار 9.0: GET /tt?z=&x=&y= يمرر صور خريطة TomTom بالعربي (512 بكسل) بمفتاح TOMTOM_KEY بدون ما يطلع المفتاح للجوال، مع تخزين يوم في Cloudflare وحد يومي TT_TILES_DAY (الافتراضي 40000). الإصدار 8.9: GET /gtiles يعطي التطبيق مفتاح خرائط قوقل (Secret باسم GOOGLE_TILES_KEY، مقيّد على نطاق الموقع وMap Tiles API). الإصدار 8.8: كل مسار يقبل طرقه بس، وحد لحجم الطلب لكل مسار، ورد 502 مرتب إذا صار خطأ. الإصدار 8.7: /airroute يجرّب adsbdb إذا ما رد adsb.lol، وما يخزّن النتيجة الفاضية. الإصدار 8.6: GET /airroute مسار الرحلة (من وين لوين) من adsb.lol routeset (ODbL)، و/air يرجع معدل الصعود والنزول ورمز الطوارئ. الإصدار 8.5: GET /esri يعطي التطبيق مفتاح Esri (Secret باسم ESRI_KEY، مقيّد على نطاق الموقع وخرائط الأساس). الإصدار 8.4: GET /link يفك روابط قوقل ماب القصيرة (maps.app.goo.gl) ويرجع الإحداثيات. الإصدار 8.3: /usage و /feedback ورمز المالك السري (OWNER_CODE). الإصدار 8.2: مسار /air للطائرات. الإصدار 8.1: مسار /status لشاشة «حالة الخدمات» (يذكر المهيأ فقط، بدون مفاتيح). الإصدار 8: نفس /places يستخدم TomTom Search إذا ما فيه مفتاح قوقل — مفتاحه Secret باسم TOMTOM_KEY (2,500 طلب مجاني يومياً، الحد هنا TT_DAY الافتراضي 2000)
 
+// الإصدار 9.5: GET /flow?lat=&lng= سرعة الزحمة في الطريق قدّامك (TomTom Flow Segment Data) لتنبيهات وضع القيادة. حد يومي FLOW_DAY (الافتراضي 2000) وتخزين دقيقة لكل نقطة
 // capacitor://rafiqalmishwar.com = تطبيق الآيفون (أندرويد أصله https://rafiqalmishwar.com نفسه)
 const ALLOWED = ['https://rafiqalmishwar.com', 'https://www.rafiqalmishwar.com', 'capacitor://rafiqalmishwar.com'];
 const MODEL = 'claude-haiku-5-5';
@@ -418,13 +419,31 @@ async function trfTile(req, env, origin, ctx) {
   ctx.waitUntil(c.put(key, new Response(buf, { headers: { 'Content-Type': type, 'Cache-Control': 'public, max-age=120' } })));
   return out(buf, type);
 }
+// ===== /flow: كم السرعة الحين في الطريق عند نقطة، مقابل سرعته وهو فاضي. يرجع أرقام بس، والمفتاح ما يطلع =====
+async function flowAt(req, env, origin, ctx) {
+  if (!env.TOMTOM_KEY) return json({ error: 'nokey' }, 503, origin);
+  const q = new URL(req.url).searchParams, lat = +q.get('lat'), lng = +q.get('lng');
+  if (!isFinite(lat) || !isFinite(lng) || lat < 16 || lat > 33 || lng < 34 || lng > 56) return json({ error: 'point' }, 400, origin);
+  const c = caches.default, key = new Request(`https://flow.cache/v1/${lat.toFixed(3)}/${lng.toFixed(3)}`);
+  const hit = await c.match(key);
+  if (hit) return json(await hit.json(), 200, origin);
+  const day = new Date().toISOString().slice(0, 10), ck = new Request('https://rafiq.internal/flow/' + day), cr = await c.match(ck), n = cr ? +(await cr.text()) || 0 : 0;
+  if (n >= +(env.FLOW_DAY || 2000)) return json({ error: 'daily' }, 429, origin);
+  ctx.waitUntil(c.put(ck, new Response(String(n + 1), { headers: { 'Cache-Control': 'max-age=172800' } })));
+  const g = await fetch(`https://api.tomtom.com/traffic/services/4/flowSegmentData/relative0/10/json?point=${lat.toFixed(5)},${lng.toFixed(5)}&unit=KMPH&key=${encodeURIComponent(env.TOMTOM_KEY.trim())}`);
+  if (!g.ok) return json({ error: 'tomtom', status: g.status }, 502, origin);
+  const f = ((await g.json()) || {}).flowSegmentData || {};
+  const out = { cur: Math.round(+f.currentSpeed || 0), free: Math.round(+f.freeFlowSpeed || 0), conf: Math.round((+f.confidence || 0) * 100) / 100, closed: !!f.roadClosure };
+  ctx.waitUntil(c.put(key, new Response(JSON.stringify(out), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'max-age=60' } })));
+  return json(out, 200, origin);
+}
 export default {
   async fetch(req, env, ctx) {
     const origin = req.headers.get('Origin') || '';
     if (!ALLOWED.includes(origin)) return new Response('forbidden', { status: 403 });
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(origin) });
     const path = new URL(req.url).pathname;
-    const methods = {'/':['POST'], '/gis':['GET','POST'], '/status':['GET'], '/places':['GET'], '/link':['GET'], '/esri':['GET'], '/gtiles':['GET'], '/tt':['GET'], '/trf':['GET'], '/vapid':['GET'], '/push':['POST'], '/usage':['POST'], '/feedback':['POST']};
+    const methods = {'/':['POST'], '/gis':['GET','POST'], '/status':['GET'], '/places':['GET'], '/link':['GET'], '/esri':['GET'], '/gtiles':['GET'], '/tt':['GET'], '/trf':['GET'], '/flow':['GET'], '/vapid':['GET'], '/push':['POST'], '/usage':['POST'], '/feedback':['POST']};
     if (!Object.hasOwn(methods,path)) return json({error:'not_found'},404,origin);
     if (!methods[path].includes(req.method)) return json({error:'method'},405,origin);
     if (req.method === 'POST') {
@@ -454,6 +473,7 @@ export default {
     if (new URL(req.url).pathname === '/link') return link(req, origin, ctx);
     if (new URL(req.url).pathname === '/tt') return ttTile(req, env, origin, ctx);
     if (new URL(req.url).pathname === '/trf') return trfTile(req, env, origin, ctx);
+    if (new URL(req.url).pathname === '/flow') return flowAt(req, env, origin, ctx);
     if (new URL(req.url).pathname === '/gtiles') { const r = json({ key: typeof env.GOOGLE_TILES_KEY === 'string' ? env.GOOGLE_TILES_KEY.trim() : '' }, 200, origin); r.headers.set('Cache-Control', 'no-store'); return r; }
     if (new URL(req.url).pathname === '/esri') { const r = json({ key: typeof env.ESRI_KEY === 'string' ? env.ESRI_KEY.trim() : '' }, 200, origin); r.headers.set('Cache-Control', 'no-store'); return r; }
     if (new URL(req.url).pathname === '/vapid') { try { return json({ key: (await vapid(env)).pub }, 200, origin); } catch { return json({ error: 'vapid' }, 500, origin); } }

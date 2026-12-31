@@ -10,10 +10,11 @@ const ME_CAR='<svg viewBox="0 0 26 44" width="26" height="44" aria-hidden="true"
 let meCarOn=null;
 function meCar(){if(!meMark)return;const el=meMark.getElement();if(!el)return;
   const sp=Math.max(+window.mySpd||0,typeof mv!=='undefined'?mv.spd/3.6:0),head=typeof drv!=='undefined'?drv.head:null;
-  const on=head!=null&&isFinite(head)&&(sp>1.5||(typeof drv!=='undefined'&&drv.on)||(typeof mv!=='undefined'&&mv.on));
+  // في وضع القيادة تبان سيارة دايم (حتى قبل ما نعرف اتجاهك)
+  const dOn=typeof drv!=='undefined'&&drv.on,on=dOn||(head!=null&&isFinite(head)&&(sp>1.5||(typeof mv!=='undefined'&&mv.on)));
   const box=el.firstElementChild;
   if(on!==meCarOn){meCarOn=on;if(box){box.className=on?'mecar':'me';box.innerHTML=on?ME_CAR:''}}
-  if(on&&box)box.style.transform='rotate('+Math.round(head)+'deg)'}
+  if(on&&box)box.style.transform='rotate('+Math.round(head!=null&&isFinite(head)?head:0)+'deg)'}
 setInterval(()=>{if(!document.hidden)meCar()},1000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)meCar()});
 // ================= البوصلة: سهم يأشر لنقطة مع المسافة، يشتغل بدون نت (GPS + بوصلة الجوال) =================
