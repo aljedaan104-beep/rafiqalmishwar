@@ -1,0 +1,64 @@
+# نسخ الكود الاحتياطية = Git tags (بدل ملفات zip والفروع backup-*)
+# 1) يحوّل الفروع القديمة إلى tags حسب tools/backup-tags.txt (الفرع، الـ commit، اسم الـ tag)
+# 2) كل يوم: يقرأ رقم النسخة من فرع النشر pilot-phase10-20261225 (العنصر rfVersion) ويسوّي tag باسمها لو ما هو موجود
+# ما يلمس فرع النشر ولا يغيّر أي ملف: يضيف tags بس
+name: backup-tags
+on:
+  push:
+    branches: [main]
+    paths: ['tools/backup-tags.txt', '.github/workflows/tags.yml']
+  schedule:
+    - cron: '37 20 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: backup-tags
+  cancel-in-progress: false
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: تجهيز
+        run: |
+          git config user.name "rafiq-backup"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch -q origin '+refs/heads/*:refs/remotes/origin/*' --tags
+      - name: الفروع القديمة إلى tags
+        run: |
+          n=0
+          while read -r b sha t; do
+            [ -z "$b" ] && continue
+            if git rev-parse -q --verify "refs/tags/$t" >/dev/null; then continue; fi
+            git cat-file -e "$sha^{commit}" || { echo "::warning::commit $sha غير موجود ($b)"; continue; }
+            git tag -a "$t" "$sha" -m "نسخة احتياطية: $b"
+            n=$((n+1))
+          done < tools/backup-tags.txt
+          echo "tags جديدة من الفروع: $n"
+      - name: tag لنسخة الموقع الحي
+        run: |
+          v=$(git show origin/pilot-phase10-20261225:index.html | grep -oE 'id="rfVersion"[^>]*>[0-9]+(\.[0-9]+)+<' | grep -oE '[0-9]+(\.[0-9]+)+' | head -1)
+          [ -n "$v" ] || { echo "::warning::ما لقيت رقم النسخة"; exit 0; }
+          sha=$(git rev-parse origin/pilot-phase10-20261225)
+          if git rev-parse -q --verify "refs/tags/v$v" >/dev/null; then
+            echo "v$v موجود"
+          else
+            git tag -a "v$v" "$sha" -m "رفيق المشوار $v (نشر تلقائي)"
+            echo "tag جديد v$v"
+          fi
+      - name: رفع الـ tags
+        run: git push origin --tags
+      - name: تحقق
+        run: |
+          bad=0
+          git fetch -q origin --tags --force
+          while read -r b sha t; do
+            [ -z "$b" ] && continue
+            got=$(git rev-parse "refs/tags/$t^{commit}" 2>/dev/null || true)
+            [ "$got" = "$sha" ] || { echo "::error::$t لا يطابق $b"; bad=$((bad+1)); }
+          done < tools/backup-tags.txt
+          echo "مطابقة الـ tags: أخطاء=$bad"
+          [ "$bad" = 0 ]

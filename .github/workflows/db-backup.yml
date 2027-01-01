@@ -1,0 +1,108 @@
+# نسخ قاعدة بيانات رفيق المشوار (Supabase) كل ليلة: تصدير ← تجربة استرجاع ← تشفير ← رفع إلى Cloudflare R2 (خاص، خارج GitHub)
+# - التشفير بأداة age بالمفتاح العام أدناه. المفتاح الخاص اللي يفك النسخ عند صاحب المشروع فقط، وما ينحفظ هنا ولا في أي مكان في GitHub
+# - الأسرار في إعدادات المستودع (Settings > Secrets and variables > Actions): SUPABASE_DB_URL و R2_ACCESS_KEY_ID و R2_SECRET_ACCESS_KEY
+# - الاحتفاظ: daily/ ثلاثين يوم، monthly/ سنة (قواعد انتهاء في R2 نفسه)
+# - السجلات عامة لأن المستودع عام: ما نطبع إلا أعداد إجمالية
+name: db-backup
+on:
+  schedule:
+    - cron: '41 23 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: db-backup
+  cancel-in-progress: false
+env:
+  # المفتاح العام في tools/backup-recipient.txt (يقفل ولا يفتح، عادي يكون عام)
+  R2_ACCOUNT: a0cfe6a51a67eda090a10780bd38f328
+  R2_BUCKET: rafiq-db-backups
+jobs:
+  backup:
+    runs-on: ubuntu-24.04
+    services:
+      pg:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: restoretest
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: هل كل شي جاهز؟
+        id: ready
+        env:
+          DBURL: ${{ secrets.SUPABASE_DB_URL }}
+          AK: ${{ secrets.R2_ACCESS_KEY_ID }}
+          SK: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: |
+          miss=""
+          [ -n "$DBURL" ] || miss="$miss SUPABASE_DB_URL"
+          [ -n "$AK" ] || miss="$miss R2_ACCESS_KEY_ID"
+          [ -n "$SK" ] || miss="$miss R2_SECRET_ACCESS_KEY"
+          grep -q '^age1' tools/backup-recipient.txt 2>/dev/null || miss="$miss tools/backup-recipient.txt"
+          if [ -n "$miss" ]; then echo "::notice::النسخ متوقف لين تنضاف:$miss"; echo "go=0" >> "$GITHUB_OUTPUT"; else echo "go=1" >> "$GITHUB_OUTPUT"; fi
+      - name: الأدوات (pg_dump 17 و age)
+        if: steps.ready.outputs.go == '1'
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt noble-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
+          sudo apt-get -qq update && sudo apt-get -qq install -y postgresql-client-17 >/dev/null
+          /usr/lib/postgresql/17/bin/pg_dump --version
+          # age 1.4.0 (يدعم المفتاح age1pq) من الإصدار الرسمي، مع التحقق من البصمة
+          curl -fsSL -o "$RUNNER_TEMP/age.tgz" https://github.com/FiloSottile/age/releases/download/v1.4.0/age-v1.4.0-linux-amd64.tar.gz
+          echo "63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd  $RUNNER_TEMP/age.tgz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/age.tgz" -C "$RUNNER_TEMP" && sudo install "$RUNNER_TEMP/age/age" /usr/local/bin/age
+          age --version
+      - name: تصدير
+        if: steps.ready.outputs.go == '1'
+        env:
+          DBURL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          set -euo pipefail
+          umask 077
+          /usr/lib/postgresql/17/bin/pg_dump "$DBURL" --schema=public --format=custom --no-owner --file="$RUNNER_TEMP/db.dump"
+          /usr/lib/postgresql/17/bin/psql "$DBURL" -At -c "select count(*)||' '||coalesce(sum(n_live_tup),0) from pg_stat_user_tables where schemaname='public'" > "$RUNNER_TEMP/src.txt"
+          echo "حجم التصدير: $(du -h "$RUNNER_TEMP/db.dump" | cut -f1) — جداول وسطور المصدر: $(cat "$RUNNER_TEMP/src.txt")"
+      - name: تجربة استرجاع في قاعدة مؤقتة
+        if: steps.ready.outputs.go == '1'
+        env:
+          PGPASSWORD: restoretest
+        run: |
+          set -euo pipefail
+          P="/usr/lib/postgresql/17/bin/psql -h localhost -U postgres -v ON_ERROR_STOP=1 -q"
+          $P -c "create role anon nologin; create role authenticated nologin; create role service_role nologin;" || true
+          $P -c "create database restore_test"
+          /usr/lib/postgresql/17/bin/pg_restore -h localhost -U postgres -d restore_test --no-owner --exit-on-error "$RUNNER_TEMP/db.dump" || \
+            /usr/lib/postgresql/17/bin/pg_restore -h localhost -U postgres -d restore_test --no-owner "$RUNNER_TEMP/db.dump"
+          $P -d restore_test -c "analyze"
+          got=$($P -d restore_test -At -c "select count(*) from information_schema.tables where table_schema='public' and table_type='BASE TABLE'")
+          rows=$($P -d restore_test -At -c "select coalesce(sum(n_live_tup),0) from pg_stat_user_tables where schemaname='public'")
+          read -r stables srows < "$RUNNER_TEMP/src.txt"
+          echo "المسترجع: $got جدول، $rows سطر (المصدر: $stables جدول، $srows سطر تقريباً)"
+          [ "$got" -ge 1 ] && [ "$got" -eq "$stables" ] || { echo "::error::عدد الجداول المسترجعة ما يطابق المصدر"; exit 1; }
+      - name: تشفير ورفع إلى R2
+        if: steps.ready.outputs.go == '1'
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+        run: |
+          set -euo pipefail
+          umask 077
+          d=$(date -u +%F); m=$(date -u +%Y-%m)
+          f="$RUNNER_TEMP/rafiq-db-$d.dump.age"
+          age -R tools/backup-recipient.txt -o "$f" "$RUNNER_TEMP/db.dump"
+          rm -f "$RUNNER_TEMP/db.dump"
+          ep="https://$R2_ACCOUNT.r2.cloudflarestorage.com"
+          aws s3 cp "$f" "s3://$R2_BUCKET/daily/rafiq-db-$d.dump.age" --endpoint-url "$ep" --only-show-errors
+          if ! aws s3 ls "s3://$R2_BUCKET/monthly/rafiq-db-$m.dump.age" --endpoint-url "$ep" >/dev/null 2>&1; then
+            aws s3 cp "$f" "s3://$R2_BUCKET/monthly/rafiq-db-$m.dump.age" --endpoint-url "$ep" --only-show-errors
+            echo "نسخة الشهر $m انحفظت"
+          fi
+          echo "انرفعت نسخة $d مشفّرة ($(du -h "$f" | cut -f1))"
+          rm -f "$f"
