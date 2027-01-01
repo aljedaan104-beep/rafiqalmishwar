@@ -71,12 +71,15 @@ self.addEventListener('fetch',e=>{
   if(!mine&&ASSET_HOSTS.has(u.hostname)&&ASSET_TYPES.has(r.destination))e.respondWith(optionalAsset(r));
 });
 
-// إشعارات «مجموعتي»: دعوة الطلعة توصل حتى لو التطبيق مقفول، وضغطها يفتح رابط الرحلة
+// إشعارات «مجموعتي» والطلعة: الدعوة، والانضمام، والنداء، والفيديو، واللايف. توصل حتى لو التطبيق مقفول
 self.addEventListener('push',e=>{let d={};try{d=e.data?e.data.json():{}}catch(_){d={b:e.data?e.data.text():''}}
-  e.waitUntil(self.registration.showNotification(d.t||'رفيق المشوار',{body:d.b||'',icon:'icon-192.png',badge:'icon-192.png',dir:'rtl',lang:'ar',tag:'rafiq-'+(d.k||'inv'),renotify:true,requireInteraction:true,vibrate:[120,80,120],data:{u:d.u||'./'}}))});
+  e.waitUntil(self.registration.showNotification(d.t||'رفيق المشوار',{body:d.b||'',icon:'icon-192.png',badge:'icon-192.png',dir:'rtl',lang:'ar',tag:'rafiq-'+(d.k||'inv'),renotify:true,requireInteraction:true,vibrate:/^(call|vid|live)$/.test(d.k)?[200,100,200,100,300]:[120,80,120],data:{u:d.u||'./',f:/^(call|vid|live|join)$/.test(d.k||'')?1:0}}))});
 self.addEventListener('notificationclick',e=>{e.notification.close();let u=(e.notification.data&&e.notification.data.u)||'./';
   try{const x=new URL(u,self.location.origin);if(x.origin!==self.location.origin)u='./';else{x.searchParams.set('n',Date.now());u=x.href}}catch(_){u='./'}
+  const f=e.notification.data&&e.notification.data.f;
   e.waitUntil(self.clients.matchAll({type:'window',includeUncontrolled:true}).then(cs=>{const c=cs.find(c=>new URL(c.url).origin===self.location.origin);
+    // النداء واللايف: إذا رفيق مفتوح نرجّعه بدون ما نعيد تحميله عشان ما تنقطع الطلعة
+    if(f&&c&&c.focus)return c.focus();
     if(c&&c.navigate)return c.navigate(u).then(w=>(w||c).focus()).catch(()=>self.clients.openWindow(u));return self.clients.openWindow(u)}))});
 
 // An explicit tap initiates an update. Unknown or busy windows veto activation.

@@ -130,14 +130,16 @@ async function onMsg(topic,payload){if(!live.room||!topic.startsWith(base()+'/')
            await sendGrant(id,{st:'fwd',to:{n,pub:d.pub}});if(!active())return;await pubRaw('req/'+id,'');toast('🚫 '+n+' حاول يدخل برابط منقول أو قديم، ورفضته تلقائياً. إذا تبيه أرسل له رابط دعوة جديد',8000)}return}
        if(!iv.by){iv.by=id;saveTrip()}
        // عضو من «مجموعتي» ورابطه باسمه: يدخل على طول بدون انتظار موافقة
-       if(iv.f&&iv.f===id){live.reqs.set(id,{n,pub:d.pub,t:+d.t||Date.now()});await approveReq(id);return}}
-      const isNew=!live.reqs.has(id);live.reqs.set(id,{n,pub:d.pub,t:+d.t||Date.now()});
+       if(iv.f&&iv.f===id){live.reqs.set(id,{n,pub:d.pub,t:+d.t||Date.now(),s:window.subOk?subOk(d.s):null});await approveReq(id);return}}
+      const isNew=!live.reqs.has(id);live.reqs.set(id,{n,pub:d.pub,t:+d.t||Date.now(),s:window.subOk?subOk(d.s):null});
       if(isNew){toast('🙋 '+n+' يطلب الانضمام للرحلة',6000);try{navigator.vibrate&&navigator.vibrate([120,80,120])}catch(e){}}
       refresh(true);return}
     if(kind==='bye'){if(!live.owner||!id||!str)return;const d=await decL(str);if(active()&&live.roster.has(id)&&d?.from===id){removeFromGroup(id,true)}return}
     if(kind==='va'){if(!str||!id||id===myId||live.state!=='member')return;const d=await dec(str);if(active()&&d&&window.wvAck)wvAck(id,d);return}
     if(kind==='vv'){if(!str||!id||id===myId||live.state!=='member')return;const d=await dec(str);if(active()&&d&&typeof d.d==='string'&&d.d.length<=150000&&typeof d.id==='string'&&Math.abs(Date.now()-(+d.t||0))<180000&&window.wvGot)wvGot(id,d);return}
     if(kind==='v'){if(!str||!id||id===myId||live.state!=='member')return;const d=await dec(str);if(active()&&d&&typeof d.d==='string'&&d.d.length<220000&&Math.abs(Date.now()-(+d.t||0))<180000)wtGot(id,d);return}
+    // اللايف (44-live.js): الإعلان والطلبات والموافقات والمسارات
+    if(kind==='lv'||kind==='lr'||kind==='lg'||kind==='lp'){if(live.state==='member'&&window.lvMsg)await lvMsg(kind,id,str);return}
     // بيانات المجموعة: نحفظ آخر نسخة، ونفكها إذا عندنا المفتاح الصحيح
     if(kind==='m'||kind==='p'||kind==='dest'){live.raw.set(topic,str);return applyRaw(topic,str)}
   }catch(e){}}
@@ -161,7 +163,7 @@ async function onGrant(str){const epoch=roomEpoch;let d;if(!['pending','member-w
     if(d.title)live.title=String(d.title).slice(0,50);if(d.by&&!live.by)live.by=String(d.by).slice(0,24);
     for(const id of [...live.members.keys()])if(!live.roster.has(id))removeMember(id);
     live.state='member';saveTrip();await reapplyAll();if(epoch!==roomEpoch)return;
-    if(first){$('joinModal').hidden=true;acceptTrip();if(wasPending){toast('✅ '+(live.by||'صاحب الرحلة')+' وافق على انضمامك، الحين تشوف الربع ويشوفونك',6000);try{navigator.vibrate&&navigator.vibrate(200)}catch(e){}}}
+    if(first){$('joinModal').hidden=true;acceptTrip();radioTone('rx');try{navigator.vibrate&&navigator.vibrate([120,80,200])}catch(e){}toast(wasPending?'✅ '+(live.by||'صاحب الرحلة')+' وافق على انضمامك لطلعة «'+(live.title||'الطلعة')+'». الحين تشوف الربع ويشوفونك':'✅ انضممت لطلعة «'+(live.title||'الطلعة')+'»',7000)}
     else if(epChanged){live.lastSent=0;maybeSend(true);for(const p of live.pois.values())if(p.from===myId)pub('p/'+p.id,poiData(p))}
     refresh(true);return}
   const msg={fwd:'🚫 هذا الرابط منقول أو مستخدم من قبل. اطلب من مدير الرحلة يرسل لك رابط دعوة خاص فيك',no:'❌ صاحب الرحلة ما وافق على طلب الانضمام',out:'🚫 صاحب الرحلة شالك من الرحلة',end:'🚫 صاحب الرحلة أنهى الرحلة'}[d.st];
@@ -175,7 +177,9 @@ async function sendGrant(id,body){const epoch=roomEpoch,r=live.roster.get(id)||l
 const rosterList=()=>[...live.roster].map(([id,m])=>({id,n:m.n}));
 async function grantAll(){const epoch=roomEpoch;for(const id of live.roster.keys()){if(epoch!==roomEpoch)return;if(id!==myId)await sendGrant(id,{st:'ok',gk:live.gkStr,ep:live.ep,roster:rosterList(),title:live.title})}}
 async function approveReq(id){const epoch=roomEpoch,r=live.reqs.get(id);if(!r)return;live.roster.set(id,{n:r.n,pub:r.pub});live.reqs.delete(id);saveTrip();
-  await grantAll();if(epoch!==roomEpoch)return;await pubRaw('req/'+id,'');if(epoch!==roomEpoch)return;refresh(true);toast('جهّزت موافقة انضمام '+r.n+'، ينتظر الاتصال لاستلامها')}
+  await grantAll();if(epoch!==roomEpoch)return;await pubRaw('req/'+id,'');if(epoch!==roomEpoch)return;refresh(true);toast('جهّزت موافقة انضمام '+r.n+'، ينتظر الاتصال لاستلامها');
+  // إذا جواله مسكّر: يوصله إشعار إنه انضم
+  if(r.s)grpPush({s:r.s},{t:'✅ انضممت لطلعة «'+(live.title||'الطلعة')+'»',b:(live.by||myName()||'صاحب الرحلة')+' وافق على انضمامك. افتح رفيق المشوار تشوف الربع',u:'https://rafiqalmishwar.com/',k:'join',ttl:21600})}
 async function rejectReq(id){const epoch=roomEpoch,r=live.reqs.get(id);if(!r)return;live.rej.add(id);live.reqs.delete(id);saveTrip();
   await sendGrant(id,{st:'no',to:r});if(epoch!==roomEpoch)return;await pubRaw('req/'+id,'');if(epoch!==roomEpoch)return;refresh(true);toast('رفضت طلب '+r.n)}
 async function rotateKey(){const epoch=roomEpoch,raw=crypto.getRandomValues(new Uint8Array(16)),key=await impAes(raw);if(epoch!==roomEpoch)return false;live.gkStr=b64u(raw);live.gk=key;live.ep++;saveTrip();return true}

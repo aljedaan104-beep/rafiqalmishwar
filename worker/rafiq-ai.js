@@ -12,6 +12,7 @@
 
 // الإصدار 9.5: GET /flow?lat=&lng= سرعة الزحمة في الطريق قدّامك (TomTom Flow Segment Data) لتنبيهات وضع القيادة. حد يومي FLOW_DAY (الافتراضي 2000) وتخزين دقيقة لكل نقطة
 // الإصدار 9.6: GET /limit?lat=&lng=&h= حد السرعة للطريق اللي أنت عليه (TomTom Reverse Geocoding مع returnSpeedLimit). حد يومي LIMIT_DAY (الافتراضي 4000) وتخزين يوم لكل نقطة واتجاه
+// الإصدار 9.7: POST /live لللايف (القيست) عبر Cloudflare Realtime SFU: 20 دقيقة، 10 أشخاص، بدون تسجيل. يحتاج REALTIME_APP_ID و REALTIME_APP_TOKEN وربط KV باسم LIVE_KV. حد شهري LIVE_GB (الافتراضي 900). و/push صار يقبل ttl
 // capacitor://rafiqalmishwar.com = تطبيق الآيفون (أندرويد أصله https://rafiqalmishwar.com نفسه)
 const ALLOWED = ['https://rafiqalmishwar.com', 'https://www.rafiqalmishwar.com', 'capacitor://rafiqalmishwar.com'];
 const MODEL = 'claude-haiku-5-5';
@@ -185,9 +186,10 @@ async function pushSend(req, env, origin) {
   const t = String((m && m.t) || 'رفيق المشوار').slice(0, 80), b = String((m && m.b) || '').slice(0, 240), u = String((m && m.u) || '');
   if (!/^https:\/\/(www\.)?rafiqalmishwar\.com\/[^\s]*$/.test(u) || u.length > 600) return json({ error: 'url' }, 400, origin);
   const payload = tx.encode(JSON.stringify({ t, b, u, k: String((m && m.k) || 'inv').slice(0, 12) }));
+  const ttl = Math.max(60, Math.min(86400, Math.round(+(m && m.ttl) || 86400)));
   try {
     const { jwt, pub } = await vapidJwt(env, ep.origin);
-    const r = await fetch(ep.href, { method: 'POST', headers: { Authorization: `vapid t=${jwt}, k=${pub}`, 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: '86400', Urgency: 'high' }, body: await pushEncrypt(uaPub, auth, payload) });
+    const r = await fetch(ep.href, { method: 'POST', headers: { Authorization: `vapid t=${jwt}, k=${pub}`, 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: String(ttl), Urgency: 'high' }, body: await pushEncrypt(uaPub, auth, payload) });
     return json({ ok: r.ok, status: r.status, gone: r.status === 404 || r.status === 410 }, 200, origin);
   } catch (e) { return json({ error: 'push', message: String(e && e.message || e).slice(0, 120) }, 502, origin); }
 }
@@ -458,17 +460,105 @@ async function limitAt(req, env, origin, ctx) {
   ctx.waitUntil(c.put(key, new Response(JSON.stringify(out), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'max-age=86400' } })));
   return json(out, 200, origin);
 }
+// ===== اللايف (القيست) عبر Cloudflare Realtime SFU — الإصدار 9.7 =====
+// أسرار: REALTIME_APP_ID و REALTIME_APP_TOKEN (من Cloudflare ← Realtime ← SFU). ربط KV باسم LIVE_KV للحد الشهري وقائمة الأعضاء.
+// كل لايف: 20 دقيقة من بدايته، 10 أشخاص بالأكثر. ما ينسجّل شي: الخادم يوصّل الصوت والصورة بس.
+// الحد الشهري LIVE_GB (الافتراضي 900 من أصل 1000 جيجا المجانية): نحسب أسوأ حالة لكل مسار تسحبه (لين نهاية اللايف) ونوقف إذا وصلنا الحد.
+const LIVE_MS = 20 * 60e3, LIVE_MAX = 10, LIVE_BPS = { video: 350e3 / 8, audio: 40e3 / 8 }, LIVE_RATE = 120, liveHits = new Map();
+const liveId = () => b64u(crypto.getRandomValues(new Uint8Array(9)));
+async function liveSig(env, s) { return b64u((await hmac(tx.encode('rafiq-live-v1:' + env.REALTIME_APP_TOKEN), tx.encode(s))).slice(0, 18)); }
+async function liveOk(env, s, sig) { return typeof sig === 'string' && sig === await liveSig(env, s); }
+async function liveSha(s) { return b64u(new Uint8Array(await crypto.subtle.digest('SHA-256', tx.encode(String(s))))); }
+async function sfu(env, path, method, body) {
+  const r = await fetch('https://rtc.live.cloudflare.com/v1/apps/' + env.REALTIME_APP_ID + path, { method, headers: { Authorization: 'Bearer ' + env.REALTIME_APP_TOKEN, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+  let j = null; try { j = await r.json(); } catch {}
+  return { ok: r.ok, status: r.status, j };
+}
+const monthKey = () => 'm:' + new Date().toISOString().slice(0, 7);
+async function liveUsed(env) { return +(await env.LIVE_KV.get(monthKey())) || 0; }
+async function liveAdd(env, bytes) { const k = monthKey(), n = (+(await env.LIVE_KV.get(k)) || 0) + bytes; await env.LIVE_KV.put(k, String(Math.round(n)), { expirationTtl: 40 * 86400 }); return n; }
+async function liveGet(env, id) { try { return JSON.parse(await env.LIVE_KV.get('l:' + id)) || null; } catch { return null; } }
+async function livePut(env, id, L) { await env.LIVE_KV.put('l:' + id, JSON.stringify(L), { expirationTtl: 3600 }); }
+async function liveApi(req, env, origin) {
+  if (!env.REALTIME_APP_ID || !env.REALTIME_APP_TOKEN || !env.LIVE_KV) return json({ error: 'live_off' }, 503, origin);
+  const ip = req.headers.get('CF-Connecting-IP') || 'x', mi = Math.floor(Date.now() / 60000), h = liveHits.get(ip);
+  if (h && h.m === mi) { if (++h.n > LIVE_RATE) return json({ error: 'rate' }, 429, origin); } else liveHits.set(ip, { m: mi, n: 1 });
+  if (liveHits.size > 5000) liveHits.clear();
+  let b; try { b = JSON.parse(await req.text()); } catch { return json({ error: 'json' }, 400, origin); }
+  const op = String(b.op || ''), uid = String(b.uid || ''), id = String(b.id || ''), now = Date.now();
+  if (!/^[a-z0-9]{6,16}$/i.test(uid)) return json({ error: 'uid' }, 400, origin);
+  const cap = (+env.LIVE_GB || 900) * 1e9;
+  if (op === 'start') {
+    if (await liveUsed(env) >= cap) return json({ error: 'cap' }, 429, origin);
+    const s = await sfu(env, '/sessions/new', 'POST'); if (!s.ok || !s.j || !s.j.sessionId) return json({ error: 'sfu', status: s.status }, 502, origin);
+    const nid = liveId(), dl = now + LIVE_MS, sid = s.j.sessionId;
+    await livePut(env, nid, { dl, host: uid, uids: [uid], out: [] });
+    return json({ id: nid, dl, sid, htk: await liveSig(env, 'h|' + nid + '|' + uid + '|' + dl), tk: await liveSig(env, 's|' + nid + '|' + uid + '|' + sid + '|' + dl), used: await liveUsed(env), cap }, 200, origin);
+  }
+  if (!/^[A-Za-z0-9_-]{12}$/.test(id)) return json({ error: 'id' }, 400, origin);
+  const dl = +b.dl || 0; if (!(dl > 0) || now > dl) return json({ error: 'ended' }, 410, origin);
+  if (op === 'admit' || op === 'kick' || op === 'end') {
+    if (!await liveOk(env, 'h|' + id + '|' + uid + '|' + dl, b.htk)) return json({ error: 'auth' }, 403, origin);
+    const L = await liveGet(env, id); if (!L || L.host !== uid) return json({ error: 'gone' }, 410, origin);
+    if (op === 'admit') {
+      const who = String(b.who || ''), hh = String(b.h || ''); if (!/^[a-z0-9]{6,16}$/i.test(who) || !/^[A-Za-z0-9_-]{43}$/.test(hh)) return json({ error: 'who' }, 400, origin);
+      if (L.out.includes(who)) return json({ error: 'kicked' }, 403, origin);
+      if (!L.uids.includes(who)) { if (L.uids.length >= LIVE_MAX * 3) return json({ error: 'full' }, 409, origin); /* 10 بنفس الوقت يحددها المدير، وهذا حد ضد العبث */ L.uids.push(who); await livePut(env, id, L); }
+      return json({ atk: await liveSig(env, 'a|' + id + '|' + who + '|' + hh + '|' + dl) }, 200, origin);
+    }
+    if (op === 'kick') {
+      const who = String(b.who || ''), vsid = String(b.vsid || '');
+      L.uids = L.uids.filter((x) => x !== who); if (!L.out.includes(who)) L.out.push(who); await livePut(env, id, L);
+      if (/^[a-f0-9]{16,64}$/i.test(vsid)) await liveCloseAll(env, vsid);
+      return json({ ok: true }, 200, origin);
+    }
+    L.dl = now; await livePut(env, id, L);
+    for (const v of (Array.isArray(b.sids) ? b.sids : []).slice(0, LIVE_MAX)) if (/^[a-f0-9]{16,64}$/i.test(String(v))) await liveCloseAll(env, String(v));
+    return json({ ok: true }, 200, origin);
+  }
+  if (op === 'join') {
+    const hh = await liveSha(b.r || ''); if (!await liveOk(env, 'a|' + id + '|' + uid + '|' + hh + '|' + dl, b.atk)) return json({ error: 'auth' }, 403, origin);
+    const L = await liveGet(env, id); if (L && (L.out.includes(uid) || now > L.dl)) return json({ error: L.out.includes(uid) ? 'kicked' : 'ended' }, 403, origin);
+    if (await liveUsed(env) >= cap) return json({ error: 'cap' }, 429, origin);
+    const s = await sfu(env, '/sessions/new', 'POST'); if (!s.ok || !s.j || !s.j.sessionId) return json({ error: 'sfu', status: s.status }, 502, origin);
+    return json({ sid: s.j.sessionId, tk: await liveSig(env, 's|' + id + '|' + uid + '|' + s.j.sessionId + '|' + dl) }, 200, origin);
+  }
+  // باقي العمليات على جلستي أنا: لازم توقيع الجلسة
+  const sid = String(b.sid || ''); if (!/^[a-f0-9]{16,64}$/i.test(sid) || !await liveOk(env, 's|' + id + '|' + uid + '|' + sid + '|' + dl, b.tk)) return json({ error: 'auth' }, 403, origin);
+  const sd = b.sdp && typeof b.sdp.sdp === 'string' && /^(offer|answer)$/.test(b.sdp.type) && b.sdp.sdp.length < 60000 ? { type: b.sdp.type, sdp: b.sdp.sdp } : null;
+  if (op === 'push') {
+    const tr = (Array.isArray(b.tracks) ? b.tracks : []).slice(0, 4).map((t) => ({ location: 'local', mid: String(t.mid || ''), trackName: String(t.trackName || '').slice(0, 64) }));
+    if (!sd || sd.type !== 'offer' || !tr.length) return json({ error: 'bad' }, 400, origin);
+    const r = await sfu(env, '/sessions/' + sid + '/tracks/new', 'POST', { sessionDescription: sd, tracks: tr }); return json(r.j || { error: 'sfu' }, r.ok ? 200 : 502, origin);
+  }
+  if (op === 'pull') {
+    const L = await liveGet(env, id); if (L && L.out.includes(uid)) return json({ error: 'kicked' }, 403, origin);
+    const want = (Array.isArray(b.tracks) ? b.tracks : []).slice(0, 2 * LIVE_MAX), tr = []; let cost = 0;
+    for (const t of want) { const rs = String(t.sessionId || ''), ru = String(t.uid || ''); if (!/^[a-f0-9]{16,64}$/i.test(rs) || !await liveOk(env, 's|' + id + '|' + ru + '|' + rs + '|' + dl, t.tk)) continue;
+      tr.push({ location: 'remote', sessionId: rs, trackName: String(t.trackName || '').slice(0, 64) }); cost += (LIVE_BPS[t.kind === 'audio' ? 'audio' : 'video']) * Math.max(0, dl - now) / 1000; }
+    if (!tr.length) return json({ error: 'bad' }, 400, origin);
+    if (await liveUsed(env) + cost >= cap) return json({ error: 'cap' }, 429, origin);
+    await liveAdd(env, cost);
+    const r = await sfu(env, '/sessions/' + sid + '/tracks/new', 'POST', { tracks: tr }); return json(r.j || { error: 'sfu' }, r.ok ? 200 : 502, origin);
+  }
+  if (op === 'reneg') { if (!sd || sd.type !== 'answer') return json({ error: 'bad' }, 400, origin); const r = await sfu(env, '/sessions/' + sid + '/renegotiate', 'PUT', { sessionDescription: sd }); return json(r.j || { ok: r.ok }, r.ok ? 200 : 502, origin); }
+  if (op === 'close') { const mids = (Array.isArray(b.mids) ? b.mids : []).slice(0, 40).map((m) => ({ mid: String(m) })); if (!mids.length) return json({ ok: true }, 200, origin);
+    const r = await sfu(env, '/sessions/' + sid + '/tracks/close', 'PUT', { tracks: mids, force: true }); return json(r.j || { ok: r.ok }, r.ok ? 200 : 502, origin); }
+  return json({ error: 'op' }, 400, origin);
+}
+async function liveCloseAll(env, sid) { try { const g = await sfu(env, '/sessions/' + sid, 'GET'); const mids = ((g.j && g.j.tracks) || []).filter((t) => t.mid && t.status !== 'inactive').map((t) => ({ mid: String(t.mid) }));
+  if (mids.length) await sfu(env, '/sessions/' + sid + '/tracks/close', 'PUT', { tracks: mids, force: true }); } catch {} }
 export default {
   async fetch(req, env, ctx) {
     const origin = req.headers.get('Origin') || '';
     if (!ALLOWED.includes(origin)) return new Response('forbidden', { status: 403 });
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(origin) });
     const path = new URL(req.url).pathname;
-    const methods = {'/':['POST'], '/gis':['GET','POST'], '/status':['GET'], '/places':['GET'], '/link':['GET'], '/esri':['GET'], '/gtiles':['GET'], '/tt':['GET'], '/trf':['GET'], '/flow':['GET'], '/limit':['GET'], '/vapid':['GET'], '/push':['POST'], '/usage':['POST'], '/feedback':['POST']};
+    const methods = {'/':['POST'], '/gis':['GET','POST'], '/status':['GET'], '/places':['GET'], '/link':['GET'], '/esri':['GET'], '/gtiles':['GET'], '/tt':['GET'], '/trf':['GET'], '/flow':['GET'], '/limit':['GET'], '/vapid':['GET'], '/push':['POST'], '/live':['POST'], '/usage':['POST'], '/feedback':['POST']};
     if (!Object.hasOwn(methods,path)) return json({error:'not_found'},404,origin);
     if (!methods[path].includes(req.method)) return json({error:'method'},405,origin);
     if (req.method === 'POST') {
-      const limit = ({'/gis':2000,'/usage':8000,'/feedback':6000,'/push':16000})[path] || MAX_BODY;
+      const limit = ({'/gis':2000,'/usage':8000,'/feedback':6000,'/push':16000,'/live':64000})[path] || MAX_BODY;
       try { req = await boundedRequest(req,limit); }
       catch (e) { return json({error:e===413?'size':'body'},e===413?413:400,origin); }
     }
@@ -484,7 +574,8 @@ export default {
         ai,
         places: configured(env.GOOGLE_PLACES_KEY) || configured(env.TOMTOM_KEY),
         gis: configured(env.GISCLOUD_API_KEY),
-        push: configured(env.VAPID_SEED || env.ANTHROPIC_API_KEY)
+        push: configured(env.VAPID_SEED || env.ANTHROPIC_API_KEY),
+        live: configured(env.REALTIME_APP_ID) && configured(env.REALTIME_APP_TOKEN) && !!env.LIVE_KV
       }, ...(req.headers.get('X-Rafiq-Owner') ? { owner: await isOwner(req, env) } : {}) }, 200, origin);
       res.headers.set('Cache-Control', 'no-store');
       return res;
@@ -500,6 +591,7 @@ export default {
     if (new URL(req.url).pathname === '/esri') { const r = json({ key: typeof env.ESRI_KEY === 'string' ? env.ESRI_KEY.trim() : '' }, 200, origin); r.headers.set('Cache-Control', 'no-store'); return r; }
     if (new URL(req.url).pathname === '/vapid') { try { return json({ key: (await vapid(env)).pub }, 200, origin); } catch { return json({ error: 'vapid' }, 500, origin); } }
     if (req.method !== 'POST') return json({ error: 'method' }, 405, origin);
+    if (new URL(req.url).pathname === '/live') return liveApi(req, env, origin);
 
     // حد بسيط لكل جهاز في الدقيقة
     const ip = req.headers.get('CF-Connecting-IP') || 'x';

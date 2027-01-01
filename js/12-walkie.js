@@ -52,10 +52,10 @@ async function wtStop(){const r=WT.rec;if(!r)return;r.stop=true;if(!r.pr){return
   for(let i=0;i<len;i++){const a=Math.floor(i*ratio),b=Math.min(n,Math.floor((i+1)*ratio));let sm=0;for(let j=a;j<b;j++)sm+=all[j];u[i]=muEnc(sm/Math.max(1,b-a))}
   const msg={n:myName()||'رفيق',c:myColor,t:Date.now(),d:b64e(u)};
   WT.log.unshift({id:myId,n:'أنا',t:msg.t,u,mine:true});WT.log.length=Math.min(WT.log.length,12);
-  try{if(!live.cli||!live.cli.connected)throw 0;live.cli.publish(base()+'/v/'+myId,await enc(msg),{retain:false,qos:0});toast('📻 وصلت رسالتك للربع')}catch(e){toast('ما انرسلت، تأكد من الإنترنت')}wtPaint()}
+  try{if(!live.cli||!live.cli.connected)throw 0;live.cli.publish(base()+'/v/'+myId,await enc(msg),{retain:false,qos:0});toast('📻 وصلت رسالتك للربع');window.rfCallPush&&rfCallPush('call')}catch(e){toast('ما انرسلت، تأكد من الإنترنت')}wtPaint()}
 function wtGot(id,d){let u;try{u=b64d(d.d)}catch(e){return}const it={id,n:String(d.n||'رفيق').slice(0,24),t:+d.t||Date.now(),u};
   WT.log.unshift(it);WT.log.length=Math.min(WT.log.length,12);
-  if(WT.spk||VM.on){WT.q.push(it);wtNext()}else if(!WT.open){WT.unread++;toast('📻 رسالة صوتية من '+it.n+' · السماعة مقفلة',3500)}wtPaint();if(view==='trip')refresh(true)}
+  if(WT.spk||VM.on){WT.q.push(it);wtNext()}else{if(!WT.open)WT.unread++;radioTone('rx');try{navigator.vibrate&&navigator.vibrate([60,60,60])}catch(e){}toast('📻 '+it.n+' ينادي. افتح اللاسلكي وشغّل السماعة تسمعه',5000)}wtPaint();if(view==='trip')refresh(true)}
 function wtPlay(it,done){const c=wtCtx();if(!c){done&&done();return}
   const sr=c.sampleRate,ratio=sr/WT.SR,len=Math.floor(it.u.length*ratio),buf=c.createBuffer(1,len,sr),ch=buf.getChannelData(0);
   for(let i=0;i<len;i++){const x=i/ratio,a=Math.floor(x),f=x-a,p=muDec(it.u[a]),q=a+1<it.u.length?muDec(it.u[a+1]):p;ch[i]=p+(q-p)*f}
@@ -126,7 +126,7 @@ let healT=0;
 setInterval(()=>{if(!live.room||!live.cli||!live.cli.connected)return;if(live.owner){const missing=[...live.roster.keys()].some(id=>id!==myId&&!live.members.has(id));if(missing||Date.now()-healT>300000){healT=0;heal()}}else if(live.state==='pending'&&Date.now()-healT>60000){healT=0;heal()}},45000);
 async function heal(){if(!live.room||Date.now()-healT<3000)return;healT=Date.now();
   try{if(live.owner&&live.ownPrivKey){await pubL('info',{title:live.title,by:live.by||myName(),oid:myId,opub:live.meJ,t:Date.now()});if(live.roster.size>1)await grantAll()}
-    else if(live.state==='pending'&&live.meJ){await pubL('req/'+myId,{n:myName(),pub:live.meJ,t:Date.now(),ic:live.ic})}}catch(e){try{errLog('trip','heal: '+(e&&e.message||e))}catch(_){}}}
+    else if(live.state==='pending'&&live.meJ){await pubL('req/'+myId,{n:myName(),pub:live.meJ,t:Date.now(),ic:live.ic,s:window.mySub?mySub():null})}}catch(e){try{errLog('trip','heal: '+(e&&e.message||e))}catch(_){}}}
 // لما يرجع التطبيق للواجهة بعد غياب: نعيد الاتصال على طول بدل ما ننتظر انتهاء مهلة السوكت الميت
 let hiddenAt=0;
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){hiddenAt=Date.now();return}
@@ -136,7 +136,7 @@ async function maybeSend(force){
   const now=Date.now(),moved=live.lastSentPos?hav(live.lastSentPos,myPos):Infinity;
   if(!force&&now-live.lastSent<20000&&moved<15)return;
   live.lastSent=now;live.lastSentPos=myPos.slice();const room=live.room,cli=live.cli,epoch=roomEpoch;
-  try{const data=await enc({n:myName(),c:myColor,la:+myPos[0].toFixed(6),ln:+myPos[1].toFixed(6),a:Math.round(myAcc||0),v:Math.round((window.mySpd||0)*10)/10,t:now,s:false});
+  try{const data=await enc({n:myName(),c:myColor,la:+myPos[0].toFixed(6),ln:+myPos[1].toFixed(6),a:Math.round(myAcc||0),v:Math.round((window.mySpd||0)*10)/10,t:now,s:false,ps:window.mySub?mySub():null});
     if(epoch!==roomEpoch||room!==live.room||cli!==live.cli||!cli.connected||!live.joined||!live.sending)return;
     cli.publish(roomBase(room)+'/m/'+myId,data,{retain:true,qos:0})
   }catch(_){}}
@@ -162,7 +162,7 @@ async function requestJoin(){if(!live.room||live.joined||live.state!=='none')ret
   const epoch=roomEpoch,room=live.room,saved=LSj('rafiq.trip',null);await ensureMyKey(saved?.room===room?saved:null);
   if(epoch!==roomEpoch||room!==live.room)return{ok:false};
   live.state='pending';if(!saveTrip()){live.state='none';return{ok:false,storage:true}}
-  const req={n:myName(),pub:live.meJ,t:Date.now(),ic:live.ic};let sent=false;try{sent=await pubL('req/'+myId,req)}catch(_){if(epoch===roomEpoch)live.pend['L:req/'+myId]=req}
+  const req={n:myName(),pub:live.meJ,t:Date.now(),ic:live.ic,s:window.mySub?mySub():null};let sent=false;try{sent=await pubL('req/'+myId,req)}catch(_){if(epoch===roomEpoch)live.pend['L:req/'+myId]=req}
   if(epoch!==roomEpoch||room!==live.room)return{ok:false};
   try{history.replaceState(null,'','#g='+live.room+'.'+live.keyStr+'.'+live.fp)}catch(_){}if(!live.joined)setView('wait',true);
   return{ok:true,queued:!sent}}

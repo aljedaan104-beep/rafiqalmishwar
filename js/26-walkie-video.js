@@ -31,7 +31,7 @@ async function wvSend(){const b=WV.blob;if(!b)return;const btn=$('wvSend');btn.d
   try{if(!live.cli||!live.cli.connected)throw 0;const s=b64e(new Uint8Array(await b.arrayBuffer())),k=Math.ceil(s.length/WV.CH),id=rnd(8),t=Date.now(),mt=(b.type||'video/mp4').split(';')[0];
     const pub=p=>new Promise((ok,no)=>{live.cli.publish(base()+'/vv/'+myId,p,{retain:false,qos:1},e=>e?no(e):ok())});
     for(let i=0;i<k;i++){btn.textContent='أرسل… '+Math.round(i/k*100)+'٪';await pub(await enc({n:myName()||'رفيق',c:myColor,t,id,i,k,mt,du:WV.dur,d:s.slice(i*WV.CH,(i+1)*WV.CH)}))}
-    wvLog({id:myId,vid0:id,n:'أنا',t,url:URL.createObjectURL(b),dur:WV.dur,mine:true,seen:[]});radioTone('end');toast('🎥 وصل الفيديو للربع');wvClose()}
+    wvLog({id:myId,vid0:id,n:'أنا',t,url:URL.createObjectURL(b),dur:WV.dur,mine:true,seen:[]});radioTone('end');toast('🎥 وصل الفيديو للربع');window.rfCallPush&&rfCallPush('vid');wvClose()}
   catch(e){btn.disabled=false;btn.textContent='📤 أرسل للربع';toast('ما انرسل، تأكد من الإنترنت وجرّب مرة ثانية')}}
 function wvLog(it){it.vid=true;WT.log.unshift(it);while(WT.log.length>12){const x=WT.log.pop();if(x&&x.url)URL.revokeObjectURL(x.url)}wtPaint()}
 function wvGot(id,d){const key=id+':'+d.id;let p=WV.parts.get(key);if(!p){if(!(d.k>0&&d.k<=40))return;p={k:+d.k,got:new Array(+d.k),n:0,t0:Date.now()};WV.parts.set(key,p)}
