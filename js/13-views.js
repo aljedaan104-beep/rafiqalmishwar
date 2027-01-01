@@ -685,7 +685,7 @@ wait:{html(){return`<div class="v">
     <button class="btn ghost" id="wCancel">${ico('x')}ألغِ الطلب</button></div>`},
  bind(){$('wCancel').onclick=cancelJoin;const dg=()=>{const e=$('wDiag');if(view!=='wait'||!e)return clearInterval(window.__wD);const D=window.__dg||{b:{}},m={on:'✅',try:'⏳',fail:'❌',off:'❌'},x=k=>m[D.b[k]]||'—';
      e.textContent='فحص الاتصال: خدمة 1 '+x('1')+' · خدمة 2 '+x('2')+' · رسائل الرحلة '+(D.n||0)+' · صاحب الرحلة '+(live.by?'✅ وصل':'❌ ما وصل شي منه')+(D.lib==='fail'?' · ❌ مكتبة الاتصال ما تحمّلت':'')};clearInterval(window.__wD);window.__wD=setInterval(dg,1500);dg();clearTimeout(window.__wT);window.__wT=setTimeout(()=>{if(view==='wait'&&$('wSlow')){$('wSlow').hidden=false;$('wResend').hidden=false}},45000);
-   $('wResend').onclick=()=>{healT=0;try{live.cli&&live.cli.reconnect()}catch(e){}setTimeout(heal,1500);toast('أعدت إرسال طلبك')}}},
+   $('wResend').onclick=()=>{healT=0;try{live.cli&&live.cli.reconnect()}catch(e){}setTimeout(heal,1500);if(window.knockOwner)knockOwner(true);toast('أعدت إرسال طلبك')}}},
 trip:{html(){const D=live.dest,n=live.members.size+1,st={on:'مباشر',wait:'جاري الاتصال…',off:'غير متصل'}[live.status];
   const toD=(la,ln)=>D?' · للوجهة '+fmtD(hav([la,ln],[D.la,D.ln])):'';
   const list=[...live.members.values()].sort((a,b)=>(b.s-a.s)||(myPos?hav(myPos,[a.la,a.ln])-hav(myPos,[b.la,b.ln]):0));

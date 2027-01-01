@@ -142,7 +142,7 @@ let healT=0;
 setInterval(()=>{if(!live.room||!live.cli||!live.cli.connected)return;if(live.owner){const missing=[...live.roster.keys()].some(id=>id!==myId&&!live.members.has(id));if(missing||Date.now()-healT>300000){healT=0;heal()}}else if(live.state==='pending'&&Date.now()-healT>60000){healT=0;heal()}},45000);
 async function heal(){if(!live.room||Date.now()-healT<3000)return;healT=Date.now();
   try{if(live.owner&&live.ownPrivKey){await pubL('info',{title:live.title,by:live.by||myName(),oid:myId,opub:live.meJ,t:Date.now()});if(live.roster.size>1)await grantAll()}
-    else if(live.state==='pending'&&live.meJ){await pubL('req/'+myId,{n:myName(),pub:live.meJ,t:Date.now(),ic:live.ic,s:window.mySub?mySub():null})}}catch(e){try{errLog('trip','heal: '+(e&&e.message||e))}catch(_){}}}
+    else if(live.state==='pending'&&live.meJ){if(window.knockOwner)knockOwner();await pubL('req/'+myId,{n:myName(),pub:live.meJ,t:Date.now(),ic:live.ic,s:window.mySub?mySub():null})}}catch(e){try{errLog('trip','heal: '+(e&&e.message||e))}catch(_){}}}
 // لما يرجع التطبيق للواجهة بعد غياب: نعيد الاتصال على طول بدل ما ننتظر انتهاء مهلة السوكت الميت
 let hiddenAt=0;
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){hiddenAt=Date.now();return}
@@ -180,11 +180,11 @@ async function requestJoin(){if(!live.room||live.joined||live.state!=='none')ret
   live.state='pending';if(!saveTrip()){live.state='none';return{ok:false,storage:true}}
   const req={n:myName(),pub:live.meJ,t:Date.now(),ic:live.ic,s:window.mySub?mySub():null};let sent=false;try{sent=await pubL('req/'+myId,req)}catch(_){if(epoch===roomEpoch)live.pend['L:req/'+myId]=req}
   if(epoch!==roomEpoch||room!==live.room)return{ok:false};
-  try{history.replaceState(null,'','#g='+live.room+'.'+live.keyStr+'.'+live.fp)}catch(_){}if(!live.joined)setView('wait',true);
+  try{history.replaceState(null,'','#g='+live.room+'.'+live.keyStr+'.'+live.fp)}catch(_){}if(!live.joined)setView('wait',true);if(window.knockOwner)knockOwner(true);
   return{ok:true,queued:!sent}}
 async function cancelJoin(){const epoch=roomEpoch,connected=!!live.cli?.connected;await pubRaw('req/'+myId,'');if(epoch!==roomEpoch)return;closeRoom();setView('home');toast(connected?'لغيت طلب الانضمام':'ألغيت الطلب من جهازك؛ قد يبقى عند صاحب الرحلة لحين الاتصال')}
 // إنهاء الرحلة (صاحبها): يوصل كل عضو إشعار، ومع الحذف نمسح كل البيانات
-async function endTrip(wipe){if(!live.cli?.connected)return toast('اتصل بالإنترنت قبل إنهاء الرحلة للجميع. يمكنك إيقاف مشاركة موقعك مؤقتاً.');const t=live.title,epoch=roomEpoch;
+async function endTrip(wipe){if(!live.cli?.connected)return toast('اتصل بالإنترنت قبل إنهاء الرحلة للجميع. يمكنك إيقاف مشاركة موقعك مؤقتاً.');try{window.knockUnreg&&knockUnreg()}catch(_){}const t=live.title,epoch=roomEpoch;
   for(const id of live.roster.keys()){if(epoch!==roomEpoch)return;if(id!==myId)await sendGrant(id,{st:'end'})}
   for(const id of live.reqs.keys()){if(epoch!==roomEpoch)return;await sendGrant(id,{st:'end',to:live.reqs.get(id)})}
   if(epoch!==roomEpoch)return;await pub('dest',null).catch(()=>{});if(epoch!==roomEpoch)return;

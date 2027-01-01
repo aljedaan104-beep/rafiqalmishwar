@@ -12,6 +12,7 @@
 
 // الإصدار 9.5: GET /flow?lat=&lng= سرعة الزحمة في الطريق قدّامك (TomTom Flow Segment Data) لتنبيهات وضع القيادة. حد يومي FLOW_DAY (الافتراضي 2000) وتخزين دقيقة لكل نقطة
 // الإصدار 9.6: GET /limit?lat=&lng=&h= حد السرعة للطريق اللي أنت عليه (TomTom Reverse Geocoding مع returnSpeedLimit). حد يومي LIMIT_DAY (الافتراضي 4000) وتخزين يوم لكل نقطة واتجاه
+// الإصدار 9.8: POST /knock: صاحب الرحلة يسجّل اشتراك إشعاراته لطلعته (reg/unreg)، واللي يطلب الانضمام يدق عليه (knock) فيوصله إشعار حتى لو رفيق مسكّر أو الاتصال بين الجوالين مقطوع. يستخدم نفس ربط LIVE_KV
 // الإصدار 9.7: POST /live لللايف (القيست) عبر Cloudflare Realtime SFU: 20 دقيقة، 10 أشخاص، بدون تسجيل. يحتاج REALTIME_APP_ID و REALTIME_APP_TOKEN وربط KV باسم LIVE_KV. حد شهري LIVE_GB (الافتراضي 900). و/push صار يقبل ttl
 // capacitor://rafiqalmishwar.com = تطبيق الآيفون (أندرويد أصله https://rafiqalmishwar.com نفسه)
 const ALLOWED = ['https://rafiqalmishwar.com', 'https://www.rafiqalmishwar.com', 'capacitor://rafiqalmishwar.com'];
@@ -175,6 +176,53 @@ async function pushEncrypt(uaPub, auth, plain) {
   const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: nonce }, k, cat(plain, new Uint8Array([2]))));
   return cat(salt, new Uint8Array([0, 0, 16, 0]), new Uint8Array([asPub.length]), asPub, ct);
 }
+async function pushRaw(env, sub, m) {
+  let ep; try { ep = new URL(sub.endpoint); } catch { return { error: 'endpoint' }; }
+  if (ep.protocol !== 'https:' || !PUSH_HOSTS.some((r) => r.test(ep.hostname))) return { error: 'endpoint' };
+  let uaPub, auth; try { uaPub = ub64(sub.keys.p256dh); auth = ub64(sub.keys.auth); } catch { return { error: 'keys' }; }
+  if (uaPub.length !== 65 || auth.length !== 16) return { error: 'keys' };
+  const payload = tx.encode(JSON.stringify({ t: String(m.t).slice(0, 80), b: String(m.b || '').slice(0, 240), u: m.u, k: String(m.k || 'inv').slice(0, 12) }));
+  const ttl = Math.max(60, Math.min(86400, Math.round(+m.ttl || 86400)));
+  try {
+    const { jwt, pub } = await vapidJwt(env, ep.origin);
+    const r = await fetch(ep.href, { method: 'POST', headers: { Authorization: `vapid t=${jwt}, k=${pub}`, 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: String(ttl), Urgency: 'high' }, body: await pushEncrypt(uaPub, auth, payload) });
+    return { ok: r.ok, status: r.status, gone: r.status === 404 || r.status === 410 };
+  } catch (e) { return { error: 'push' }; }
+}
+
+// ===== دق الباب: إشعار لصاحب الرحلة لما أحد يطلب الانضمام =====
+// reg: {room, sub, oks} أول مرة تثبّت بصمة صاحب الرحلة (sha لـ oks)، وبعدها ما يقدر أحد غيره يغيّر الاشتراك. يبقى 7 أيام
+// knock: {room, n} مرة كل 20 ثانية لكل طلعة. unreg: {room, oks}
+const knockHits = new Map();
+async function knock(req, env, origin) {
+  if (!env.LIVE_KV) return json({ error: 'kv_off' }, 503, origin);
+  let b; try { b = JSON.parse(await req.text()); } catch { return json({ error: 'json' }, 400, origin); }
+  const room = String(b && b.room || ''), op = String(b && b.op || '');
+  if (!/^[a-z0-9]{6,16}$/.test(room)) return json({ error: 'room' }, 400, origin);
+  const K = 'k:' + room, cur = await env.LIVE_KV.get(K, 'json');
+  if (op === 'reg' || op === 'unreg') {
+    const oks = String(b.oks || ''); if (oks.length < 20 || oks.length > 100) return json({ error: 'oks' }, 400, origin);
+    const h = await liveSha('knock:' + oks);
+    if (cur && cur.h !== h) return json({ error: 'owner' }, 403, origin);
+    if (op === 'unreg') { await env.LIVE_KV.delete(K); return json({ ok: true }, 200, origin); }
+    const sub = b.sub; let ep; try { ep = new URL(sub.endpoint); } catch { return json({ error: 'endpoint' }, 400, origin); }
+    if (ep.protocol !== 'https:' || !PUSH_HOSTS.some((r) => r.test(ep.hostname)) || !sub.keys || JSON.stringify(sub).length > 1200) return json({ error: 'endpoint' }, 400, origin);
+    await env.LIVE_KV.put(K, JSON.stringify({ h, sub: { endpoint: sub.endpoint, keys: { p256dh: String(sub.keys.p256dh), auth: String(sub.keys.auth) } } }), { expirationTtl: 7 * 86400 });
+    return json({ ok: true }, 200, origin);
+  }
+  if (op === 'knock') {
+    if (!cur || !cur.sub) return json({ ok: false, none: true }, 200, origin);
+    const now = Date.now(), last = knockHits.get(room) || 0;
+    if (now - last < 20000) return json({ ok: false, rate: true }, 200, origin);
+    knockHits.set(room, now); if (knockHits.size > 5000) knockHits.clear();
+    const n = String(b.n || 'رفيق').replace(/[\u0000-\u001f<>]/g, '').slice(0, 24) || 'رفيق';
+    const r = await pushRaw(env, cur.sub, { t: '🙋 طلب انضمام لطلعتك', b: n + ' يبي ينضم. افتح رفيق ووافق عليه', u: 'https://rafiqalmishwar.com/', k: 'join', ttl: 1800 });
+    if (r.gone) await env.LIVE_KV.delete(K);
+    return json({ ok: !!r.ok }, 200, origin);
+  }
+  return json({ error: 'op' }, 400, origin);
+}
+
 async function pushSend(req, env, origin) {
   let body; try { body = JSON.parse(await req.text()); } catch { return json({ error: 'json' }, 400, origin); }
   const sub = body && body.sub, m = body && body.msg;
@@ -554,11 +602,11 @@ export default {
     if (!ALLOWED.includes(origin)) return new Response('forbidden', { status: 403 });
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(origin) });
     const path = new URL(req.url).pathname;
-    const methods = {'/':['POST'], '/gis':['GET','POST'], '/status':['GET'], '/places':['GET'], '/link':['GET'], '/esri':['GET'], '/gtiles':['GET'], '/tt':['GET'], '/trf':['GET'], '/flow':['GET'], '/limit':['GET'], '/vapid':['GET'], '/push':['POST'], '/live':['POST'], '/usage':['POST'], '/feedback':['POST']};
+    const methods = {'/':['POST'], '/gis':['GET','POST'], '/status':['GET'], '/places':['GET'], '/link':['GET'], '/esri':['GET'], '/gtiles':['GET'], '/tt':['GET'], '/trf':['GET'], '/flow':['GET'], '/limit':['GET'], '/vapid':['GET'], '/push':['POST'], '/live':['POST'], '/knock':['POST'], '/usage':['POST'], '/feedback':['POST']};
     if (!Object.hasOwn(methods,path)) return json({error:'not_found'},404,origin);
     if (!methods[path].includes(req.method)) return json({error:'method'},405,origin);
     if (req.method === 'POST') {
-      const limit = ({'/gis':2000,'/usage':8000,'/feedback':6000,'/push':16000,'/live':64000})[path] || MAX_BODY;
+      const limit = ({'/gis':2000,'/usage':8000,'/feedback':6000,'/push':16000,'/knock':4000,'/live':64000})[path] || MAX_BODY;
       try { req = await boundedRequest(req,limit); }
       catch (e) { return json({error:e===413?'size':'body'},e===413?413:400,origin); }
     }
@@ -601,6 +649,7 @@ export default {
     else hits.set(ip, { m: min, n: 1 });
     if (hits.size > 5000) hits.clear();
     if (new URL(req.url).pathname === '/push') return pushSend(req, env, origin);
+    if (new URL(req.url).pathname === '/knock') return knock(req, env, origin);
     if (new URL(req.url).pathname === '/usage') return usage(req, env, origin);
     if (new URL(req.url).pathname === '/feedback') return feedback(req, env, origin);
 

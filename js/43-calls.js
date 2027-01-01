@@ -24,10 +24,23 @@ window.rfCallPush=function(kind){try{
 // زر في اللاسلكي يفعّل الإشعارات، عشان يوصلك النداء واللايف حتى لو رفيق مسكّر
 function pushBtn(){const P=document.getElementById('wtP');if(!P)return;let b=document.getElementById('wtPush');
  const need=typeof pushOK==='function'&&pushOK()&&!mySub();
- if(!b){if(!need)return;b=document.createElement('button');b.type='button';b.id='wtPush';b.className='wtvid';b.textContent='🔔 نبّهني بالنداء واللايف حتى لو رفيق مسكّر';
-  b.onclick=async()=>{b.disabled=true;const ok=typeof pushEnable==='function'&&await pushEnable();b.disabled=false;
+ if(!b){if(!need)return;b=document.createElement('button');b.type='button';b.id='wtPush';b.className='wtvid';b.textContent='🔔 نبّهني بالنداء واللايف وطلبات الانضمام حتى لو رفيق مسكّر';
+  b.onclick=async()=>{b.disabled=true;const ok=typeof pushEnable==='function'&&await pushEnable();b.disabled=false;if(ok)setTimeout(()=>window.knockReg&&knockReg(),800);
    if(ok){toast('🔔 تمام، يوصلك النداء واللايف حتى لو التطبيق مسكّر',5000);try{live.lastSent=0;maybeSend(true)}catch(_){}}else toast('ما تفعّلت الإشعارات. في الآيفون لازم تضيف رفيق للشاشة الرئيسية أول',6000);pushBtn()};
   const f=P.querySelector('.fine');P.insertBefore(b,f||null)}
  b.hidden=!need}
 {const o=window.wtPaint;if(typeof o==='function')window.wtPaint=function(){const r=o.apply(this,arguments);try{pushBtn()}catch(_){}return r}}
+
+// ---- دق الباب: صاحب الرحلة يوصله إشعار بطلب الانضمام حتى لو رفيق مسكّر، أو الاتصال بين الجوالين مقطوع ----
+// صاحب الرحلة يسجّل اشتراك إشعاراته عند الخادم باسم طلعته (بصمة من مفتاحه الخاص، فما أحد غيره يقدر يغيّرها)
+// واللي يطلب الانضمام يدق عليه من الخادم مباشرة (ما يحتاج خدمة الاتصال تشتغل عنده)
+async function knockApi(body){if(!RafiqConfig.workerUrl)return null;try{const r=await RafiqConfig.workerFetch('/knock',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});return await r.json()}catch(_){return null}}
+async function ownKey(){const d=live.privJ&&live.privJ.d;if(!d||!live.room)return'';const h=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('knock:'+live.room+':'+d)));return b64u(h)}
+let kregAt=0,kregK='',knockAt=0;
+async function knockReg(){if(!live.owner||!live.room)return;const s=window.mySub&&mySub();if(!s)return;const k=live.room+'|'+s.endpoint;if(k===kregK&&Date.now()-kregAt<6*3600e3)return;
+ const oks=await ownKey();if(!oks)return;const j=await knockApi({op:'reg',room:live.room,sub:s,oks});if(j&&j.ok){kregK=k;kregAt=Date.now()}}
+setInterval(knockReg,60000);setTimeout(knockReg,5000);
+window.knockReg=knockReg;
+window.knockOwner=async function(force){if(!live.room||live.owner||live.state!=='pending')return null;if(!force&&Date.now()-knockAt<300000)return null;knockAt=Date.now();return knockApi({op:'knock',room:live.room,n:myName()||'رفيق'})};
+window.knockUnreg=async function(){if(!live.owner||!live.room)return;const oks=await ownKey();if(oks)await knockApi({op:'unreg',room:live.room,oks})};
 })();

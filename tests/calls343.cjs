@@ -8,7 +8,7 @@ assert(w.includes("rfCallPush('call')")&&w.includes('ps:window.mySub?mySub():nul
 assert(c.includes('now-m.t<90000')&&c.includes("kind==='live'?1200:180"),'push only to closed apps, short ttl');
 assert(g.includes("kind==='lv'||kind==='lr'||kind==='lg'||kind==='lp'"),'live messages routed');
 assert(l.includes('MAX=10')&&l.includes('VBR=350000')&&l.includes("clr('lv')"),'10 people, medium quality, cleared at end');
-assert(cfg.includes('\\/live)$'),'worker path allowed');
+assert(cfg.includes('\\/live|'),'worker path allowed');assert(cfg.includes('\\/knock)$'),'knock path allowed');
 for(const f of['43-calls','44-live'])assert(idx.includes('js/min/'+f+'.js?v='),f+' loaded');
 assert(sw.includes('if(f&&c&&c.focus)return c.focus()'),'call notification focuses without reload');
 console.log('calls343 ok');
