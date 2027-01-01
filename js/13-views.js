@@ -696,7 +696,7 @@ trip:{html(){const D=live.dest,n=live.members.size+1,st={on:'مباشر',wait:'�
       ${D?`<button class="btn ghost" id="mDestX">${ico('x')}ألغِ نقطة التجمّع</button>`:''}
       <button class="btn ghost" id="mSend">${ico('loc')}${live.sending?'أوقف مشاركة موقعي':'شغّل مشاركة موقعي'}</button>
       <label class="chk" style="padding:0 14px"><input type="checkbox" id="mWake" ${live.keepAwake?'checked':''}> خلّ الشاشة شغالة</label>
-      <label class="chk" style="padding:0 14px"><input type="checkbox" id="mGLines" ${LS.get('rafiq.glines','1')!=='0'?'checked':''}> خطوط المسافات بين الربع على الخريطة</label>
+      <label class="chk" style="padding:0 14px"><input type="checkbox" id="mGLines" ${LS.get('rafiq.glines','1')!=='0'?'checked':''}> خطوط المسافة بين الربع ومدير الرحلة</label>
       <label class="chk" style="padding:0 14px"><input type="checkbox" id="mTal" ${tal.on?'checked':''}> نبّهني قبل الغروب والغبار والمطر</label>
       <button class="btn ghost" id="mMeasure">${ico('ruler')}قِس مسافة</button>
       <button class="btn ghost" id="mGpx">⬇ صدّر الرحلة GPX (مساري والنقاط)</button>
