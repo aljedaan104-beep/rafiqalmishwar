@@ -95,6 +95,19 @@ function wtUI(){if($('wtFab'))return;
   ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>pt.addEventListener(ev,()=>wtStop()));pt.addEventListener('contextmenu',e=>e.preventDefault());
   let was=false;setInterval(()=>{const ok=wtOk();if(ok!==was){was=ok;if(!ok){WT.mic=false;WT.spk=false;WT.log.forEach(x=>{if(x.url)URL.revokeObjectURL(x.url)});WT.log=[];if(window.wvClose)wvClose();WT.q=[];WT.unread=0;if(WT.rec)wtStop()}wtPaint()}},1000)}
 let connectJob=null,connectRetry=0,cancelConnectAttempt=null;
+// جسر الوسيطين: كان كل جوال يتصل بأول وسيط يشتغل عنده، فلو صاحب الرحلة على وسيط والعضو (مثلاً على 4G) على الثاني ما يوصلهم شي من بعض.
+// الحين بعد ما نتصل بالأول نتصل بالثاني بعد: كل نشر يروح للاثنين، ونستقبل من الاثنين مع حذف المكرر
+const brSeen=new Map();
+function brDup(t,b,src){const s=String(b),k=t+'|'+s.length+'|'+s.slice(0,64)+s.slice(-64),now=Date.now(),o=brSeen.get(k);
+  if(o&&o.src!==src&&now-o.t<60000){brSeen.delete(k);return true}brSeen.set(k,{src,t:now});
+  if(brSeen.size>800)for(const [x,v] of brSeen)if(now-v.t>60000)brSeen.delete(x);return false}
+function brBridge(cli,used,room,active){const other=BROKERS.find(u=>u!==used);if(!other||cli._c2)return;const M=window.mqtt.connect?window.mqtt:window.mqtt.default;let c2;
+  try{c2=M.connect(other,{clientId:'rafiq_'+myId+'_'+rnd(4),clean:true,keepalive:30,reconnectPeriod:8000,connectTimeout:9000})}catch(_){return}cli._c2=c2;
+  const pub0=cli.publish.bind(cli),end0=cli.end.bind(cli);
+  cli.publish=(t,d,o,cb)=>{try{if(c2.connected)c2.publish(t,d,o)}catch(_){}return pub0(t,d,o,cb)};
+  cli.end=(...a)=>{try{c2.end(true)}catch(_){}return end0(...a)};
+  c2.on('connect',()=>{if(!active()||live.cli!==cli){try{c2.end(true)}catch(_){}return}c2.subscribe(roomBase(room)+'/#',{qos:1});setTimeout(()=>{if(active()&&live.cli===cli){healT=0;heal();maybeSend(true)}},3500)});
+  c2.on('message',(t,b)=>{if(active()&&live.cli===cli&&!brDup(t,b,2))onMsg(t,b)});c2.on('error',()=>{})}
 function connect(){if(!BROKERS.length)return Promise.resolve(false);if(!live.room||live.cli)return Promise.resolve(false);const room=live.room,epoch=roomEpoch;
   if(connectJob&&connectJob.epoch===epoch)return connectJob.promise;
   const active=()=>live.room===room&&roomEpoch===epoch,job={epoch};connectJob=job;
@@ -109,9 +122,9 @@ function connect(){if(!BROKERS.length)return Promise.resolve(false);if(!live.roo
         try{cli=M.connect(broker,{clientId:'rafiq_'+myId+'_'+rnd(4),clean:true,keepalive:30,reconnectPeriod:4000,connectTimeout:9000})}catch(_){fail();return}
         cancelConnectAttempt=fail;tm=setTimeout(fail,10000);
         cli.on('connect',()=>{if(!active()||done&&live.cli!==cli){try{cli.end(true)}catch(_){}if(!done)fail();return}
-          if(!done){done=true;clearTimeout(tm);if(cancelConnectAttempt===fail)cancelConnectAttempt=null;live.cli=cli;res(true)}
+          if(!done){done=true;clearTimeout(tm);if(cancelConnectAttempt===fail)cancelConnectAttempt=null;live.cli=cli;res(true);brBridge(cli,broker,room,active)}
           setStatus('on');cli.subscribe(roomBase(room)+'/#',{qos:1});flushPend();maybeSend(true);heal()});
-        cli.on('message',(t,b)=>{if(active()&&live.cli===cli)onMsg(t,b)});
+        cli.on('message',(t,b)=>{if(active()&&live.cli===cli&&!brDup(t,b,1))onMsg(t,b)});
         cli.on('reconnect',()=>{if(active()&&live.cli===cli)setStatus('wait')});cli.on('offline',()=>{if(active()&&live.cli===cli)setStatus('off')});
         cli.on('error',()=>{if(!done)fail()})});
       if(ok)return true}

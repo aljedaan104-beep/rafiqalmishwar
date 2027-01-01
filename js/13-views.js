@@ -678,7 +678,7 @@ w3:{html(){return`<div class="v">
 
 wait:{html(){return`<div class="v">
     <div class="thead"><div class="ttl2">${esc(live.title||'طلب انضمام')}</div></div>
-    <div class="waitb"><div class="spin" aria-hidden="true"></div><div><b>طلبك وصل لـ${esc(live.by||'صاحب الرحلة')}</b><p>أول ما يوافق، بتشوف مواقع الربع على الخريطة ويشوفون موقعك. خلّ التطبيق مفتوح أو ارجع له بعدين.</p></div></div>
+    <div class="waitb"><div class="spin" aria-hidden="true"></div><div><b>${live.by?'طلبك وصل لـ'+esc(live.by):'طلبك انرسل لصاحب الرحلة'}</b><p>أول ما يوافق، بتشوف مواقع الربع على الخريطة ويشوفون موقعك. خلّ التطبيق مفتوح أو ارجع له بعدين.</p></div></div>
     <div id="wSlow" hidden class="fuv warn">طوّلت الموافقة؟ يمكن الاتصال انقطع. اضغط «أعد إرسال الطلب»، أو اطلب من ${esc(live.by||'صاحب الرحلة')} يفتح التطبيق.</div>
     <button class="btn" id="wResend" hidden>↻ أعد إرسال الطلب</button>
     <button class="btn ghost" id="wCancel">${ico('x')}ألغِ الطلب</button></div>`},
