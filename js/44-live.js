@@ -15,9 +15,9 @@ const mmss=ms=>{const s=Math.ceil(ms/1000);return String(Math.floor(s/60)).padSt
 const isHost=()=>!!(LV.cur&&LV.cur.host===myId);
 const active=()=>!!(LV.cur&&left()>0);
 async function api(op,body){let r;try{r=await RafiqConfig.workerFetch('/live',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,uid:myId,...body})})}catch(e){throw new Error('net')}
- let j={};try{j=await r.json()}catch(_){}if(!r.ok||j.error)throw new Error(j.error||('http'+r.status));return j}
-const ERR={live_off:'اللايف مو مفعّل للحين. صاحب المشروع يفعّله من Cloudflare',cap:'اللايف متوقف هالشهر، وصلنا حد الحماية. النداء والفيديو شغالين',full:'اللايف مليان (10 أشخاص)',ended:'اللايف خلص',kicked:'المدير طلّعك من اللايف',net:'ما قدرت أوصل، تأكد من الإنترنت',auth:'انتهت صلاحية الدخول، اطلب من جديد',rate:'طلبات كثيرة، انتظر دقيقة'};
-const say=e=>toast('🔴 '+(ERR[e&&e.message]||'ما قدرت، جرّب مرة ثانية'),6000);
+ let j={};try{j=await r.json()}catch(_){}if(!r.ok||j.error)throw new Error((j.error||('http'+r.status))+(j.error==='sfu'&&j.status?'_'+j.status:''));return j}
+const ERR={not_found:'الخادم للحين على نسخة قديمة. انشر الخادم 9.7 من Cloudflare (Deploy)',sfu:'Cloudflare Realtime رفض الطلب. تأكد من REALTIME_APP_ID و REALTIME_APP_TOKEN',NotAllowedError:'اسمح لرفيق بالكاميرا والمايك من إعدادات الجوال',NotFoundError:'ما لقيت كاميرا أو مايك في الجهاز',NotReadableError:'الكاميرا مشغولة في تطبيق ثاني',worker_unavailable:'الخادم غير متاح هنا',live_off:'اللايف مو مفعّل للحين. صاحب المشروع يفعّله من Cloudflare',cap:'اللايف متوقف هالشهر، وصلنا حد الحماية. النداء والفيديو شغالين',full:'اللايف مليان (10 أشخاص)',ended:'اللايف خلص',kicked:'المدير طلّعك من اللايف',net:'ما قدرت أوصل، تأكد من الإنترنت',auth:'انتهت صلاحية الدخول، اطلب من جديد',rate:'طلبات كثيرة، انتظر دقيقة'};
+const say=e=>{const m=String(e&&e.message||''),k=ERR[m]?m:/^sfu/.test(m)?'sfu':(e&&ERR[e.name])?e.name:'';toast('🔴 '+(ERR[k]||'ما قدرت، جرّب مرة ثانية')+' · رمز: '+String((e&&(e.message||e.name))||'؟').slice(0,40),9000)};
 // ---------- قناة الطلعة ----------
 async function send(t,obj,retain){if(!live.cli||!live.cli.connected)throw new Error('net');live.cli.publish(base()+'/'+t,obj===null?'':await enc(obj),{retain:retain!==false,qos:1})}
 const clr=t=>{try{live.cli&&live.cli.connected&&live.cli.publish(base()+'/'+t,'',{retain:true,qos:1})}catch(_){}};
