@@ -680,9 +680,11 @@ wait:{html(){return`<div class="v">
     <div class="thead"><div class="ttl2">${esc(live.title||'طلب انضمام')}</div></div>
     <div class="waitb"><div class="spin" aria-hidden="true"></div><div><b>${live.by?'طلبك وصل لـ'+esc(live.by):'طلبك انرسل لصاحب الرحلة'}</b><p>أول ما يوافق، بتشوف مواقع الربع على الخريطة ويشوفون موقعك. خلّ التطبيق مفتوح أو ارجع له بعدين.</p></div></div>
     <div id="wSlow" hidden class="fuv warn">طوّلت الموافقة؟ يمكن الاتصال انقطع. اضغط «أعد إرسال الطلب»، أو اطلب من ${esc(live.by||'صاحب الرحلة')} يفتح التطبيق.</div>
+    <p class="sub" id="wDiag" dir="rtl" style="font-size:13px;opacity:.8"></p>
     <button class="btn" id="wResend" hidden>↻ أعد إرسال الطلب</button>
     <button class="btn ghost" id="wCancel">${ico('x')}ألغِ الطلب</button></div>`},
- bind(){$('wCancel').onclick=cancelJoin;clearTimeout(window.__wT);window.__wT=setTimeout(()=>{if(view==='wait'&&$('wSlow')){$('wSlow').hidden=false;$('wResend').hidden=false}},45000);
+ bind(){$('wCancel').onclick=cancelJoin;const dg=()=>{const e=$('wDiag');if(view!=='wait'||!e)return clearInterval(window.__wD);const D=window.__dg||{b:{}},m={on:'✅',try:'⏳',fail:'❌',off:'❌'},x=k=>m[D.b[k]]||'—';
+     e.textContent='فحص الاتصال: خدمة 1 '+x('1')+' · خدمة 2 '+x('2')+' · رسائل الرحلة '+(D.n||0)+' · صاحب الرحلة '+(live.by?'✅ وصل':'❌ ما وصل شي منه')+(D.lib==='fail'?' · ❌ مكتبة الاتصال ما تحمّلت':'')};clearInterval(window.__wD);window.__wD=setInterval(dg,1500);dg();clearTimeout(window.__wT);window.__wT=setTimeout(()=>{if(view==='wait'&&$('wSlow')){$('wSlow').hidden=false;$('wResend').hidden=false}},45000);
    $('wResend').onclick=()=>{healT=0;try{live.cli&&live.cli.reconnect()}catch(e){}setTimeout(heal,1500);toast('أعدت إرسال طلبك')}}},
 trip:{html(){const D=live.dest,n=live.members.size+1,st={on:'مباشر',wait:'جاري الاتصال…',off:'غير متصل'}[live.status];
   const toD=(la,ln)=>D?' · للوجهة '+fmtD(hav([la,ln],[D.la,D.ln])):'';

@@ -98,6 +98,8 @@ let connectJob=null,connectRetry=0,cancelConnectAttempt=null;
 // جسر الوسيطين: كان كل جوال يتصل بأول وسيط يشتغل عنده، فلو صاحب الرحلة على وسيط والعضو (مثلاً على 4G) على الثاني ما يوصلهم شي من بعض.
 // الحين بعد ما نتصل بالأول نتصل بالثاني بعد: كل نشر يروح للاثنين، ونستقبل من الاثنين مع حذف المكرر
 const brSeen=new Map();
+// فحص الاتصال (يطلع في شاشة انتظار الموافقة): حالة كل وسيط، وكم رسالة وصلت من الرحلة
+const DG=window.__dg={b:{},n:0,lib:''};const dgK=u=>/emqx/.test(u)?'1':'2';
 function brDup(t,b,src){const s=String(b),k=t+'|'+s.length+'|'+s.slice(0,64)+s.slice(-64),now=Date.now(),o=brSeen.get(k);
   if(o&&o.src!==src&&now-o.t<60000){brSeen.delete(k);return true}brSeen.set(k,{src,t:now});
   if(brSeen.size>800)for(const [x,v] of brSeen)if(now-v.t>60000)brSeen.delete(x);return false}
@@ -106,26 +108,27 @@ function brBridge(cli,used,room,active){const other=BROKERS.find(u=>u!==used);if
   const pub0=cli.publish.bind(cli),end0=cli.end.bind(cli);
   cli.publish=(t,d,o,cb)=>{try{if(c2.connected)c2.publish(t,d,o)}catch(_){}return pub0(t,d,o,cb)};
   cli.end=(...a)=>{try{c2.end(true)}catch(_){}return end0(...a)};
-  c2.on('connect',()=>{if(!active()||live.cli!==cli){try{c2.end(true)}catch(_){}return}c2.subscribe(roomBase(room)+'/#',{qos:1});setTimeout(()=>{if(active()&&live.cli===cli){healT=0;heal();maybeSend(true)}},3500)});
-  c2.on('message',(t,b)=>{if(active()&&live.cli===cli&&!brDup(t,b,2))onMsg(t,b)});c2.on('error',()=>{})}
+  DG.b[dgK(other)]='try';c2.on('offline',()=>{DG.b[dgK(other)]='off'});c2.on('reconnect',()=>{DG.b[dgK(other)]='try'});
+  c2.on('connect',()=>{DG.b[dgK(other)]='on';if(!active()||live.cli!==cli){try{c2.end(true)}catch(_){}return}c2.subscribe(roomBase(room)+'/#',{qos:1});setTimeout(()=>{if(active()&&live.cli===cli){healT=0;heal();maybeSend(true)}},3500)});
+  c2.on('message',(t,b)=>{DG.n++;if(active()&&live.cli===cli&&!brDup(t,b,2))onMsg(t,b)});c2.on('error',()=>{if(!c2.connected)DG.b[dgK(other)]='fail'})}
 function connect(){if(!BROKERS.length)return Promise.resolve(false);if(!live.room||live.cli)return Promise.resolve(false);const room=live.room,epoch=roomEpoch;
   if(connectJob&&connectJob.epoch===epoch)return connectJob.promise;
   const active=()=>live.room===room&&roomEpoch===epoch,job={epoch};connectJob=job;
   const retry=()=>{if(!active())return;clearTimeout(connectRetry);connectRetry=setTimeout(()=>{if(active()&&!live.cli)connect()},15000)};
   job.promise=(async()=>{
-    setStatus('wait');try{if(!window.mqtt){let timer;try{await Promise.race([loadJS('https://cdn.jsdelivr.net/npm/mqtt@5.15.2/dist/mqtt.min.js'),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('timeout')),12000)})])}finally{clearTimeout(timer)}}}catch(_){if(active()){toast('تعذّر تحميل خدمة الرحلة، تأكد من الإنترنت');setStatus('off');retry()}return false}
+    setStatus('wait');try{if(!window.mqtt){let timer;try{await Promise.race([loadJS('https://cdn.jsdelivr.net/npm/mqtt@5.15.2/dist/mqtt.min.js'),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('timeout')),12000)})])}finally{clearTimeout(timer)}}}catch(_){DG.lib='fail';if(active()){toast('تعذّر تحميل خدمة الرحلة، تأكد من الإنترنت');setStatus('off');retry()}return false}
     if(!active())return false;const M=window.mqtt.connect?window.mqtt:window.mqtt.default;
     for(const broker of BROKERS){if(!active())return false;
-      const ok=await new Promise(res=>{
+      DG.lib='ok';DG.b[dgK(broker)]='try';const ok=await new Promise(res=>{
         let cli,done=false,tm=0;
-        const fail=()=>{if(done)return;done=true;clearTimeout(tm);if(cancelConnectAttempt===fail)cancelConnectAttempt=null;try{cli?.end(true)}catch(_){}res(false)};
+        const fail=()=>{if(done)return;DG.b[dgK(broker)]='fail';done=true;clearTimeout(tm);if(cancelConnectAttempt===fail)cancelConnectAttempt=null;try{cli?.end(true)}catch(_){}res(false)};
         try{cli=M.connect(broker,{clientId:'rafiq_'+myId+'_'+rnd(4),clean:true,keepalive:30,reconnectPeriod:4000,connectTimeout:9000})}catch(_){fail();return}
         cancelConnectAttempt=fail;tm=setTimeout(fail,10000);
-        cli.on('connect',()=>{if(!active()||done&&live.cli!==cli){try{cli.end(true)}catch(_){}if(!done)fail();return}
+        cli.on('connect',()=>{DG.b[dgK(broker)]='on';if(!active()||done&&live.cli!==cli){try{cli.end(true)}catch(_){}if(!done)fail();return}
           if(!done){done=true;clearTimeout(tm);if(cancelConnectAttempt===fail)cancelConnectAttempt=null;live.cli=cli;res(true);brBridge(cli,broker,room,active)}
           setStatus('on');cli.subscribe(roomBase(room)+'/#',{qos:1});flushPend();maybeSend(true);heal()});
-        cli.on('message',(t,b)=>{if(active()&&live.cli===cli&&!brDup(t,b,1))onMsg(t,b)});
-        cli.on('reconnect',()=>{if(active()&&live.cli===cli)setStatus('wait')});cli.on('offline',()=>{if(active()&&live.cli===cli)setStatus('off')});
+        cli.on('message',(t,b)=>{DG.n++;if(active()&&live.cli===cli&&!brDup(t,b,1))onMsg(t,b)});
+        cli.on('reconnect',()=>{DG.b[dgK(broker)]='try';if(active()&&live.cli===cli)setStatus('wait')});cli.on('offline',()=>{DG.b[dgK(broker)]='off';if(active()&&live.cli===cli)setStatus('off')});
         cli.on('error',()=>{if(!done)fail()})});
       if(ok)return true}
     if(active()){setStatus('off');toast('ما قدرت أتصل بخدمة الرحلة، بحاول مرة ثانية بعد شوي');retry()}return false
