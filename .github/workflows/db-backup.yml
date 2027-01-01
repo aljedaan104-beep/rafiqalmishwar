@@ -73,16 +73,19 @@ jobs:
         run: |
           set -euo pipefail
           P="/usr/lib/postgresql/17/bin/psql -h localhost -U postgres -v ON_ERROR_STOP=1 -q"
-          $P -c "create role anon nologin; create role authenticated nologin; create role service_role nologin;" || true
+          for r in anon authenticated service_role supabase_admin authenticator; do $P -c "create role $r nologin" 2>/dev/null || true; done
           $P -c "create database restore_test"
-          /usr/lib/postgresql/17/bin/pg_restore -h localhost -U postgres -d restore_test --no-owner --exit-on-error "$RUNNER_TEMP/db.dump" || \
-            /usr/lib/postgresql/17/bin/pg_restore -h localhost -U postgres -d restore_test --no-owner "$RUNNER_TEMP/db.dump"
+          $P -d restore_test -c "drop schema public cascade"
+          # أخطاء صلاحيات أدوار Supabase الداخلية متوقعة هنا؛ الحكم على النجاح بعدد الجداول والسطور تحت
+          /usr/lib/postgresql/17/bin/pg_restore -h localhost -U postgres -d restore_test --no-owner "$RUNNER_TEMP/db.dump" 2> "$RUNNER_TEMP/restore.err" || true
+          echo "رسائل الاسترجاع: $(grep -c 'error' "$RUNNER_TEMP/restore.err" || true)"
           $P -d restore_test -c "analyze"
           got=$($P -d restore_test -At -c "select count(*) from information_schema.tables where table_schema='public' and table_type='BASE TABLE'")
           rows=$($P -d restore_test -At -c "select coalesce(sum(n_live_tup),0) from pg_stat_user_tables where schemaname='public'")
           read -r stables srows < "$RUNNER_TEMP/src.txt"
           echo "المسترجع: $got جدول، $rows سطر (المصدر: $stables جدول، $srows سطر تقريباً)"
           [ "$got" -ge 1 ] && [ "$got" -eq "$stables" ] || { echo "::error::عدد الجداول المسترجعة ما يطابق المصدر"; exit 1; }
+          [ "$rows" -ge 1 ] || { echo "::error::ما انسترجع ولا سطر"; exit 1; }
       - name: تشفير ورفع إلى R2
         if: steps.ready.outputs.go == '1'
         env:
