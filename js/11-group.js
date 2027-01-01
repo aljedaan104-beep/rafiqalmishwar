@@ -139,7 +139,7 @@ async function onMsg(topic,payload){if(!live.room||!topic.startsWith(base()+'/')
     if(kind==='vv'){if(!str||!id||id===myId||live.state!=='member')return;const d=await dec(str);if(active()&&d&&typeof d.d==='string'&&d.d.length<=150000&&typeof d.id==='string'&&Math.abs(Date.now()-(+d.t||0))<180000&&window.wvGot)wvGot(id,d);return}
     if(kind==='v'){if(!str||!id||id===myId||live.state!=='member')return;const d=await dec(str);if(active()&&d&&typeof d.d==='string'&&d.d.length<220000&&Math.abs(Date.now()-(+d.t||0))<180000)wtGot(id,d);return}
     // اللايف (44-live.js): الإعلان والطلبات والموافقات والمسارات
-    if(kind==='lv'||kind==='lr'||kind==='lg'||kind==='lp'){if(live.state==='member'&&window.lvMsg)await lvMsg(kind,id,str);return}
+    if(kind==='lv'||kind==='lr'||kind==='lg'||kind==='lp'||kind==='lc'){if(live.state==='member'&&window.lvMsg)await lvMsg(kind,id,str);return}
     // بيانات المجموعة: نحفظ آخر نسخة، ونفكها إذا عندنا المفتاح الصحيح
     if(kind==='m'||kind==='p'||kind==='dest'){live.raw.set(topic,str);return applyRaw(topic,str)}
   }catch(e){}}

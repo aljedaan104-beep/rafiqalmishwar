@@ -168,4 +168,31 @@ setInterval(()=>{if(!LV.cur){const p=$i('lvPill');if(p&&!p.hidden)p.hidden=true;
  const c=$i('lvC');if(c)c.textContent=mmss(left());const p=$i('lvPill');if(p&&!p.hidden)p.textContent='🔴 لايف · '+mmss(left());const w=$i('wtLive');if(w&&LV.cur)paint()},1000);
 {const o=window.wtPaint;if(typeof o==='function')window.wtPaint=function(){const r=o.apply(this,arguments);try{ui();paint()}catch(_){}return r}}
 window.rfLive={start,show,hide,ask,leave,end};
+
+// ---------- حماية اللايف من التصوير ----------
+// 1) علامة مائية: اسم اللي يشاهد والوقت فوق الصور. لو صوّر ونشر يبان مين اللي صوّر
+// 2) داخل تطبيق الجوال: أندرويد يمنع لقطة الشاشة والتسجيل طول ما اللايف مفتوح، وآيفون (ما يسمح بالمنع) يعرف اللقطة والتسجيل
+//    فنبلّغ الكل «فلان صوّر الشاشة / يسجّل الشاشة»، ونغطّي الصور عند اللي يسجّل طول التسجيل
+LV.rec=new Map();
+const NC=window.Capacitor,SEC=(()=>{try{return NC&&NC.isNativePlatform&&NC.isNativePlatform()?NC.registerPlugin('RafiqSecure'):null}catch(_){return null}})();
+function wmark(){const o=$i('lvO');if(!o)return;let w=$i('lvW');if(!w){w=document.createElement('div');w.id='lvW';w.setAttribute('aria-hidden','true');o.appendChild(w)}
+ let t=(myName()||'رفيق')+' · ';try{t+=new Date().toLocaleTimeString('ar-SA',{hour:'2-digit',minute:'2-digit'})}catch(_){t+=new Date().toTimeString().slice(0,5)}
+ if(w.dataset.t===t)return;w.dataset.t=t;w.textContent='';for(let i=0;i<24;i++){const s=document.createElement('span');s.textContent=t;w.appendChild(s)}}
+function recBar(){const o=$i('lvO');if(!o)return;let b=$i('lvRec');if(!b){b=document.createElement('div');b.id='lvRec';b.setAttribute('role','status');o.appendChild(b)}
+ const ids=new Set((LV.cur&&LV.cur.roster||[]).map(r=>r.u));for(const u of [...LV.rec.keys()])if(!ids.has(u))LV.rec.delete(u);
+ const n=[...LV.rec.values()];b.hidden=!n.length;b.textContent=n.length?'🔴 يسجّل الشاشة الحين: '+n.join('، '):''}
+let secOn=false;
+async function natSec(on){if(!SEC)return;try{const r=await SEC.set({on});if(on&&r&&r.captured)window.dispatchEvent(new CustomEvent('rfcap',{detail:{k:'rec',on:true}}))}catch(_){}}
+setInterval(()=>{const o=$i('lvO'),on=!!(LV.open&&LV.cur&&o&&!o.hidden);if(on){wmark();recBar()}if(!LV.cur){LV.rec.clear();if(o)o.classList.remove('lvblur')}if(on!==secOn){secOn=on;natSec(on)}},1000);
+let lastShot=0;
+window.addEventListener('rfcap',async e=>{const d=e.detail||{},k=d.k==='rec'?'rec':'shot',on=d.on!==false;if(!LV.cur||!active())return;
+ if(k==='rec'){const o=$i('lvO');if(o)o.classList.toggle('lvblur',on);if(on)toast('🔴 الشاشة تتسجّل: غطّينا صور اللايف عندك، وبلّغنا الربع',6000)}
+ if(!LV.me)return;if(k==='shot'){if(now()-lastShot<4000)return;lastShot=now()}
+ try{await send('lc/'+myId,{id:LV.cur.id,n:myName()||'رفيق',k,on,t:now()},false)}catch(_){}});
+const lv0=window.lvMsg;
+window.lvMsg=async function(kind,id,str){if(kind!=='lc')return lv0(kind,id,str);
+ if(live.state!=='member'||!str||!id||id===myId||!LV.cur)return;let d;try{d=await dec(str)}catch(_){return}
+ if(!d||d.id!==LV.cur.id||Math.abs(now()-(+d.t||0))>120000)return;const n=String(d.n||'رفيق').slice(0,24);
+ if(d.k==='rec'){if(d.on){LV.rec.set(id,n);toast('🔴 '+n+' يسجّل الشاشة',7000);try{radioTone('rx')}catch(_){}}else{LV.rec.delete(id);toast(n+' وقّف تسجيل الشاشة',4000)}recBar()}
+ else{toast('📸 '+n+' صوّر الشاشة',7000);try{radioTone('rx')}catch(_){}}};
 })();
