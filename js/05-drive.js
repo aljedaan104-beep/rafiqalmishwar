@@ -56,7 +56,7 @@ const drvEl=()=>$('drive');
 function beep(kind){if(drv.mute)return;try{drv.ac=drv.ac||new(window.AudioContext||window.webkitAudioContext)();const ac=drv.ac,t=ac.currentTime;
   const seq=kind==='over'?[[880,0],[880,.22]]:kind==='near'?[[988,0],[1319,.16],[988,.32]]:[[784,0],[1047,.18]];
   seq.forEach(([f,d])=>{const o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(.0001,t+d);g.gain.exponentialRampToValueAtTime(.35,t+d+.02);g.gain.exponentialRampToValueAtTime(.0001,t+d+.18);o.connect(g).connect(ac.destination);o.start(t+d);o.stop(t+d+.2)})}catch(e){}}
-function say(t){if(drv.mute||!('speechSynthesis' in window))return;try{if(window.vmStop)vmStop();speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='ar-SA';u.rate=1.02;u.onend=u.onerror=()=>{if(window.vmLater)vmLater(700)};const v=speechSynthesis.getVoices().find(v=>/^ar/i.test(v.lang));if(v)u.voice=v;speechSynthesis.speak(u)}catch(e){}}
+function say(t){if(drv.mute||!('speechSynthesis' in window))return;try{if(window.vmStop)vmStop();speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='ar-SA';u.rate=1.02;u.onend=u.onerror=()=>{if(window.vmLater)vmLater(700)};const v=typeof arVoice==='function'?arVoice():speechSynthesis.getVoices().find(v=>/^ar/i.test(v.lang));if(v)u.voice=v;speechSynthesis.speak(u)}catch(e){}}
 function buzz(p){try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}}
 async function needWays(p){// شبكة الطرق بحدود سرعتها حول السيارة (مربع ~1.6 كم)
   const b=drv.wayBox;if(b&&p[0]>b[0]+.003&&p[0]<b[2]-.003&&p[1]>b[1]+.003&&p[1]<b[3]-.003)return;
