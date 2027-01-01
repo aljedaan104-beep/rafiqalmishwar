@@ -1762,3 +1762,6 @@ body.dvlean .dvvoice:not(.dragging){bottom:calc(max(10px,env(safe-area-inset-bot
 .dvshow.over{animation:dvPulse 1s ease-in-out infinite}
 @media (prefers-reduced-motion:reduce){.dvshow.over{animation:none}}
 body.drvnight .dvbar,body.drvnight .dvmore,body.drvnight .dvalert:not(.hot){background:rgba(4,6,10,.95)}
+/* 42-group-lines: المسافة على خط أقرب واحد */
+.gld{transform:translate(-50%,-50%);padding:2px 8px;border-radius:9px;background:#FFD23F;color:#0E1116;font:700 12px Tajawal,sans-serif;white-space:nowrap;direction:rtl;box-shadow:0 2px 6px #0006;border:1.5px solid #0E1116;pointer-events:none}
+.gld.old{background:#d9d3b8;opacity:.85}

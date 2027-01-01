@@ -696,6 +696,7 @@ trip:{html(){const D=live.dest,n=live.members.size+1,st={on:'مباشر',wait:'�
       ${D?`<button class="btn ghost" id="mDestX">${ico('x')}ألغِ نقطة التجمّع</button>`:''}
       <button class="btn ghost" id="mSend">${ico('loc')}${live.sending?'أوقف مشاركة موقعي':'شغّل مشاركة موقعي'}</button>
       <label class="chk" style="padding:0 14px"><input type="checkbox" id="mWake" ${live.keepAwake?'checked':''}> خلّ الشاشة شغالة</label>
+      <label class="chk" style="padding:0 14px"><input type="checkbox" id="mGLines" ${LS.get('rafiq.glines','1')!=='0'?'checked':''}> خطوط المسافات بين الربع على الخريطة</label>
       <label class="chk" style="padding:0 14px"><input type="checkbox" id="mTal" ${tal.on?'checked':''}> نبّهني قبل الغروب والغبار والمطر</label>
       <button class="btn ghost" id="mMeasure">${ico('ruler')}قِس مسافة</button>
       <button class="btn ghost" id="mGpx">⬇ صدّر الرحلة GPX (مساري والنقاط)</button>
@@ -751,6 +752,7 @@ trip:{html(){const D=live.dest,n=live.members.size+1,st={on:'مباشر',wait:'�
     if($('mDestX'))$('mDestX').onclick=()=>{live.dest=null;placeDest(null);pub('dest',null);menuOpen=false;render();toast('ألغيت نقطة التجمّع')};
     $('mSend').onclick=()=>{live.sending=!live.sending;if(live.sending)maybeSend(true);menuOpen=false;render();toast(live.sending?'رجعت مشاركة موقعك':'وقفت مشاركة موقعك، الربع يشوفون آخر مكان لك')};
     $('mWake').onchange=e=>{live.keepAwake=e.target.checked;wake()};
+    if($('mGLines'))$('mGLines').onchange=e=>{LS.set('rafiq.glines',e.target.checked?'1':'0');window.rfGroupLines&&window.rfGroupLines()};
     $('mMeasure').onclick=()=>setView('measure',false);
     $('cv').querySelectorAll('[data-gf]').forEach(b=>b.onclick=()=>{gal.far=+b.dataset.gf;LS.set('rafiq.galert',JSON.stringify(gal));render()});
     $('cv').querySelectorAll('[data-gs]').forEach(b=>b.onclick=()=>{gal.stop=+b.dataset.gs;LS.set('rafiq.galert',JSON.stringify(gal));render()});
