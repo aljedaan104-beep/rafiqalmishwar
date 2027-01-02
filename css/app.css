@@ -1596,7 +1596,7 @@ html body.rfCompact.tabsOn:not(.touring) {--tb:calc(62px + env(safe-area-inset-b
 html body.rfCompact:not(.touring) #tabs>.rf-quick,
 html body.rfCompact:not(.touring) #tabs>.rf-tabs:not(#rfDock),
 html body.rfCompact:not(.touring) #hamb,
-html body.rfCompact:not(.touring) .rf-menu .rf-group[aria-label="أدوات المشوار"] :is(#hSaved,#hBack,#hGrp){display:none!important}
+html body.rfCompact:not(.touring) .rf-menu .rf-group[aria-label="أدوات المشوار"] :is(#hSaved,#hBack){display:none!important}
 html body.rfCompact:not(.touring) #tabs #rfDock{display:flex!important;width:100%}
 html body.rfCompact:not(.touring) #tabs #rfDock button{min-height:48px;font-size:clamp(12px,3.4vw,15px)}
 html body.rfCompact.hmOn.hmOpen[data-view="home"]:not(.driving):not(.touring) #card{
