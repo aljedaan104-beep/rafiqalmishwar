@@ -43,4 +43,10 @@ setInterval(knockReg,60000);setTimeout(knockReg,5000);
 window.knockReg=knockReg;
 window.knockOwner=async function(force){if(!live.room||live.owner||live.state!=='pending')return null;if(!force&&Date.now()-knockAt<300000)return null;knockAt=Date.now();return knockApi({op:'knock',room:live.room,n:myName()||'رفيق'})};
 window.knockUnreg=async function(){if(!live.owner||!live.room)return;const oks=await ownKey();if(oks)await knockApi({op:'unreg',room:live.room,oks})};
+
+// ---- رقم الإشعارات على أيقونة التطبيق: ينصفر أول ما تفتح رفيق أو ترجع له ----
+function badgeClear(){try{if(navigator.clearAppBadge)navigator.clearAppBadge().catch(()=>{})}catch(_){}
+  try{caches.open('rf-badge').then(c=>c.put('/__rf_badge',new Response('0'))).catch(()=>{})}catch(_){}
+  try{navigator.serviceWorker&&navigator.serviceWorker.controller&&navigator.serviceWorker.controller.postMessage({rfBadge:'clear'})}catch(_){}}
+if(!document.hidden)setTimeout(badgeClear,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)badgeClear()});
 })();

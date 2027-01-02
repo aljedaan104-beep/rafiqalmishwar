@@ -72,7 +72,13 @@ self.addEventListener('fetch',e=>{
 });
 
 // إشعارات «مجموعتي» والطلعة: الدعوة، والانضمام، والنداء، والفيديو، واللايف. توصل حتى لو التطبيق مقفول
+// 35.6: رقم الإشعارات على أيقونة التطبيق (مثل الواتساب). العدد ينحفظ في كاش صغير rf-badge، وينصفر لما تفتح رفيق
+const BADGE='/__rf_badge';
+async function badgeAdd(n){try{const c=await caches.open('rf-badge'),r=await c.match(BADGE);let v=r?(parseInt(await r.text(),10)||0):0;v=n===0?0:Math.min(99,v+1);
+  await c.put(BADGE,new Response(String(v)));if(self.navigator&&self.navigator.setAppBadge){v?await self.navigator.setAppBadge(v):await self.navigator.clearAppBadge()}}catch(_){}}
+self.addEventListener('message',e=>{if(e.data&&e.data.rfBadge==='clear')e.waitUntil(badgeAdd(0))});
 self.addEventListener('push',e=>{let d={};try{d=e.data?e.data.json():{}}catch(_){d={b:e.data?e.data.text():''}}
+  e.waitUntil(badgeAdd(1));
   e.waitUntil(self.registration.showNotification(d.t||'رفيق المشوار',{body:d.b||'',icon:'icon-192.png',badge:'icon-192.png',dir:'rtl',lang:'ar',tag:'rafiq-'+(d.k||'inv'),renotify:true,requireInteraction:true,vibrate:/^(call|vid|live)$/.test(d.k)?[200,100,200,100,300]:[120,80,120],data:{u:d.u||'./',f:/^(call|vid|live|join)$/.test(d.k||'')?1:0}}))});
 self.addEventListener('notificationclick',e=>{e.notification.close();let u=(e.notification.data&&e.notification.data.u)||'./';
   try{const x=new URL(u,self.location.origin);if(x.origin!==self.location.origin)u='./';else{x.searchParams.set('n',Date.now());u=x.href}}catch(_){u='./'}
