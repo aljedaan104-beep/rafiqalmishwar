@@ -243,7 +243,7 @@ home:{html(){
       <h3>أدوات المشوار</h3><div class="rf-tools">
         ${btn('hBack','shield','الرجوع الآمن',track.on?'مسارك قيد التسجيل':track.pts.length>1?'لديك مسار مسجّل':'تسجيل المسار والرجوع')}
         ${btn('hSaved','save','محفوظاتي',nSaved?nSaved+' مسار محفوظ':'المسارات المحفوظة')}
-        ${btn('hGrp','users','مجموعتي','الأصدقاء والدردشة')}
+        ${btn('hGrp','users','مجموعاتي','الدردشة والطلعات')}
         ${btn('hSplit','check','حساب الطلعة','مين يحوّل لمين')}
         ${btn('hShare','share','شارك التطبيق')}
         ${btn('hFatwa','compass','فتاوى السفر','ابن باز وابن عثيمين')}
@@ -269,7 +269,7 @@ home:{html(){
   $('hBack').onclick=()=>setView('back',true);
   $('hSaved').onclick=()=>{cleanOpen=false;setView('saved',true)};
   $('hSet').onclick=()=>setView('set',true);
-  $('hGrp').onclick=()=>setView('grp',true);
+  $('hGrp').onclick=()=>{if(window.grpsOpen)grpsOpen();else setView('grp',true)};
   $('hSugg').onclick=()=>setView('sugg',true);
   $('hTour').onclick=()=>{try{hmOpen(false)}catch(_){}window.trOffer&&trOffer()};
   if($('hInst'))$('hInst').onclick=openInstall;
@@ -610,11 +610,11 @@ sugg:{html(){const d=LSj('rafiq.suggd',{});return`<div class="v">
     catch(e){b.disabled=false;b.textContent='أرسل';toast(e&&e.message==='rate'?'عدد المحاولات كبير، جرّب لاحقاً. كلامك محفوظ':'ما وصلت، تأكد من النت وجرّب مرة ثانية. كلامك محفوظ')}}}},
 grp:{html(){const L0=crew,sel=L0.filter(x=>x.sel!==false),selP=sel.filter(x=>x.s),selN=sel.filter(x=>!x.s);
   return`<div class="v gpv">
-    <div class="thead"><div class="ttl2">مجموعتي</div><button class="ib" id="gpClose" aria-label="إغلاق">${ico('x')}</button></div>
+    <div class="thead"><div class="ttl2">ربعي</div><button class="ib" id="gpClose" aria-label="إغلاق">${ico('x')}</button></div>
     <label class="fine" for="gpMe" style="margin:0">اسمك (هذا اللي يشوفه ربعك في الدعوة)</label>
     <input class="in" id="gpMe" maxlength="24" placeholder="اكتب اسمك هنا، مثل: أبو فهد" value="${esc(myName())}">
-    <button class="btn pri big" id="gpChat" type="button">💬 افتح دردشة للمجموعة</button>
-    <p class="fine" style="margin-top:4px">دردشة مؤقتة: كتابة وصوت، ما تنحفظ في أي مكان، وتنمسح لما يطلع آخر واحد. يوصل إشعار للمحددين تحت.</p>
+    <button class="btn pri big" id="gpChat" type="button">👥 مجموعاتي: دردشة وطلعات</button>
+    <p class="fine" style="margin-top:4px">سوّ مجموعات بأسماء (العايلة، ربع البر…) وأرسل رابطها. هنا تحت «ربعي»: الأسماء والأرقام للدعوات السريعة.</p>
     <label class="sh" for="gpN" style="display:block;font-weight:800;font-size:16px">أضف ربعك</label>
     <div class="gpadd"><input class="in" id="gpN" maxlength="24" placeholder="الاسم" autocomplete="off"><input class="in" id="gpP" inputmode="tel" maxlength="16" placeholder="رقم الجوال" autocomplete="off"><button class="btn pri" id="gpSave">أضف</button></div>
     ${L0.length?`<div class="gpbar"><b>${L0.length} في المجموعة · محدد ${sel.length}</b><button class="btn sm" id="gpAll">${sel.length===L0.length?'إلغاء الكل':'✓ تحديد الكل'}</button></div>
@@ -631,7 +631,7 @@ grp:{html(){const L0=crew,sel=L0.filter(x=>x.sel!==false),selP=sel.filter(x=>x.s
     <p class="fine">رابط المجموعة يروح لـ ${selN.length} اللي ما انضموا. «رسالة وحدة» تفتح الرسائل وفيها أرقامهم كلهم، تضغط إرسال مرة وحدة${isIOS?' (في الآيفون تطلع رسالة جماعية)':''}. بعد ما يفتحه الواحد ويوافق، يصير يوصله إشعار.</p>`:''}`
     :'<p class="fine">ما فيه أحد بعد في هذا الجهاز. اكتب الاسم والرقم واضغط «أضف».</p><div class="ajbox">📱 أضفت ربعك من جهاز ثاني؟ المجموعة تنحفظ في الجهاز اللي أضفتها فيه. تقدر تنقلها: في الجهاز الأول افتح «الإعدادات» واضغط «📤 احفظ نسخة احتياطية»، ووصّل الملف لهذا الجهاز (واتساب أو إيميل)، وبعدها هنا في «الإعدادات» اضغط «📥 رجّع نسخة». <button class="btn sm" id="gpBk" style="width:auto;display:inline-flex">افتح الإعدادات</button></div>'}
     <p class="fine">الأرقام تنحفظ في جوالك بس. في الآيفون: اللي ينضم لازم يكون مضيف التطبيق لشاشته الرئيسية ويفتحه من هناك عشان توصله الإشعارات.</p></div>`},
- bind(){$('gpClose').onclick=()=>setView(live.joined?'trip':'home');if($('gpChat'))$('gpChat').onclick=()=>{if(needName())return;use('grp_chat');window.chStart&&chStart()};if($('gpBk'))$('gpBk').onclick=()=>setView('set',true);if($('gpLink'))$('gpLink').onclick=()=>{use('trip_link');shareText('رفيق المشوار',inviteMsg())};$('gpMe').oninput=e=>{const v=e.target.value.trim().slice(0,24);LS.set('rafiq.name',v);e.target.classList.toggle('need',!!v&&!nameOk(v))};$('gpMe').onchange=e=>{const v=e.target.value.trim();if(v&&!nameOk(v))nameBad()};
+ bind(){$('gpClose').onclick=()=>setView(live.joined?'trip':'home');if($('gpChat'))$('gpChat').onclick=()=>{if(needName())return;use('grp_groups');window.grpsOpen&&grpsOpen()};if($('gpBk'))$('gpBk').onclick=()=>setView('set',true);if($('gpLink'))$('gpLink').onclick=()=>{use('trip_link');shareText('رفيق المشوار',inviteMsg())};$('gpMe').oninput=e=>{const v=e.target.value.trim().slice(0,24);LS.set('rafiq.name',v);e.target.classList.toggle('need',!!v&&!nameOk(v))};$('gpMe').onchange=e=>{const v=e.target.value.trim();if(v&&!nameOk(v))nameBad()};
   const add=()=>{const n=$('gpN').value.trim().slice(0,24),raw=$('gpP').value.trim(),ph=raw?normPh(raw):'';if(!n){$('gpN').focus();return toast('اكتب الاسم')}if(raw&&!ph){$('gpP').focus();return toast('الرقم مو صحيح، اكتبه مثل 0555123456')}
     let c=crew.find(x=>normAr(x.n)===normAr(n));if(c){if(ph)c.p=ph;c.sel=true;toast('حدّثت '+c.n)}else{crew.push({n,p:ph,sel:true});toast('➕ أضفت '+n)}saveCrew();use('grp_add');render();setTimeout(()=>{const f=$('gpN');f&&f.focus()},60)};
   $('gpSave').onclick=add;$('gpN').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('gpP').focus()}};$('gpP').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();add()}};

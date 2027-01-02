@@ -129,6 +129,12 @@ window.chStart=async function(){if(!BROKERS.length)return toast('الدردشة 
   await Promise.all(sel.map(async c=>{try{if(await grpPush(c,{t:'💬 '+(myName()||'ربعك')+' فتح دردشة للمجموعة',b:'ادخل الحين. الدردشة مؤقتة وتنمسح لما يطلع آخر واحد',u:link(),k:'chat',ttl:3600}))n++}catch(_){}}));
   sys(n?'🔔 وصل إشعار لـ '+n+' من مجموعتك. والباقين ادعهم بزر «🔗 ادعُ»':'اضغط «🔗 ادعُ» وأرسل الرابط لربعك')};
 
+// مجموعة من «مجموعاتي»: نفس الدردشة، والإشعار يروح لكل أعضاء المجموعة بطلب واحد
+window.chStartGroup=async function(gname,list,ring){if(!BROKERS.length)return toast('الدردشة غير متاحة في هذه البيئة');if(!myName())return toast('اكتب اسمك أول');
+  const sid=rnd(10),ks=b64u(crypto.getRandomValues(new Uint8Array(16)));await enter(sid,ks,myId,gname);
+  const n=await ring(list,{t:'💬 '+(myName()||'ربعك')+' فتح دردشة «'+gname+'»',b:'ادخل الحين. الدردشة مؤقتة وتنمسح لما يطلع آخر واحد',u:link(),k:'chat',ttl:3600});
+  const miss=list.filter(m=>!m.s).length;sys((n?'🔔 وصل إشعار لـ '+n+' من «'+gname+'». ':'')+(miss?miss+' بدون إشعارات، ادعهم بزر «🔗 ادعُ»':n?'':'ما فيه أحد مفعّل الإشعارات، ادعهم بزر «🔗 ادعُ»'))};
+
 // الدخول من الرابط أو من الإشعار
 function fromHash(){const m=String(location.hash).match(/[#&]k=([a-z0-9]{10})\.([A-Za-z0-9_-]{22})\.([a-z0-9]{8,16})(?:\.([A-Za-z0-9_-]{0,80}))?/);if(!m)return;
   let on='';try{on=td.decode(ub64(m[4]||'')).slice(0,24)}catch(_){}enter(m[1],m[2],m[3],on)}

@@ -12,7 +12,7 @@ await check(req('/air?lon=0'),404);
 await check(req('/','POST','null'),400);
 await check(req('/feedback','POST','x'.repeat(6001)),413);
 await check(req('/usage','POST','ع'.repeat(4001)),413);
-await check(req('/push','POST','{}',{'Content-Length':'17000'}),413);
+await check(req('/push','POST','{}',{'Content-Length':'41000'}),413);
 await check(req('/','POST','{'),400);
 await check(req('/status'),200);
 assert.equal(calls,0);

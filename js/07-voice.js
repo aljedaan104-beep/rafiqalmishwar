@@ -77,7 +77,7 @@ function voiceInvParse(n){const m=n.match(/(?:ارسل|ابعث|ادع|ادعي|
 function voiceCmd(t){if(RafiqAlong.parse(t)||RafiqProviders.nearby(t)){if(drv.on&&!drv.mini)$('dvMin').click();$('q').value=t;$('fSearch').requestSubmit();return true}const n=normAr(t);if(!n)return false;
   if(/(كلم|نادي|ارسل\s*(رساله\s*)?(صوتيه\s*)?(لل|ل|الي\s*ال)|رساله\s*(صوتيه\s*)?(لل|ل))\s*ربع|(ابي|ابغي)\s*اكلم\s*الربع/.test(n))return runAction('wt_talk');
   {const ga=n.match(/^(?:ابي\s*|ابغي\s*)?(?:اضف|ضيف|اضيف|دخل)\s+(.+?)\s+(?:لل|ل|الي\s*ال|في\s*ال)?مجموعه(?:ي|تي)?$/);if(ga){grpAdd(ga[1]);speak('جهّزت رابط المجموعة ل'+ga[1]);return true}}
-  if(/^(افتح|وريني|اعرض)\s*(ال)?مجموع(ه|تي)/.test(n)){setView('grp',true);return true}
+  if(/^(افتح|وريني|اعرض)\s*(ال)?مجموع(ه|تي|اتي)/.test(n)){if(window.grpsOpen)grpsOpen();else setView('grp',true);return true}
   if(/^(افتح|وريني)\s*(شاشه\s*)?(ال)?بوصله$/.test(n)){setView('bsl',true);return true}
   if(/^(افتح|وريني)\s*(ال)?اماكن(ي)?$/.test(n)){PL.tab=/اماكني$/.test(n)?'mine':'near';setView('plc',true);return true}
   {const pm=n.match(/^(وين|ابي|دلني\s*علي|دور\s*لي)?\s*(اقرب)\s*(محطه|بنزين|وقود|ماء|موي[هة]|بير|بئر|صيانه|ورشه|بنشر|مسجد|جامع|بقاله|سوبرماركت|تموين)$/);

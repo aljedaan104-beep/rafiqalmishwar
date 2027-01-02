@@ -12,6 +12,7 @@
 
 // الإصدار 9.5: GET /flow?lat=&lng= سرعة الزحمة في الطريق قدّامك (TomTom Flow Segment Data) لتنبيهات وضع القيادة. حد يومي FLOW_DAY (الافتراضي 2000) وتخزين دقيقة لكل نقطة
 // الإصدار 9.6: GET /limit?lat=&lng=&h= حد السرعة للطريق اللي أنت عليه (TomTom Reverse Geocoding مع returnSpeedLimit). حد يومي LIMIT_DAY (الافتراضي 4000) وتخزين يوم لكل نقطة واتجاه
+// الإصدار 9.9: POST /push يقبل subs (لين 50 اشتراك) برسالة وحدة، عشان إشعارات «مجموعاتي» توصل لكل الأعضاء بطلب واحد
 // الإصدار 9.8: POST /knock: صاحب الرحلة يسجّل اشتراك إشعاراته لطلعته (reg/unreg)، واللي يطلب الانضمام يدق عليه (knock) فيوصله إشعار حتى لو رفيق مسكّر أو الاتصال بين الجوالين مقطوع. يستخدم نفس ربط LIVE_KV
 // الإصدار 9.7: POST /live لللايف (القيست) عبر Cloudflare Realtime SFU: 20 دقيقة، 10 أشخاص، بدون تسجيل. يحتاج REALTIME_APP_ID و REALTIME_APP_TOKEN وربط KV باسم LIVE_KV. حد شهري LIVE_GB (الافتراضي 900). و/push صار يقبل ttl
 // capacitor://rafiqalmishwar.com = تطبيق الآيفون (أندرويد أصله https://rafiqalmishwar.com نفسه)
@@ -225,6 +226,13 @@ async function knock(req, env, origin) {
 
 async function pushSend(req, env, origin) {
   let body; try { body = JSON.parse(await req.text()); } catch { return json({ error: 'json' }, 400, origin); }
+  if (body && Array.isArray(body.subs)) {
+    const m = body.msg || {}, u = String(m.u || '');
+    if (!/^https:\/\/(www\.)?rafiqalmishwar\.com\/[^\s]*$/.test(u) || u.length > 600) return json({ error: 'url' }, 400, origin);
+    const subs = body.subs.slice(0, 50), mm = { t: String(m.t || 'رفيق المشوار'), b: String(m.b || ''), u, k: String(m.k || 'inv'), ttl: m.ttl };
+    const rs = await Promise.all(subs.map((x) => pushRaw(env, x, mm).catch(() => ({ error: 'push' }))));
+    return json({ ok: rs.some((r) => r.ok), n: rs.filter((r) => r.ok).length, gone: rs.map((r, i) => r.gone ? i : -1).filter((i) => i >= 0) }, 200, origin);
+  }
   const sub = body && body.sub, m = body && body.msg;
   let ep; try { ep = new URL(sub.endpoint); } catch { return json({ error: 'endpoint' }, 400, origin); }
   if (ep.protocol !== 'https:' || !PUSH_HOSTS.some((r) => r.test(ep.hostname))) return json({ error: 'endpoint' }, 400, origin);
@@ -606,7 +614,7 @@ export default {
     if (!Object.hasOwn(methods,path)) return json({error:'not_found'},404,origin);
     if (!methods[path].includes(req.method)) return json({error:'method'},405,origin);
     if (req.method === 'POST') {
-      const limit = ({'/gis':2000,'/usage':8000,'/feedback':6000,'/push':16000,'/knock':4000,'/live':64000})[path] || MAX_BODY;
+      const limit = ({'/gis':2000,'/usage':8000,'/feedback':6000,'/push':40000,'/knock':4000,'/live':64000})[path] || MAX_BODY;
       try { req = await boundedRequest(req,limit); }
       catch (e) { return json({error:e===413?'size':'body'},e===413?413:400,origin); }
     }

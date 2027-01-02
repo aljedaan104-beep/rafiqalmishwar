@@ -126,7 +126,7 @@ window.rfModePick=q=>pick(true,!!q);
 window.rfModeGet=()=>M;
 
 // أول فتحة: نسأل عن الوضع بدل شاشة الترحيب (والترحيب يبقى في الإعدادات)
-const deep=/[#&](g|c|k|trip|import)=|RM1:|#install/.test(location.hash);
+const deep=/[#&](g|G|c|k|trip|import)=|RM1:|#install/.test(location.hash);
 // نخلي صقر الافتتاح يطير أول (يبدأ بعد التحميل بـ 0.9 ث)، وبعدها نسأل
 const bird=()=>!!document.querySelector('img[src="falcon-wide.svg"]');
 function askWhenFree(n){if(M||$i('wel'))return;if((bird()||n<4)&&n<26)return setTimeout(()=>askWhenFree(n+1),300);pick(false)}

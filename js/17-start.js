@@ -10,7 +10,7 @@ const WEL=[['search','اسأل رفيق','ابحث عن أي مكان أو اض�
   ['users','طلعة مع الربع','شارك موقعك المباشر مع ربعك، حطوا نقطة تجمّع، وتكلموا باللاسلكي. كل شي مشفّر وبموافقة صاحب الطلعة.'],
   ['compass','أمانك في البر','احفظ الخرائط قبل تطلع، وأثرك يتحفظ تلقائياً عشان ترجع على نفس طريقك، مع تنبيهات الطقس والغروب.']];
 function welcome(force){if(!force&&window.rfModeGet)return;// شاشة اختيار الوضع (40-modes) صارت هي أول فتحة
-  if(!force&&(!NEWUSER||navigator.webdriver||LS.get('rafiq.welcome','')==='1'||/[#&](g|c|k|trip|import)=|RM1:|#install/.test(location.hash)))return;
+  if(!force&&(!NEWUSER||navigator.webdriver||LS.get('rafiq.welcome','')==='1'||/[#&](g|G|c|k|trip|import)=|RM1:|#install/.test(location.hash)))return;
   let i=0;const W=document.createElement('div');W.id='wel';W.setAttribute('role','dialog');W.setAttribute('aria-modal','true');W.setAttribute('aria-label','مرحباً برفيق المشوار');
   const paint=()=>{const [ic,t,d]=WEL[i];W.innerHTML=`<div class="wcard"><button class="wskip" id="wSkip">تخطّي</button>
       <div class="wico">${ico(ic)}</div><h2>${t}</h2><p>${d}</p>
