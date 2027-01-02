@@ -1,3 +1,8 @@
+// 35.7: القراءة الصوتية (ردود رفيق، وإرشاد القيادة، والجولات، وأذان التنبيه المنطوق) مقفلة افتراضياً.
+// تنفتح من الإعدادات ← الصوت. المقفل ما يقرأ شي، ويكمّل الخطوة اللي بعد القراءة على طول. نغمات التنبيه واللاسلكي ما تتأثر.
+window.ttsOn=()=>LS.get('rafiq.tts','0')==='1';
+(()=>{try{const S=window.speechSynthesis;if(!S||S.__rf)return;const o=S.speak.bind(S);S.__rf=1;
+  S.speak=u=>{if(ttsOn())return o(u);setTimeout(()=>{try{u.dispatchEvent(new Event('end'))}catch(_){try{u.onend&&u.onend({})}catch(__){}}},0)}}catch(_){}})();
 // رفيق المشوار: الأوامر الصوتية والوضع الصوتي الدائم
 // ================= الأوامر الصوتية: أوامر سريعة تتنفذ على طول، والباقي يروح لرفيق الذكي =================
 const spClean=t=>String(t||'').replace(/[\u{1F000}-\u{1FFFF}\u2190-\u21FF\u2300-\u27BF\u2B00-\u2BFF\uFE0F\u200D·•«»*#_`|]/gu,' ').replace(/https?:\/\/\S+/g,'').replace(/\s+/g,' ').trim();

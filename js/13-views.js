@@ -396,6 +396,7 @@ set:{html(){const t=themeGet(),bk=+LS.get('rafiq.bkAt','0'),seg=(id,cur,opts)=>`
     <h3 class="sh">🧭 اتجاه الخريطة وأنت تمشي</h3>
     ${seg('stHup',drv.hup?'1':'0',[['1','مع اتجاه سيرك'],['0','الشمال فوق']])}
     ${rfAdvice.settings()}<h3 class="sh">🎙️ الصوت</h3>
+    <label class="tgl"><input type="checkbox" id="stTts"${window.ttsOn&&ttsOn()?' checked':''}> 🔊 القراءة الصوتية (رفيق يقرأ الردود وإرشاد القيادة)</label>
     <label class="tgl"><input type="checkbox" id="stVm"${VM.on?' checked':''}> الوضع الصوتي الدائم (قل «يا رفيق» وأمرك)</label>
     <h3 class="sh">💾 النسخة الاحتياطية</h3>
     <p class="sub">احفظ أماكنك ومساراتك وجهات الاتصال والإعدادات في ملف خاص. لا يشمل مفاتيح الرحلات والإشعارات أو الخرائط المنزّلة. احتفظ بالملف في مكان آمن، وأعد ربط الإشعارات بعد النقل.${isIOS&&!isStandalone()?' <b>مهم في الآيفون:</b> إذا التطبيق مو مضاف للشاشة الرئيسية، ممكن الجوال يمسح بياناته لو ما فتحته أسبوع.':''}</p>
@@ -420,7 +421,7 @@ set:{html(){const t=themeGet(),bk=+LS.get('rafiq.bkAt','0'),seg=(id,cur,opts)=>`
  bind(){$('stClose').onclick=()=>setView('home');
   $('stTheme').onclick=e=>{const b=e.target.closest('[data-v]');if(b)themeSet(b.dataset.v)};
   $('stHup').onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;drv.hup=b.dataset.v==='1';LS.set('rafiq.hup',drv.hup?'1':'0');hupApply();render()};
-  rfAdvice.bind();$('stVm').onchange=e=>vmSet(e.target.checked);
+  rfAdvice.bind();$('stVm').onchange=e=>vmSet(e.target.checked);$('stTts').onchange=e=>{LS.set('rafiq.tts',e.target.checked?'1':'0');if(!e.target.checked)try{speechSynthesis.cancel()}catch(_){}toast(e.target.checked?'🔊 القراءة الصوتية شغّالة':'🔇 قفّلت القراءة الصوتية')};
   RafiqServices.bind($('stServices'),$('stResults'));
   $('stBk').onclick=bkSave;$('stRs').onclick=bkRestore;if($('stKeep'))$('stKeep').onclick=restoreKeep;$('stImp').onclick=geoImport;
   $('stPos').onclick=()=>{if(window.resetPos)resetPos();toast('رجّعت الأزرار لمكانها')};
