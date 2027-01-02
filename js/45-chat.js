@@ -122,13 +122,6 @@ window.chLeave=leave;
 setInterval(()=>{const b=$i('chLive'),R=window.rfLive;if(!b||!CH.on||!R)return;const on=R.active(),mine=R.ctx()==='chat';const mm=ms=>{const s=Math.ceil(ms/1000);return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')};
   b.classList.toggle('on',on&&mine);b.disabled=on&&!mine;b.textContent=on&&!mine?'🔴 فيه لايف في الطلعة':on?(R.me()?'🔴 ارجع للايف · '+mm(R.left()):'🔴 '+R.hn()+' فاتح لايف · انضم · '+mm(R.left())):'🔴 افتح لايف للمجموعة (20 دقيقة)'},1000);
 
-// صاحب المجموعة يفتح جلسة: إشعار للي مفعّلين من المحددين، والباقين بالرابط
-window.chStart=async function(){if(!BROKERS.length)return toast('الدردشة غير متاحة في هذه البيئة');if(!myName())return toast('اكتب اسمك في خانة «اسمك» أول');
-  const sid=rnd(10),ks=b64u(crypto.getRandomValues(new Uint8Array(16)));await enter(sid,ks,myId,myName());
-  const sel=(typeof crew!=='undefined'?crew:[]).filter(x=>x.sel!==false&&x.s);let n=0;
-  await Promise.all(sel.map(async c=>{try{if(await grpPush(c,{t:'💬 '+(myName()||'ربعك')+' فتح دردشة للمجموعة',b:'ادخل الحين. الدردشة مؤقتة وتنمسح لما يطلع آخر واحد',u:link(),k:'chat',ttl:3600}))n++}catch(_){}}));
-  sys(n?'🔔 وصل إشعار لـ '+n+' من مجموعتك. والباقين ادعهم بزر «🔗 ادعُ»':'اضغط «🔗 ادعُ» وأرسل الرابط لربعك')};
-
 // مجموعة من «مجموعاتي»: نفس الدردشة، والإشعار يروح لكل أعضاء المجموعة بطلب واحد
 window.chStartGroup=async function(gname,list,ring){if(!BROKERS.length)return toast('الدردشة غير متاحة في هذه البيئة');if(!myName())return toast('اكتب اسمك أول');
   const sid=rnd(10),ks=b64u(crypto.getRandomValues(new Uint8Array(16)));await enter(sid,ks,myId,gname);

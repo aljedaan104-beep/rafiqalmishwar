@@ -2,6 +2,10 @@
 // ================= أدوات عامة =================
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// 35.8: رسائل الأذونات (الموقع، البوصلة) تطلع مرة وحدة بس في الجلسة، ولما المستخدم نفسه ضغط شي قبلها بثواني
+addEventListener('pointerdown',()=>{window.__tapAt=Date.now()},{capture:true,passive:true});
+// 35.8: رسالة الإذن تطلع بعد لمسة من المستخدم بس، ومرة وحدة كل 7 أيام لكل إذن (كانت كل فتحة)
+window.permTold=k=>{if(Date.now()-(window.__tapAt||0)>6000)return false;try{const t=+localStorage.getItem('rfPerm_'+k)||0;if(Date.now()-t<7*86400000)return false;localStorage.setItem('rfPerm_'+k,String(Date.now()))}catch(_){}return true};
 const LS={get(k,d){try{const v=localStorage.getItem(k);return v===null?d:v}catch(e){return d}},set(k,v){try{localStorage.setItem(k,v);return true}catch(e){return false}},del(k){try{localStorage.removeItem(k);return true}catch(e){return false}}};
 const LSj=(k,d)=>{try{const v=JSON.parse(LS.get(k,'null'));return v==null?d:v}catch(e){return d}};
 // ===== عداد استخدام المزايا عبر بوابة رفيق =====

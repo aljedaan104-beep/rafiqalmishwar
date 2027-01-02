@@ -82,7 +82,7 @@ function paint(){const o=$i('gsO');if(!o||o.hidden)return;if(o.dataset.at==='lis
 function show(noSync){const o=open();o.dataset.at='list';$i('gsT').textContent='مجموعاتي';const L=GS.filter(g=>!g.out);
   $i('gsB').innerHTML=`<div class="gsnew"><input class="in" id="gsN" maxlength="30" placeholder="اسم مجموعة جديدة، مثل: ربع البر"><button class="btn pri" id="gsMk">➕ سوّها</button></div>
    ${L.length?L.map(g=>`<button class="gsrow" data-g="${esc2(g.g)}"><b>${esc2(g.n)}</b><small>${members(g).length} عضو${g.adm?' · أنت المدير':''}</small></button>`).join(''):'<p class="fine">ما عندك مجموعات للحين. سوّ وحدة وأرسل رابطها لربعك، واللي يفتحه يصير عضو وتنحفظ المجموعة عنده بعد.</p>'}
-   <button class="btn" id="gsCrew">📇 ربعي: الأسماء والأرقام للدعوات السريعة</button>
+   <button class="gsrow" id="gsCrew"><b>📇 ربعي</b><small>القائمة القديمة (${(typeof crew!=='undefined'?crew:[]).length} اسم) · تقدر تحوّلهم لمجموعة مشتركة</small></button>
    ${window.mySub&&mySub()?'':'<button class="btn" id="gsPush">🔔 فعّل الإشعارات عشان توصلك دردشات المجموعات ودعواتها</button>'}
    <p class="fine">الدردشة في المجموعة مؤقتة: تنمسح لما يطلع آخر واحد. وبطاقات الأعضاء تنحفظ مشفّرة، وما يقراها إلا اللي معه رابط المجموعة.</p>`;
   $i('gsMk').onclick=async()=>{const b=$i('gsMk');b.disabled=true;try{const g=await create($i('gsN').value);if(g)detail(g)}finally{b.disabled=false}};
@@ -126,5 +126,17 @@ function fromHash(){const m=String(location.hash).match(/[#&]G=([a-z0-9]{10})\.(
     if(want&&typeof pushEnable==='function'&&!(window.mySub&&mySub())){let ok=false;try{ok=await Promise.race([pushEnable(),new Promise(res=>setTimeout(()=>res(false),15000))])}catch(_){}
       if(ok){r.myS='';save();sync(true,r.g)}else toast('ما تفعّلت الإشعارات. تقدر تفعّلها بعدين من «مجموعاتي»',5000)}}}
 addEventListener('hashchange',fromHash);setTimeout(fromHash,800);
-window.grpsOpen=()=>show();window.__gsync=(f,o)=>sync(f,o);
+window.grpsOpen=()=>show();
+// من الطلعة: «ادعُ من مجموعاتي» تختار مجموعة، وكل أعضاءها يوصلهم رابط الطلعة
+window.grpsPick=function(){const o=open();o.dataset.at='pick';$i('gsT').textContent='ادعُ مجموعة للطلعة';const L=GS.filter(g=>!g.out);
+  $i('gsB').innerHTML=(L.length?L.map(g=>`<button class="gsrow" data-g="${esc2(g.g)}"><b>${esc2(g.n)}</b><small>${others(g).length} عضو يوصلهم رابط الطلعة</small></button>`).join(''):'<p class="fine">ما عندك مجموعات للحين.</p>')+
+   `<button class="gsrow" id="gsPc"><b>📇 ربعي</b><small>اختر أشخاص من القائمة القديمة</small></button><button class="btn" id="gsPn">➕ سوّ مجموعة جديدة</button>`;
+  $i('gsB').querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{const g=GS.find(x=>x.g===b.dataset.g);if(g)tripFor(g)});
+  $i('gsPc').onclick=()=>{close();setView('grp',true)};$i('gsPn').onclick=()=>show()};
+// تحويل «ربعي» القديمة لمجموعة مشتركة: نسوي مجموعة «ربعي» ونرسل رابطها لكل واحد (إشعار، أو واتساب للباقين)
+window.grpsFromCrew=async function(){const C=(typeof crew!=='undefined'?crew:[]);if(!C.length)return toast('قائمة ربعي فاضية');if(!myName())return toast('اكتب اسمك أول');
+  let g=GS.find(x=>x.adm&&!x.out&&x.fromCrew);if(!g){g=await create('ربعي');if(!g)return;g.fromCrew=1;save()}let n=0;
+  for(const c of C){if(!c.s)continue;try{if(await grpPush(c,{t:'👥 '+myName()+' يدعوك لمجموعة «'+g.n+'»',b:'اضغط وانضم، عشان توصلك دردشات المجموعة وطلعاتها',u:gLink(g),k:'inv'}))n++}catch(_){}}
+  const rest=C.filter(c=>!c.s).length;if(rest)await shareText('رفيق المشوار','👥 '+myName()+' يدعوك لمجموعة «'+g.n+'» في «رفيق المشوار». افتح الرابط واضغط «انضم»:\n'+gLink(g));
+  toast((n?'🔔 وصلت الدعوة لـ '+n+'. ':'')+(rest?'والباقين ('+rest+') بالرابط. ':'')+'اللي يضغط «انضم» يطلع في المجموعة',8000);detail(g)};window.__gsync=(f,o)=>sync(f,o);
 })();

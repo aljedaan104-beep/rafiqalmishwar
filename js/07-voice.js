@@ -127,12 +127,14 @@ function vmListen(){const SR=window.SpeechRecognition||window.webkitSpeechRecogn
   r.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed')VM.blocked=true;else if(e.error!=='no-speech'&&e.error!=='aborted')VM.errs++};
   r.onend=()=>{if(VM.rec!==r)return;VM.rec=null;if(!ok&&++VM.errs>=3)VM.blocked=true;vmPaint();vmLater(600)};
   try{r.start()}catch(e){VM.rec=null;VM.errs++;if(VM.errs>=3)VM.blocked=true;vmLater(2500)}vmPaint()}
-function vmSet(on){VM.on=on;LS.set('rafiq.vmode',on?'on':'off');if(on){VM.blocked=false;VM.errs=0;vmLater(300)}else vmStop();vmPaint()}
+function vmSet(on){VM.on=on;VM.used=Date.now();LS.set('rafiq.vmode',on?'on':'off');if(on){VM.blocked=false;VM.errs=0;vmLater(300)}else vmStop();vmPaint()}
 // الجوال يحتاج لمسة منك أول مرة عشان يسمح للمايك (خاصة الآيفون)
 document.addEventListener('pointerdown',()=>{if(VM.on&&VM.blocked){VM.blocked=false;VM.errs=0;vmLater(400)}},{passive:true,capture:true});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)vmStop();else vmLater(800)});
 setTimeout(()=>{vmPaint();vmLater(1500)},1200);
-function vmDo(said){toast('🎙 «'+said+'»',2500);if(!voiceCmd(said)){ai.voice=true;if(drv.on&&!drv.mini)$('dvMin').click();aiAsk(said)}vmLater(1500)}
+// 35.8: الوضع الصوتي الدائم يتقفل لحاله بعد 10 دقائق بدون استخدام (إلا وأنت في وضع القيادة)، عشان المايك ما يسمع على الفاضي ويستهلك البطارية
+setInterval(()=>{if(!VM.on||document.hidden)return;if(typeof drv!=='undefined'&&drv.on){VM.used=Date.now();return}if(Date.now()-(VM.used||Date.now())>600000){vmSet(false);toast('🎙️ قفّلت «يا رفيق» لأنه ما انستخدم 10 دقائق. تشغّله من الإعدادات',6000)}},60000);
+function vmDo(said){VM.used=Date.now();toast('🎙 «'+said+'»',2500);if(!voiceCmd(said)){ai.voice=true;if(drv.on&&!drv.mini)$('dvMin').click();aiAsk(said)}vmLater(1500)}
 const QH='rafiq.qhist';const qhGet=()=>{try{const v=JSON.parse(localStorage.getItem(QH)||'[]');return Array.isArray(v)?v.filter(x=>typeof x==='string'):[]}catch(e){return[]}};
 function qhAdd(q){try{const l=[q,...qhGet().filter(x=>x!==q)].slice(0,8);localStorage.setItem(QH,JSON.stringify(l))}catch(e){}}
 function qhClear(){try{localStorage.removeItem(QH)}catch(e){}}

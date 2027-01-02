@@ -39,4 +39,4 @@ setTimeout(()=>{try{bsMarks();ptMarks();if(BS.camp&&(!BS.camp.chk||Date.now()-BS
   else if(saved){resumeSaved(saved).then(ok=>{if(!ok)toast('تعذّر استئناف الرحلة المحفوظة؛ يمكنك حذف سجلها من القائمة')}).catch(()=>toast('تعذّر استئناف الرحلة'))}
   else if(location.hash.includes('RM1:')){const hash=location.hash;try{history.replaceState(null,'',location.pathname+location.search)}catch(_){}importCode(hash,{hash:true})}
   else{LS.del('rafiq.draft')}}// ما نرجّع آخر طريق عند فتح التطبيق، عشان ما تظل نقطة قديمة على الخريطة
-setInterval(()=>{if(!$('joinModal').hidden)updateJoinModal()},2000);
+setInterval(()=>{if(!document.hidden&&!$('joinModal').hidden)updateJoinModal()},2000);

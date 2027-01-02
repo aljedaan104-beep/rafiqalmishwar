@@ -103,7 +103,9 @@
   el.addEventListener('click',()=>{if(el.classList.contains('mini')){setMini(false);return}setBig(!big)});el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setBig(!big)}});
   addEventListener('resize',()=>{if(big)place()});
   document.addEventListener('visibilitychange',ticker.sync);new MutationObserver(ticker.sync).observe(document.body,{attributes:true,attributeFilter:['data-view']});
-  el.hidden=false;if(localStorage.getItem('rafiq.luxm')==='1')el.classList.add('mini');
+  el.hidden=false;// 35.8: الساعة صغيرة افتراضياً (أيقونة)، وتكبر لما تضغطها. مرة وحدة نصغّرها للكل، وبعدها يبقى اختيار المستخدم
+  try{if(!localStorage.getItem('rafiq.luxm2')){localStorage.setItem('rafiq.luxm2','1');localStorage.setItem('rafiq.luxm','1')}}catch(e){}
+  if(localStorage.getItem('rafiq.luxm')==='1')el.classList.add('mini');
 
   // التكبير باليد: بإصبعين (قرصة) أو بسحب المقبض الذهبي في الزاوية، لحد 520 نقطة أو عرض الشاشة
   const grip=document.createElement('button');grip.id='luxGrip';grip.type='button';grip.setAttribute('aria-label','اسحب لتكبير أو تصغير الساعة');grip.title='اسحب للتكبير';

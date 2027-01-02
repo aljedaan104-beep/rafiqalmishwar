@@ -265,7 +265,7 @@ home:{html(){
   $('hShare').onclick=shareApp;
   $('hFatwa').onclick=()=>setView('fatwa',true);
   $('hFr24').onclick=()=>{const c=(typeof myPos!=='undefined'&&myPos)||[map.getCenter().lat,map.getCenter().lng];window.open(`https://www.flightradar24.com/${(+c[0]).toFixed(2)},${(+c[1]).toFixed(2)}/9`,'_blank','noopener')};
-  if($('hSplit'))$('hSplit').onclick=()=>{if(VIEWS.split)setView('split',true);else toast('حدّث التطبيق عشان تفتح حساب الطلعة')};
+  if($('hSplit'))$('hSplit').onclick=()=>{if(VIEWS.split)setView('split',true);else if(window.splitOpen)splitOpen();else toast('حدّث التطبيق عشان تفتح حساب الطلعة')};
   $('hBack').onclick=()=>setView('back',true);
   $('hSaved').onclick=()=>{cleanOpen=false;setView('saved',true)};
   $('hSet').onclick=()=>setView('set',true);
@@ -614,8 +614,8 @@ grp:{html(){const L0=crew,sel=L0.filter(x=>x.sel!==false),selP=sel.filter(x=>x.s
     <div class="thead"><div class="ttl2">ربعي</div><button class="ib" id="gpClose" aria-label="إغلاق">${ico('x')}</button></div>
     <label class="fine" for="gpMe" style="margin:0">اسمك (هذا اللي يشوفه ربعك في الدعوة)</label>
     <input class="in" id="gpMe" maxlength="24" placeholder="اكتب اسمك هنا، مثل: أبو فهد" value="${esc(myName())}">
-    <button class="btn pri big" id="gpChat" type="button">👥 مجموعاتي: دردشة وطلعات</button>
-    <p class="fine" style="margin-top:4px">سوّ مجموعات بأسماء (العايلة، ربع البر…) وأرسل رابطها. هنا تحت «ربعي»: الأسماء والأرقام للدعوات السريعة.</p>
+    <button class="btn pri big" id="gpChat" type="button">👥 حوّل «ربعي» لمجموعة مشتركة</button>
+    <p class="fine" style="margin-top:4px">يرسل لكل واحد هنا رابط مجموعة «ربعي». اللي ينضم تصير عنده المجموعة، وتقدرون تفتحون دردشة أو طلعة للكل من «مجموعاتي».</p>
     <label class="sh" for="gpN" style="display:block;font-weight:800;font-size:16px">أضف ربعك</label>
     <div class="gpadd"><input class="in" id="gpN" maxlength="24" placeholder="الاسم" autocomplete="off"><input class="in" id="gpP" inputmode="tel" maxlength="16" placeholder="رقم الجوال" autocomplete="off"><button class="btn pri" id="gpSave">أضف</button></div>
     ${L0.length?`<div class="gpbar"><b>${L0.length} في المجموعة · محدد ${sel.length}</b><button class="btn sm" id="gpAll">${sel.length===L0.length?'إلغاء الكل':'✓ تحديد الكل'}</button></div>
@@ -632,7 +632,7 @@ grp:{html(){const L0=crew,sel=L0.filter(x=>x.sel!==false),selP=sel.filter(x=>x.s
     <p class="fine">رابط المجموعة يروح لـ ${selN.length} اللي ما انضموا. «رسالة وحدة» تفتح الرسائل وفيها أرقامهم كلهم، تضغط إرسال مرة وحدة${isIOS?' (في الآيفون تطلع رسالة جماعية)':''}. بعد ما يفتحه الواحد ويوافق، يصير يوصله إشعار.</p>`:''}`
     :'<p class="fine">ما فيه أحد بعد في هذا الجهاز. اكتب الاسم والرقم واضغط «أضف».</p><div class="ajbox">📱 أضفت ربعك من جهاز ثاني؟ المجموعة تنحفظ في الجهاز اللي أضفتها فيه. تقدر تنقلها: في الجهاز الأول افتح «الإعدادات» واضغط «📤 احفظ نسخة احتياطية»، ووصّل الملف لهذا الجهاز (واتساب أو إيميل)، وبعدها هنا في «الإعدادات» اضغط «📥 رجّع نسخة». <button class="btn sm" id="gpBk" style="width:auto;display:inline-flex">افتح الإعدادات</button></div>'}
     <p class="fine">الأرقام تنحفظ في جوالك بس. في الآيفون: اللي ينضم لازم يكون مضيف التطبيق لشاشته الرئيسية ويفتحه من هناك عشان توصله الإشعارات.</p></div>`},
- bind(){$('gpClose').onclick=()=>setView(live.joined?'trip':'home');if($('gpChat'))$('gpChat').onclick=()=>{if(needName())return;use('grp_groups');window.grpsOpen&&grpsOpen()};if($('gpBk'))$('gpBk').onclick=()=>setView('set',true);if($('gpLink'))$('gpLink').onclick=()=>{use('trip_link');shareText('رفيق المشوار',inviteMsg())};$('gpMe').oninput=e=>{const v=e.target.value.trim().slice(0,24);LS.set('rafiq.name',v);e.target.classList.toggle('need',!!v&&!nameOk(v))};$('gpMe').onchange=e=>{const v=e.target.value.trim();if(v&&!nameOk(v))nameBad()};
+ bind(){$('gpClose').onclick=()=>setView(live.joined?'trip':'home');if($('gpChat'))$('gpChat').onclick=()=>{if(needName())return;use('grp_fromcrew');window.grpsFromCrew&&grpsFromCrew()};if($('gpBk'))$('gpBk').onclick=()=>setView('set',true);if($('gpLink'))$('gpLink').onclick=()=>{use('trip_link');shareText('رفيق المشوار',inviteMsg())};$('gpMe').oninput=e=>{const v=e.target.value.trim().slice(0,24);LS.set('rafiq.name',v);e.target.classList.toggle('need',!!v&&!nameOk(v))};$('gpMe').onchange=e=>{const v=e.target.value.trim();if(v&&!nameOk(v))nameBad()};
   const add=()=>{const n=$('gpN').value.trim().slice(0,24),raw=$('gpP').value.trim(),ph=raw?normPh(raw):'';if(!n){$('gpN').focus();return toast('اكتب الاسم')}if(raw&&!ph){$('gpP').focus();return toast('الرقم مو صحيح، اكتبه مثل 0555123456')}
     let c=crew.find(x=>normAr(x.n)===normAr(n));if(c){if(ph)c.p=ph;c.sel=true;toast('حدّثت '+c.n)}else{crew.push({n,p:ph,sel:true});toast('➕ أضفت '+n)}saveCrew();use('grp_add');render();setTimeout(()=>{const f=$('gpN');f&&f.focus()},60)};
   $('gpSave').onclick=add;$('gpN').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('gpP').focus()}};$('gpP').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();add()}};
@@ -683,10 +683,11 @@ wait:{html(){return`<div class="v">
     <div class="thead"><div class="ttl2">${esc(live.title||'طلب انضمام')}</div></div>
     <div class="waitb"><div class="spin" aria-hidden="true"></div><div><b>${live.by?'طلبك وصل لـ'+esc(live.by):'طلبك انرسل لصاحب الرحلة'}</b><p>أول ما يوافق، بتشوف مواقع الربع على الخريطة ويشوفون موقعك. خلّ التطبيق مفتوح أو ارجع له بعدين.</p></div></div>
     <div id="wSlow" hidden class="fuv warn">طوّلت الموافقة؟ يمكن الاتصال انقطع. اضغط «أعد إرسال الطلب»، أو اطلب من ${esc(live.by||'صاحب الرحلة')} يفتح التطبيق.</div>
-    <p class="sub" id="wDiag" dir="rtl" style="font-size:13px;opacity:.8"></p>
+    <button class="linkb" id="wDiagB" type="button" style="font-size:13px;opacity:.75;background:none;border:0;color:inherit;text-decoration:underline">🔍 طوّل الطلب؟ افحص الاتصال</button>
+    <p class="sub" id="wDiag" dir="rtl" style="font-size:13px;opacity:.8" hidden></p>
     <button class="btn" id="wResend" hidden>↻ أعد إرسال الطلب</button>
     <button class="btn ghost" id="wCancel">${ico('x')}ألغِ الطلب</button></div>`},
- bind(){$('wCancel').onclick=cancelJoin;const dg=()=>{const e=$('wDiag');if(view!=='wait'||!e)return clearInterval(window.__wD);const D=window.__dg||{b:{}},m={on:'✅',try:'⏳',fail:'❌',off:'❌'},x=k=>m[D.b[k]]||'—';
+ bind(){$('wCancel').onclick=cancelJoin;if($('wDiagB'))$('wDiagB').onclick=()=>{const e=$('wDiag');e.hidden=!e.hidden};const dg=()=>{const e=$('wDiag');if(view!=='wait'||!e)return clearInterval(window.__wD);const D=window.__dg||{b:{}},m={on:'✅',try:'⏳',fail:'❌',off:'❌'},x=k=>m[D.b[k]]||'—';
      e.textContent='فحص الاتصال: خدمة 1 '+x('1')+' · خدمة 2 '+x('2')+' · رسائل الرحلة '+(D.n||0)+' · صاحب الرحلة '+(live.by?'✅ وصل':'❌ ما وصل شي منه')+(D.lib==='fail'?' · ❌ مكتبة الاتصال ما تحمّلت':'')};clearInterval(window.__wD);window.__wD=setInterval(dg,1500);dg();clearTimeout(window.__wT);window.__wT=setTimeout(()=>{if(view==='wait'&&$('wSlow')){$('wSlow').hidden=false;$('wResend').hidden=false}},45000);
    $('wResend').onclick=()=>{healT=0;try{live.cli&&live.cli.reconnect()}catch(e){}setTimeout(heal,1500);if(window.knockOwner)knockOwner(true);toast('أعدت إرسال طلبك')}}},
 trip:{html(){const D=live.dest,n=live.members.size+1,st={on:'مباشر',wait:'جاري الاتصال…',off:'غير متصل'}[live.status];
@@ -724,7 +725,7 @@ trip:{html(){const D=live.dest,n=live.members.size+1,st={on:'مباشر',wait:'�
        :`<button class="btn ghost sm" id="tSetDest" style="justify-self:start">${ico('flag')}حدد نقطة التجمّع (اختياري)</button>`}
     <div class="grid3">
       <button class="act ${card.classList.contains('open')?'on':''}" id="tPeople">${ico('users')}الربع (${n})</button>
-      ${live.owner?`<button class="act" id="tInvite">${ico('users')}ادعُ من مجموعتي</button>`:`<button class="act" id="tInvite" aria-disabled="true" style="opacity:.55">${ico('share')}الدعوة من المدير</button>`}
+      ${live.owner?`<button class="act" id="tInvite">${ico('users')}ادعُ من مجموعاتي</button>`:`<button class="act" id="tInvite" aria-disabled="true" style="opacity:.55">${ico('share')}الدعوة من المدير</button>`}
       <button class="act" id="tBack">${ico('home')}رجوع آمن</button>
     </div>
     <button class="btn" id="tPoi">📍 أضف نقطة للربع<small style="font-weight:400;color:var(--mut);margin-inline-start:6px">مخيم، تغريز، ماء…</small></button>
@@ -766,7 +767,7 @@ trip:{html(){const D=live.dest,n=live.members.size+1,st={on:'مباشر',wait:'�
   if($('tDest'))$('tDest').onclick=()=>{const D=live.dest;if(!myPos)return map.setView([D.la,D.ln],14);routeTo(myPos,[D.la,D.ln],'الطريق إلى '+D.n)};
   if($('tSetDest'))$('tSetDest').onclick=startPick;if($('mTal'))$('mTal').onchange=e=>{tal.on=e.target.checked;LS.set('rafiq.talert',tal.on?'1':'0');toast(tal.on?'🔔 بنبهك قبل الغروب وإذا جاك غبار أو مطر':'🔕 وقفت تنبيهات الطلعة');if(tal.on){tal.last=0;talCheck();try{if('Notification' in window&&Notification.permission==='default')Notification.requestPermission()}catch(_){}}};if($('tDestCmp'))$('tDestCmp').onclick=()=>{const D=live.dest;if(D)cmpOpen([D.la,D.ln],D.n)};
   $('tPeople').onclick=()=>{card.classList.toggle('open');render()};
-  $('tInvite').onclick=()=>{if(!live.owner)return toast('الدعوات من مدير الرحلة بس. اطلب منه يرسل رابط للشخص اللي تبيه',5000);use('trip_to_grp');setView('grp',true)};
+  $('tInvite').onclick=()=>{if(!live.owner)return toast('الدعوات من مدير الرحلة بس. اطلب منه يرسل رابط للشخص اللي تبيه',5000);use('trip_to_grp');if(window.grpsPick)grpsPick();else setView('grp',true)};
   $('tBack').onclick=()=>setView('back',true);if($('tWt'))$('tWt').onclick=()=>{WT.open=true;WT.unread=0;wtPaint()};
   $('tPoi').onclick=()=>setView('poi',true);
   $('cv').querySelectorAll('[data-pf]').forEach(b=>b.onclick=()=>{const p=live.pois.get(b.dataset.pf);if(p){map.setView([p.la,p.ln],Math.max(map.getZoom(),15));card.classList.remove('open');poiPop(p.id)}});

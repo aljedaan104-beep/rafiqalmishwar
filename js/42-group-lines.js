@@ -45,7 +45,7 @@ window.rfGroupLines=soon;
 // نحدّث لما يوصل موقع أحد، أو يطلع أحد، أو يتغيّر موقعي
 for(const fn of ['upsertMember','removeMember']){const o=window[fn];if(typeof o!=='function')continue;
  window[fn]=function(){const r=o.apply(this,arguments);soon();return r}}
-setInterval(soon,5000);
+setInterval(()=>{if(!document.hidden&&live.joined)soon()},5000);
 map.on('zoomend',soon);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)soon()});
 })();

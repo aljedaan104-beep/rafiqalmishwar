@@ -90,7 +90,7 @@ if(typeof matchRoad==='function'){const oMR=matchRoad;
    if(!drv.road&&LIM.street&&same(p)&&hav(LIM.at,p)<700)drv.road=LIM.street}
   return r}}
 // ---------- سرعتك على السيارة المتحركة ----------
-setInterval(()=>{const car=document.querySelector('.mecar'),host=car&&car.parentElement;let t=document.querySelector('.mespd');
+setInterval(()=>{if(document.hidden||!drv.on&&!document.querySelector('.mespd'))return;const car=document.querySelector('.mecar'),host=car&&car.parentElement;let t=document.querySelector('.mespd');
  if(!drv.on||!host){if(t)t.remove();return}
  if(!t||t.parentElement!==host){if(t)t.remove();t=document.createElement('span');t.className='mespd';t.setAttribute('aria-hidden','true');host.appendChild(t)}
  const v=Math.round(drv.spd||0);if(t.textContent!==String(v))t.textContent=v;t.classList.toggle('over',!!drv.over)},500);

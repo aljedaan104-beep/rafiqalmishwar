@@ -15,7 +15,7 @@ function meCar(){if(!meMark)return;const el=meMark.getElement();if(!el)return;
   const box=el.firstElementChild;
   if(on!==meCarOn){meCarOn=on;if(box){box.className=on?'mecar':'me';box.innerHTML=on?ME_CAR:''}}
   if(on&&box)box.style.transform='rotate('+Math.round(head!=null&&isFinite(head)?head:0)+'deg)'}
-setInterval(()=>{if(!document.hidden)meCar()},1000);
+setInterval(()=>{if(!document.hidden&&myPos)meCar()},1000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)meCar()});
 // ================= البوصلة: سهم يأشر لنقطة مع المسافة، يشتغل بدون نت (GPS + بوصلة الجوال) =================
 const cmp={on:false,t:null,n:'',mid:null,head:null,src:'',line:null,mk:null,arr:false,raf:0,wake:null};
@@ -34,7 +34,7 @@ let cmpSens=false,cmpL=false;
 // نسمع للبوصلة على طول (أندرويد يعطيها بدون إذن). الآيفون يحتاج إذن من لمسة المستخدم
 function cmpListen(){if(cmpL)return;cmpL=true;if('ondeviceorientationabsolute' in window)addEventListener('deviceorientationabsolute',cmpOnOri);addEventListener('deviceorientation',cmpOnOri)}
 async function cmpSensor(){if(cmpSens)return;cmpListen();let denied=false;
-  try{const D=window.DeviceOrientationEvent;if(D&&typeof D.requestPermission==='function'){const r=await D.requestPermission();if(r==='denied'){denied=true;if(!cmpSensor.told){cmpSensor.told=1;toast('البوصلة مقفلة: اسمح بـ«الحركة والاتجاه» للمتصفح من إعدادات الجوال، وإلا بتتعدّل لما تمشي',7000)}}}}catch(e){}
+  try{const D=window.DeviceOrientationEvent;if(D&&typeof D.requestPermission==='function'){const r=await D.requestPermission();if(r==='denied'){denied=true;if(!cmpSensor.told&&cmp.on&&permTold('cmp')){cmpSensor.told=1;toast('البوصلة مقفلة: اسمح بـ«الحركة والاتجاه» للمتصفح من إعدادات الجوال، وإلا بتتعدّل لما تمشي',7000)}}}}catch(e){}
   if(!denied)cmpSens=true}
 // للساعة (سكربت منفصل ما يشوف متغيرات هذا القسم)
 window.__cmp={start:()=>cmpSensor(),listen:()=>cmpListen(),on:()=>cmpSens,get:()=>cmp,geo:()=>startGeo()};
@@ -82,7 +82,7 @@ const GEO={last:0,err:0,start:0,restarts:0,wanted:false,generation:0,stamp:-Infi
 function geoOk(p){const c=p&&p.coords,t=Number(p&&p.timestamp);if(!c||!Number.isFinite(c.latitude)||!Number.isFinite(c.longitude)||!Number.isFinite(c.accuracy)||c.accuracy<0||!Number.isFinite(t)||t<=GEO.stamp)return;
   GEO.stamp=t;GEO.last=Date.now();GEO.err=0;GEO.restarts=0;onPos(p);if(GEO.focusUntil>=Date.now()){GEO.focusUntil=0;map.setView(myPos,Math.max(map.getZoom(),16))}try{const e=$('dvRoad');if(drv.on&&e&&/جاري تحديد|الإشارة|مقفل/.test(e.textContent))e.textContent=drv.road||''}catch(_){}}
 function geoStop(){GEO.generation++;if(geoWatch!==null){try{navigator.geolocation.clearWatch(geoWatch)}catch(e){}geoWatch=null}}
-function geoErr(e){GEO.err=e&&e.code||2;if(GEO.err===1){GEO.focusUntil=0;geoStop();toast(isIOS?'📍 سفاري مانع الموقع عن رفيق: الإعدادات ← التطبيقات ← Safari ← الموقع ← «اسأل» أو «سماح»':'📍 الموقع مقفل لهذا الموقع: اضغط القفل جنب العنوان ← الأذونات ← الموقع ← سماح',9000)}try{if(view==='home'||drv.on)drvPaintGeo()}catch(_){}}
+function geoErr(e){GEO.err=e&&e.code||2;if(GEO.err===1){GEO.focusUntil=0;geoStop();if(permTold('geo'))toast(isIOS?'📍 سفاري مانع الموقع عن رفيق: الإعدادات ← التطبيقات ← Safari ← الموقع ← «اسأل» أو «سماح»':'📍 الموقع مقفل لهذا الموقع: اضغط القفل جنب العنوان ← الأذونات ← الموقع ← سماح',9000)}try{if(view==='home'||drv.on)drvPaintGeo()}catch(_){}}
 function geoActive(){return drv.on||track.on||live.joined||cmp.on||bt.on||(typeof mv!=='undefined'&&mv.on)||!!window.rafiqAnchor?.state().on}
 function geoBegin(){GEO.start=Date.now();const g=++GEO.generation;
   try{const id=navigator.geolocation.watchPosition(p=>{if(g===GEO.generation)geoOk(p)},e=>{if(g===GEO.generation)geoErr(e)},{enableHighAccuracy:true,maximumAge:3000,timeout:30000});if(g===GEO.generation)geoWatch=id;else navigator.geolocation.clearWatch(id)}catch(_){geoErr({code:2})}}

@@ -191,7 +191,7 @@ function recBar(){const o=$i('lvO');if(!o)return;let b=$i('lvRec');if(!b){b=docu
  const n=[...LV.rec.values()];b.hidden=!n.length;b.textContent=n.length?'🔴 يسجّل الشاشة الحين: '+n.join('، '):''}
 let secOn=false;
 async function natSec(on){if(!SEC)return;try{const r=await SEC.set({on});if(on&&r&&r.captured)window.dispatchEvent(new CustomEvent('rfcap',{detail:{k:'rec',on:true}}))}catch(_){}}
-setInterval(()=>{const o=$i('lvO'),on=!!(LV.open&&LV.cur&&o&&!o.hidden);if(on){wmark();recBar()}if(!LV.cur){LV.rec.clear();if(o)o.classList.remove('lvblur')}if(on!==secOn){secOn=on;natSec(on)}},1000);
+setInterval(()=>{if(document.hidden&&!LV.cur)return;const o=$i('lvO'),on=!!(LV.open&&LV.cur&&o&&!o.hidden);if(on){wmark();recBar()}if(!LV.cur){LV.rec.clear();if(o)o.classList.remove('lvblur')}if(on!==secOn){secOn=on;natSec(on)}},1000);
 let lastShot=0;
 window.addEventListener('rfcap',async e=>{const d=e.detail||{},k=d.k==='rec'?'rec':'shot',on=d.on!==false;if(!LV.cur||!active())return;
  if(k==='rec'){const o=$i('lvO');if(o)o.classList.toggle('lvblur',on);if(on)toast('🔴 الشاشة تتسجّل: غطّينا صور اللايف عندك، وبلّغنا الربع',6000)}

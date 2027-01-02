@@ -93,7 +93,7 @@ function wtUI(){if($('wtFab'))return;
   $('wtX').onclick=()=>{WT.open=false;wtPaint()};$('wtVid').onclick=()=>wvOpen();$('wtMicB').onclick=()=>wtMic(!WT.mic);$('wtSpkB').onclick=()=>wtSpk(!WT.spk);
   const pt=$('wtPtt');pt.addEventListener('pointerdown',e=>{e.preventDefault();try{pt.setPointerCapture(e.pointerId)}catch(_){}wtStart()});
   ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>pt.addEventListener(ev,()=>wtStop()));pt.addEventListener('contextmenu',e=>e.preventDefault());
-  let was=false;setInterval(()=>{const ok=wtOk();if(ok!==was){was=ok;if(!ok){WT.mic=false;WT.spk=false;WT.log.forEach(x=>{if(x.url)URL.revokeObjectURL(x.url)});WT.log=[];if(window.wvClose)wvClose();WT.q=[];WT.unread=0;if(WT.rec)wtStop()}wtPaint()}},1000)}
+  let was=false;setInterval(()=>{if(document.hidden)return;const ok=wtOk();if(ok!==was){was=ok;if(!ok){WT.mic=false;WT.spk=false;WT.log.forEach(x=>{if(x.url)URL.revokeObjectURL(x.url)});WT.log=[];if(window.wvClose)wvClose();WT.q=[];WT.unread=0;if(WT.rec)wtStop()}wtPaint()}},1000)}
 let connectJob=null,connectRetry=0,cancelConnectAttempt=null;
 // جسر الوسيطين: كان كل جوال يتصل بأول وسيط يشتغل عنده، فلو صاحب الرحلة على وسيط والعضو (مثلاً على 4G) على الثاني ما يوصلهم شي من بعض.
 // الحين بعد ما نتصل بالأول نتصل بالثاني بعد: كل نشر يروح للاثنين، ونستقبل من الاثنين مع حذف المكرر

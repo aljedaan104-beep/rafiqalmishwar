@@ -4,6 +4,8 @@
 (()=>{
 'use strict';
 if(typeof VIEWS!=='object'||VIEWS.split)return;
+// 35.8: الملف يتحمّل وقت الحاجة (34-lazy.js)، وsplitOpen هي الباب
+window.splitOpen=()=>setView('split',true);
 const KEY='rafiq.split';
 const load=()=>{const s=LSj(KEY,null);const ok=s&&Array.isArray(s.p)&&Array.isArray(s.e);return ok?s:{p:[],e:[]}};
 let S=load(),D={d:'',a:'',by:'',on:null},sure='',sureT=0;

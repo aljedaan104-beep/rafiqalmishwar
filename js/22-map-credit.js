@@ -5,4 +5,4 @@
   function hook(){if(document.hidden)return;
     for(const [el,observer] of watched){if(!el.isConnected){observer.disconnect();watched.delete(el)}}
     document.querySelectorAll('.leaflet-control-attribution,.maplibregl-ctrl-attrib-inner').forEach(el=>{if(watched.has(el))return;el.setAttribute('dir','auto');fix(el);const observer=new MutationObserver(()=>{if(!document.hidden)fix(el)});observer.observe(el,{childList:true,subtree:true,characterData:true});watched.set(el,observer);});}
-  setInterval(hook,1500);addEventListener('load',hook);document.addEventListener('visibilitychange',()=>{if(!document.hidden){hook();for(const el of watched.keys())fix(el)}})})();
+  {let iv=setInterval(hook,1500);setTimeout(()=>{clearInterval(iv);setInterval(()=>{if(!document.hidden)hook()},6000)},20000)}addEventListener('load',hook);document.addEventListener('visibilitychange',()=>{if(!document.hidden){hook();for(const el of watched.keys())fix(el)}})})();

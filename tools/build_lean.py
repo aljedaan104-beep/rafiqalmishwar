@@ -9,7 +9,10 @@ import hashlib,json,os,re,secrets,subprocess,sys
 ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__)));os.chdir(ROOT)
 ver=sys.argv[1] if len(sys.argv)>1 else None
 H=lambda p:hashlib.sha256(open(p,'rb').read()).hexdigest()
-LAZY={'27-tour.js':['trOffer','trStart','trEnd']}
+# ميزات تنزل وقت الحاجة: الدوال اللي تفتحها، ونمط الرابط اللي يحمّلها على طول (لو أحد فتح رابطها)
+LAZY={'27-tour.js':['trOffer','trStart','trEnd'],'36-split.js':['splitOpen'],
+      '45-chat.js':['chStartGroup','chLeave'],'46-groups.js':['grpsOpen','grpsPick','grpsFromCrew']}
+LAZY_HASH={'27-tour.js':r'^#(tour|%D8%AC%D9%88%D9%84%D8%A9|جولة)$','45-chat.js':r'[#&]k=','46-groups.js':r'[#&]G='}
 os.makedirs('js/min',exist_ok=True)
 for f in sorted(os.listdir('js')):
     if not f.endswith('.js'):continue
@@ -23,7 +26,7 @@ def ref(f):return 'js/min/'+f+'?v='+H('js/min/'+f)[:8]
 lazy_src='\n'.join(f"""(function(){{var SRC='{ref(f)}',N={json.dumps(ns)},S={{}},p=null;
 function load(){{return p||(p=new Promise(function(ok,no){{var s=document.createElement('script');s.src=SRC;s.onload=ok;s.onerror=function(){{p=null;no()}};document.body.appendChild(s)}}))}}
 N.forEach(function(n){{S[n]=window[n]=function(){{var a=arguments;return load().then(function(){{if(window[n]!==S[n])return window[n].apply(null,a)}}).catch(function(){{try{{toast('ما قدرت أفتحها الحين، تأكد من النت')}}catch(_){{}}}})}}}});
-if(/^#(tour|%D8%AC%D9%88%D9%84%D8%A9|جولة)$/i.test(location.hash))load();}})();""" for f,ns in LAZY.items())
+{('if(/'+LAZY_HASH[f]+'/i.test(location.hash))load();addEventListener("hashchange",function(){if(/'+LAZY_HASH[f]+'/i.test(location.hash))load()});') if f in LAZY_HASH else ''}}})();""" for f,ns in LAZY.items())
 open('js/min/34-lazy.js','w',encoding='utf-8').write('/* يحمّل الميزات الثقيلة وقت الحاجة — يبنيه tools/build_lean.py */\n'+lazy_src+'\n')
 def sub(m):
     d,mn,f=m.group(1) or '',m.group(2) or '',m.group(3)
@@ -42,7 +45,7 @@ open('index.html','w',encoding='utf-8').write(idx)
 s=open('app-release.js',encoding='utf-8').read();m=re.search(r'const RAFIQ_RELEASE = (\{[\s\S]*\});',s);R=json.loads(m.group(1))
 keep=[x for x in R['local'] if not x['url'].startswith(('js/','css/','fonts/'))]
 urls=[u for u in re.findall(r'(?:src|href)="((?:js|css)/[^"]+)"',idx)]
-urls.append(ref('27-tour.js'))
+urls+=[ref(f) for f in LAZY]
 urls+=['fonts/'+f for f in sorted(os.listdir('fonts')) if f.endswith('.woff2')]
 seen=set();loc=[]
 for u in [x['url'] for x in keep]+urls:
