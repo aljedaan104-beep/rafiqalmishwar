@@ -126,9 +126,9 @@ async function onMsg(topic,payload){if(!live.room||!topic.startsWith(base()+'/')
       if(live.roster.has(id)){const r=live.roster.get(id);if(r.pub&&r.pub.x===d.pub.x)return}
       if(live.rej.has(id))return;
       {const c=String(d.ic||''),iv=c&&live.inv.get(c);
-       if(!iv||(iv.by&&iv.by!==id)){if(!live.blk)live.blk=new Set();if(!live.blk.has(id)){live.blk.add(id);
+       if(!iv||(!iv.m&&iv.by&&iv.by!==id)){if(!live.blk)live.blk=new Set();if(!live.blk.has(id)){live.blk.add(id);
            await sendGrant(id,{st:'fwd',to:{n,pub:d.pub}});if(!active())return;await pubRaw('req/'+id,'');toast('🚫 '+n+' حاول يدخل برابط منقول أو قديم، ورفضته تلقائياً. إذا تبيه أرسل له رابط دعوة جديد',8000)}return}
-       if(!iv.by){iv.by=id;saveTrip()}
+       if(!iv.by&&!iv.m){iv.by=id;saveTrip()}
        // عضو من «مجموعتي» ورابطه باسمه: يدخل على طول بدون انتظار موافقة
        if(iv.f&&iv.f===id){live.reqs.set(id,{n,pub:d.pub,t:+d.t||Date.now(),s:window.subOk?subOk(d.s):null});await approveReq(id);return}}
       const isNew=!live.reqs.has(id);live.reqs.set(id,{n,pub:d.pub,t:+d.t||Date.now(),s:window.subOk?subOk(d.s):null});

@@ -35,8 +35,10 @@ const impPriv=j=>crypto.subtle.importKey('jwk',j,ECDH,false,['deriveKey']);
 const pairKey=(priv,pub)=>crypto.subtle.deriveKey({name:'ECDH',public:pub},priv,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
 async function fpOf(j){const h=new Uint8Array(await crypto.subtle.digest('SHA-256',te.encode(j.x+'.'+j.y)));return b64u(h.slice(0,12))}
 // رابط الدعوة: يصنعه مدير الرحلة بس، وكل رابط لشخص واحد (لو انتقل لغيره ينرفض تلقائياً)
-function newInvite(f){const c=rnd(10);live.inv.set(c,f?{t:Date.now(),by:'',f}:{t:Date.now(),by:''});saveTrip();return c}
+function newInvite(f,m){const c=rnd(10);live.inv.set(c,f?{t:Date.now(),by:'',f}:m?{t:Date.now(),by:'',m:1}:{t:Date.now(),by:''});saveTrip();return c}
 const inviteUrl=(f)=>location.origin+location.pathname+'#g='+live.room+'.'+live.keyStr+'.'+live.fp+'.'+newInvite(f);
+// رابط لأكثر من شخص (يُرسل في دردشة المجموعة): كل واحد يحتاج موافقة صاحب الرحلة
+const inviteUrlMulti=()=>location.origin+location.pathname+'#g='+live.room+'.'+live.keyStr+'.'+live.fp+'.'+newInvite(null,1);window.inviteUrlMulti=inviteUrlMulti;
 const inviteMsg=(u)=>`${myName()||'ربعك'} يدعوك لرحلة «${live.title||'طلعة'}»${live.dest?' · الوجهة: '+live.dest.n:''}\nافتح الرابط واطلب الانضمام، ولما أوافق بتشوف مواقعنا على الخريطة مباشرة:\n${u||inviteUrl()}`;
 // ===== دعوة الربع بالصوت: دفتر أرقام الربع + قائمة إرسال (ضغطة وحدة لكل شخص) =====
 let crew=LSj('rafiq.crew',[]);if(!Array.isArray(crew))crew=[];
