@@ -8,10 +8,11 @@ function wvUI(){let o=$('wvR');if(o)return o;o=document.createElement('div');o.i
   document.body.appendChild(o);$('wvX').onclick=wvClose;return o}
 function wvBtns(h){$('wvB').innerHTML=h}
 function wvStopCam(){if(WV.st){WV.st.getTracks().forEach(t=>t.stop());WV.st=null}}
-function wvClose(){try{if(WV.rec&&WV.rec.state!=='inactive'){WV.rec.onstop=null;WV.rec.stop()}}catch(e){}clearInterval(WV.iv);wvStopCam();WV.rec=null;WV.blob=null;
+function wvClose(){WV.target=null;try{if(WV.rec&&WV.rec.state!=='inactive'){WV.rec.onstop=null;WV.rec.stop()}}catch(e){}clearInterval(WV.iv);wvStopCam();WV.rec=null;WV.blob=null;
   if(WV.url){URL.revokeObjectURL(WV.url);WV.url=null}const v=$('wvV');if(v){v.pause();v.removeAttribute('src');v.srcObject=null;v.load()}const o=$('wvR');if(o)o.hidden=true}
-async function wvOpen(){if(!wtOk())return toast('الفيديو للربع داخل الطلعة بس');if(wvMime()===null||!navigator.mediaDevices)return toast('جهازك ما يدعم تصوير الفيديو من المتصفح');
-  try{speechSynthesis.cancel()}catch(e){}try{vmStop()}catch(e){}if(WT.rec)wtStop();WT.open=false;wtPaint();wvUI().hidden=false;$('wvT').textContent='🎥 فيديو للربع';$('wvS').textContent='أجهّز الكاميرا…';wvBtns('');await wvCam()}
+// 35.3: wvOpen(target) يفتح نفس المصوّر لمكان ثاني (دردشة المجموعة)، وtarget(blob,dur,progress) هو اللي يرسل
+async function wvOpen(target){if(typeof target!=='function')target=null;if(!target&&!wtOk())return toast('الفيديو للربع داخل الطلعة بس');WV.target=target;if(wvMime()===null||!navigator.mediaDevices)return toast('جهازك ما يدعم تصوير الفيديو من المتصفح');
+  try{speechSynthesis.cancel()}catch(e){}try{vmStop()}catch(e){}if(WT.rec)wtStop();WT.open=false;wtPaint();wvUI().hidden=false;$('wvT').textContent=target?'🎥 فيديو للدردشة':'🎥 فيديو للربع';$('wvS').textContent='أجهّز الكاميرا…';wvBtns('');await wvCam()}
 async function wvCam(){wvStopCam();try{WV.st=await navigator.mediaDevices.getUserMedia({video:{facingMode:WV.face,width:{ideal:640},height:{ideal:480},frameRate:{ideal:24,max:30}},audio:{echoCancellation:true,noiseSuppression:true}})}
   catch(e){$('wvS').textContent='ما سمح الجوال للكاميرا أو المايك. فعّلهم من إعدادات المتصفح لهذا الموقع وجرّب مرة ثانية';wvBtns('<button type="button" class="btn" id="wvAg">جرّب مرة ثانية</button>');$('wvAg').onclick=wvCam;return}
   const v=$('wvV');v.removeAttribute('src');v.controls=false;v.muted=true;v.srcObject=WV.st;v.classList.toggle('mir',WV.face==='user');try{await v.play()}catch(e){}
@@ -25,9 +26,10 @@ function wvStart(){const mt=wvMime();let r;try{r=new MediaRecorder(WV.st,{...(mt
 function wvReview(){const v=$('wvV');v.srcObject=null;if(WV.url)URL.revokeObjectURL(WV.url);WV.url=URL.createObjectURL(WV.blob);v.src=WV.url;v.muted=false;v.volume=window.VOL||1;v.controls=true;v.classList.remove('mir');v.play().catch(()=>{});
   const kb=Math.round(WV.blob.size/1024),big=WV.blob.size>WV.LIM;
   $('wvS').textContent=big?`المقطع كبير (${kb} ك.ب) وما يمديني أرسله. صوّر مقطع أقصر أو أهدأ حركة`:`مقطع ${WV.dur} ثواني · ${kb} ك.ب. إذا عجبك أرسله للربع`;
-  wvBtns(`<button type="button" class="btn" id="wvRe">↺ أعد التصوير</button>${big?'':'<button type="button" class="btn pri" id="wvSend">📤 أرسل للربع</button>'}`);
+  wvBtns(`<button type="button" class="btn" id="wvRe">↺ أعد التصوير</button>${big?'':'<button type="button" class="btn pri" id="wvSend">'+(WV.target?'📤 أرسل للدردشة':'📤 أرسل للربع')+'</button>'}`);
   $('wvRe').onclick=()=>{if(WV.url){URL.revokeObjectURL(WV.url);WV.url=null}WV.blob=null;wvCam()};if(!big)$('wvSend').onclick=wvSend}
 async function wvSend(){const b=WV.blob;if(!b)return;const btn=$('wvSend');btn.disabled=true;btn.textContent='أرسل…';
+  if(WV.target){try{await WV.target(b,WV.dur,p=>{btn.textContent='أرسل… '+p+'٪'});radioTone('end');wvClose()}catch(e){btn.disabled=false;btn.textContent='📤 أرسل';toast('ما انرسل، تأكد من الإنترنت وجرّب مرة ثانية')}return}
   try{if(!live.cli||!live.cli.connected)throw 0;const s=b64e(new Uint8Array(await b.arrayBuffer())),k=Math.ceil(s.length/WV.CH),id=rnd(8),t=Date.now(),mt=(b.type||'video/mp4').split(';')[0];
     const pub=p=>new Promise((ok,no)=>{live.cli.publish(base()+'/vv/'+myId,p,{retain:false,qos:1},e=>e?no(e):ok())});
     for(let i=0;i<k;i++){btn.textContent='أرسل… '+Math.round(i/k*100)+'٪';await pub(await enc({n:myName()||'رفيق',c:myColor,t,id,i,k,mt,du:WV.dur,d:s.slice(i*WV.CH,(i+1)*WV.CH)}))}

@@ -19,14 +19,22 @@ async function api(op,body){let r;try{r=await RafiqConfig.workerFetch('/live',{m
 const ERR={not_found:'الخادم للحين على نسخة قديمة. انشر الخادم 9.7 من Cloudflare (Deploy)',sfu:'Cloudflare Realtime رفض الطلب. تأكد من REALTIME_APP_ID و REALTIME_APP_TOKEN',NotAllowedError:'اسمح لرفيق بالكاميرا والمايك من إعدادات الجوال',NotFoundError:'ما لقيت كاميرا أو مايك في الجهاز',NotReadableError:'الكاميرا مشغولة في تطبيق ثاني',worker_unavailable:'الخادم غير متاح هنا',live_off:'اللايف مو مفعّل للحين. صاحب المشروع يفعّله من Cloudflare',cap:'اللايف متوقف هالشهر، وصلنا حد الحماية. النداء والفيديو شغالين',full:'اللايف مليان (10 أشخاص)',ended:'اللايف خلص',kicked:'المدير طلّعك من اللايف',net:'ما قدرت أوصل، تأكد من الإنترنت',auth:'انتهت صلاحية الدخول، اطلب من جديد',rate:'طلبات كثيرة، انتظر دقيقة'};
 const say=e=>{const m=String(e&&e.message||''),k=ERR[m]?m:/^sfu/.test(m)?'sfu':(e&&ERR[e.name])?e.name:'';toast('🔴 '+(ERR[k]||'ما قدرت، جرّب مرة ثانية')+' · رمز: '+String((e&&(e.message||e.name))||'؟').slice(0,40),9000)};
 // ---------- قناة الطلعة ----------
-async function send(t,obj,retain){if(!live.cli||!live.cli.connected)throw new Error('net');live.cli.publish(base()+'/'+t,obj===null?'':await enc(obj),{retain:retain!==false,qos:1})}
-const clr=t=>{try{live.cli&&live.cli.connected&&live.cli.publish(base()+'/'+t,'',{retain:true,qos:1})}catch(_){}};
+// 35.3: اللايف يشتغل في مكانين: الطلعة (الافتراضي) أو دردشة المجموعة. X هو القناة الحالية، وما يتغيّر إلا واللايف مقفول
+const TRIP={k:'trip',ok:()=>live.state==='member'&&!!live.room&&wtOk(),
+ send:async(t,obj,retain)=>{if(!live.cli||!live.cli.connected)throw new Error('net');live.cli.publish(base()+'/'+t,obj===null?'':await enc(obj),{retain:retain!==false,qos:1})},
+ clr:t=>{try{live.cli&&live.cli.connected&&live.cli.publish(base()+'/'+t,'',{retain:true,qos:1})}catch(_){}},dec:s=>dec(s)};
+let X=TRIP;const CTX={trip:TRIP};
+const send=(t,obj,retain)=>X.send(t,obj,retain),clr=t=>X.clr(t);
+// قناة ثانية (دردشة المجموعة) تسجّل نفسها هنا. الإعلان عن لايف جديد يحوّل القناة لو ما فيه لايف شغّال
+window.rfLiveReg=c=>{CTX[c.k]=c};window.rfLiveCtxK=()=>X.k;
+function use(k){const c=CTX[k||'trip'];if(!c)return false;if(c===X)return true;if(LV.cur&&LV.cur.dl>Date.now())return false;X=c;return true}
 async function annc(){if(!isHost())return;LV.cur.t=now();await send('lv',{id:LV.cur.id,host:myId,hn:LV.cur.hn,dl:LV.cur.dl,roster:LV.cur.roster,t:LV.cur.t})}
-window.lvMsg=async function(kind,id,str){
- if(live.state!=='member')return;
+window.lvMsg=async function(kind,id,str,ck){
+ {const c=CTX[ck||'trip'];if(!c)return;if(c!==X){if(LV.cur&&LV.cur.dl>Date.now()||kind!=='lv'||!str)return;X=c}}
+ if(!X.ok())return;
  if(kind==='lv'){
   if(!str){if(LV.cur&&!isHost())end(true,'انتهى اللايف');return}
-  let d;try{d=await dec(str)}catch(_){return}
+  let d;try{d=await X.dec(str)}catch(_){return}
   if(!d||typeof d.id!=='string'||!Array.isArray(d.roster))return;
   if(!(+d.dl>now())){clr('lv');if(LV.cur&&LV.cur.id===d.id)end(true);return} // لايف خلص: نمسح رسالته من القناة
   if(LV.cur&&LV.cur.id!==d.id&&LV.me){return} // أنا في لايف ثاني
@@ -37,7 +45,7 @@ window.lvMsg=async function(kind,id,str){
   if(!LV.me&&LV.cur.roster.some(r=>r.u===myId))clr('lp/'+myId); // بقايا دخول قديم (مثلاً بعد إعادة فتح التطبيق)
   if(LV.me)sync();paint();return}
  if(!LV.cur||!isHost()){ // رسالة لي من المدير
-  if(kind==='lg'&&id===myId&&str){let d;try{d=await dec(str)}catch(_){return}if(!d||!LV.cur||d.id!==LV.cur.id)return;clr('lg/'+myId);
+  if(kind==='lg'&&id===myId&&str){let d;try{d=await X.dec(str)}catch(_){return}if(!d||!LV.cur||d.id!==LV.cur.id)return;clr('lg/'+myId);
    if(d.no){LV.wait=null;toast('🔴 المدير ما قبل طلبك هالمرة',5000);paint()}
    else if(d.out){end(true,'🚫 المدير طلّعك من اللايف')}
    else if(d.atk&&LV.wait&&!LV.me)enter(d.atk)}
@@ -45,13 +53,13 @@ window.lvMsg=async function(kind,id,str){
  // أنا المدير
  if(kind==='lr'&&id&&id!==myId){
   if(!str){LV.reqs.delete(id);paint();return}
-  let d;try{d=await dec(str)}catch(_){return}if(!d||d.id!==LV.cur.id||!/^[A-Za-z0-9_-]{43}$/.test(String(d.h||'')))return;
+  let d;try{d=await X.dec(str)}catch(_){return}if(!d||d.id!==LV.cur.id||!/^[A-Za-z0-9_-]{43}$/.test(String(d.h||'')))return;
   if(!LV.reqs.has(id)){radioTone('ok');toast('🙋 '+String(d.n||'واحد').slice(0,24)+' يبي ينضم للايف',5000)}
   LV.all.add(id);LV.reqs.set(id,{n:String(d.n||'رفيق').slice(0,24),h:String(d.h),t:+d.t||now()});paint();return}
  if(kind==='lp'&&id&&id!==myId){
   const R=LV.cur.roster;
   if(!str){LV.okU.delete(id);const i=R.findIndex(r=>r.u===id);if(i>=0){R.splice(i,1);await annc().catch(()=>{});sync();paint()}return}
-  let d;try{d=await dec(str)}catch(_){return}if(!d||d.id!==LV.cur.id||!LV.okU.has(id))return;
+  let d;try{d=await X.dec(str)}catch(_){return}if(!d||d.id!==LV.cur.id||!LV.okU.has(id))return;
   const m={u:id,n:String(d.n||'رفيق').slice(0,24),sid:String(d.sid||''),tk:String(d.tk||''),tr:(d.tr||[]).slice(0,2).map(t=>({name:String(t.name||''),kind:t.kind==='audio'?'audio':'video'}))};
   const i=R.findIndex(r=>r.u===id);if(i>=0)R[i]=m;else if(R.length<MAX)R.push(m);else return;
   await annc().catch(()=>{});sync();paint()}};
@@ -86,7 +94,7 @@ async function pull(me,want){if(LV.me!==me||!LV.cur)return;
  catch(e){for(const w of want)me.pulled.delete(w.uid+'|'+w.trackName);if(e&&e.message==='cap')say(e);else setTimeout(sync,5000)}}
 // ---------- فتح ودخول وخروج ----------
 async function start(){
- if(!wtOk())return toast('اللايف للربع داخل الطلعة بس');if(active())return show();
+ if(!X.ok())return toast(X.k==='chat'?'اللايف داخل الدردشة بس':'اللايف للربع داخل الطلعة بس');if(active())return show();
  if(!navigator.mediaDevices||!window.RTCPeerConnection)return toast('جهازك ما يدعم اللايف من المتصفح');
  LV.busy=true;paint();
  try{const j=await api('start',{});
@@ -127,7 +135,7 @@ function ui(){if($i('lvO'))return;
  o.innerHTML='<div class="lvh"><b id="lvT">🔴 لايف</b><span id="lvC" class="lvc">20:00</span><span id="lvN" class="lvn"></span><button class="ib sm" id="lvX" aria-label="صغّر اللايف">'+ico('x')+'</button></div><div id="lvR" class="lvr"></div><div id="lvG" class="lvg"></div><div id="lvP" class="lvp"></div><div id="lvB" class="lvb"></div><p class="fine lvf">اللايف 20 دقيقة من بدايته، ولين 10 أشخاص. ما ينسجّل في أي مكان، ولما يخلص ينمسح. انتبه: أي أحد يقدر يصوّر شاشته بجوال ثاني.</p>';
  document.body.appendChild(o);$i('lvX').onclick=hide;
  const pill=document.createElement('button');pill.id='lvPill';pill.className='lvpill';pill.hidden=true;pill.type='button';pill.onclick=show;document.body.appendChild(pill);
- const P=$i('wtP');if(P&&!$i('wtLive')){const b=document.createElement('button');b.type='button';b.id='wtLive';b.className='wtvid wtlive';b.onclick=()=>{WT.open=false;wtPaint();active()?show():start()};const v=$i('wtVid');P.insertBefore(b,v?v.nextSibling:null)}}
+ const P=$i('wtP');if(P&&!$i('wtLive')){const b=document.createElement('button');b.type='button';b.id='wtLive';b.className='wtvid wtlive';b.onclick=()=>{if(!use('trip'))return toast('فيه لايف شغّال في دردشة المجموعة، خلّصه أول');WT.open=false;wtPaint();active()?show():start()};const v=$i('wtVid');P.insertBefore(b,v?v.nextSibling:null)}}
 function show(){ui();LV.open=true;document.body.classList.add('lvopen');paint()}
 function hide(){LV.open=false;document.body.classList.remove('lvopen');paint()}
 function tile(u,n,s,mine){const d=document.createElement('div');d.className='lvt'+(mine?' lvme':'');d.dataset.u=u;d.dataset.k=s?s.getTracks().length:0;
@@ -136,8 +144,8 @@ function tile(u,n,s,mine){const d=document.createElement('div');d.className='lvt
  if(isHost()&&u!==myId){const k=document.createElement('button');k.type='button';k.className='lvk';k.textContent='طرد';k.onclick=()=>kick(u);d.appendChild(k)}
  if(!s||!s.getVideoTracks().length){const e=document.createElement('i');e.textContent=(n||'؟')[0];d.appendChild(e)}return d}
 function paint(){
- const P=$i('wtLive');if(P){P.hidden=!wtOk();P.disabled=!!LV.busy;P.textContent=active()?(LV.me?'🔴 ارجع للايف · '+mmss(left()):'🔴 '+LV.cur.hn+' فاتح لايف · انضم'):'🔴 افتح لايف مع الربع (20 دقيقة)'}
- const pill=$i('lvPill');if(pill){pill.hidden=!(active()&&wtOk()&&!LV.open);pill.textContent='🔴 لايف · '+mmss(left())}
+ const P=$i('wtLive');if(P){P.hidden=!wtOk();P.disabled=!!LV.busy;P.textContent=active()&&X!==TRIP?'🔴 فيه لايف في دردشة المجموعة':active()?(LV.me?'🔴 ارجع للايف · '+mmss(left()):'🔴 '+LV.cur.hn+' فاتح لايف · انضم'):'🔴 افتح لايف مع الربع (20 دقيقة)'}
+ const pill=$i('lvPill');if(pill){pill.hidden=!(active()&&X.ok()&&!LV.open);pill.textContent='🔴 لايف · '+mmss(left())}
  const o=$i('lvO');if(!o)return;o.hidden=!(LV.open&&LV.cur);document.body.classList.toggle('lvopen',!o.hidden);if(o.hidden)return;
  const c=LV.cur,me=LV.me;$i('lvT').textContent='🔴 لايف '+c.hn;$i('lvC').textContent=mmss(left());$i('lvC').classList.toggle('low',left()<120000);$i('lvN').textContent=c.roster.length+'/'+MAX;
  // طلبات الانضمام (للمدير)
@@ -164,10 +172,10 @@ async function flip(){const me=LV.me;if(!me)return;LV.face=LV.face==='user'?'env
 // العدّاد: كل ثانية. لما تخلص الـ 20 دقيقة يقفل اللايف عند الكل
 setInterval(()=>{if(!LV.cur){const p=$i('lvPill');if(p&&!p.hidden)p.hidden=true;return}
  if(left()<=0){const h=isHost();end(true,h?'🔴 خلصت الـ 20 دقيقة، وانقفل اللايف وانمسح':'🔴 خلصت الـ 20 دقيقة، وانقفل اللايف');return}
- if(!live.room||live.state!=='member'){end(true);return}
+ if(!X.ok()){end(true);return}
  const c=$i('lvC');if(c)c.textContent=mmss(left());const p=$i('lvPill');if(p&&!p.hidden)p.textContent='🔴 لايف · '+mmss(left());const w=$i('wtLive');if(w&&LV.cur)paint()},1000);
 {const o=window.wtPaint;if(typeof o==='function')window.wtPaint=function(){const r=o.apply(this,arguments);try{ui();paint()}catch(_){}return r}}
-window.rfLive={start,show,hide,ask,leave,end};
+window.rfLive={start,show,hide,ask,leave,end,use,active,isHost:()=>isHost(),me:()=>!!LV.me,ctx:()=>X.k,left,hn:()=>LV.cur?LV.cur.hn:''};
 
 // ---------- حماية اللايف من التصوير ----------
 // 1) علامة مائية: اسم اللي يشاهد والوقت فوق الصور. لو صوّر ونشر يبان مين اللي صوّر
@@ -190,8 +198,8 @@ window.addEventListener('rfcap',async e=>{const d=e.detail||{},k=d.k==='rec'?'re
  if(!LV.me)return;if(k==='shot'){if(now()-lastShot<4000)return;lastShot=now()}
  try{await send('lc/'+myId,{id:LV.cur.id,n:myName()||'رفيق',k,on,t:now()},false)}catch(_){}});
 const lv0=window.lvMsg;
-window.lvMsg=async function(kind,id,str){if(kind!=='lc')return lv0(kind,id,str);
- if(live.state!=='member'||!str||!id||id===myId||!LV.cur)return;let d;try{d=await dec(str)}catch(_){return}
+window.lvMsg=async function(kind,id,str,ck){if(kind!=='lc')return lv0(kind,id,str,ck);
+ if(CTX[ck||'trip']!==X||!X.ok()||!str||!id||id===myId||!LV.cur)return;let d;try{d=await X.dec(str)}catch(_){return}
  if(!d||d.id!==LV.cur.id||Math.abs(now()-(+d.t||0))>120000)return;const n=String(d.n||'رفيق').slice(0,24);
  if(d.k==='rec'){if(d.on){LV.rec.set(id,n);toast('🔴 '+n+' يسجّل الشاشة',7000);try{radioTone('rx')}catch(_){}}else{LV.rec.delete(id);toast(n+' وقّف تسجيل الشاشة',4000)}recBar()}
  else{toast('📸 '+n+' صوّر الشاشة',7000);try{radioTone('rx')}catch(_){}}};
